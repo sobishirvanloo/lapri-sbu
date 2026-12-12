@@ -67,7 +67,7 @@ sbu-lapri/
 
 - Linux (هر توزیع مدرن)
 - Docker Engine 24+ و Docker Compose plugin (دستور `docker compose`، نه `docker-compose`)
-- `openssl`، `tar`، `curl`
+- `openssl`، `tar`، `curl` و `sha256sum` (از GNU coreutils)
 - دسترسی به پورت‌های 80/tcp، 443/tcp و 443/udp
 - DNS دامنه در اختیار شما
 
@@ -327,7 +327,7 @@ docker compose exec -T conference python manage.py import_students - < students.
 
 ### آزمون‌ها و بررسی محلی
 
-۹ سناریوی آزمون در `conference/tests/` پیاده‌سازی شده‌اند:
+سناریوهای آزمون در `conference/tests/` شامل این موارد هستند:
 
 1. جداسازی نقش‌ها و ریدایرکت/۴۰۳ مناسب.
 2. پیام یکسان برای رمز اشتباه و نقش اشتباه.
@@ -339,10 +339,15 @@ docker compose exec -T conference python manage.py import_students - < students.
 8. محتوای دقیق خروجی CSV و XLSX و فیلتر شدن ردیف‌ها.
 9. جداسازی پنل `creator_admin`، ممنوعیت مدیریت کاربران برای او، ساخت مدیر محتوا توسط superadmin، رندر محتوای قابل ویرایش در صفحهٔ عمومی و دسترسی‌پذیری فقط فایل‌های عمومی `/media/`.
 
-اجرا داخل کانتینر (روی MySQL):
+10. حفظ پیش‌نویس و امتیاز صفر، کنترل تغییر معیار و تخصیص، حفظ نتایج نهایی و بازگشت به صفحهٔ درخواست‌شده پس از ورود.
+11. واردکردن CSV با یا بدون BOM؛ شکست یک ردیف کل عملیات فایل را برمی‌گرداند. تغییر نقش کاربران از طریق واردکردن فایل مجاز نیست.
+
+اجرا داخل کانتینر با دیتابیس تست SQLite و ایمیل درون‌حافظه‌ای (بدون نیاز به مجوز ساخت دیتابیس در MySQL):
 
 ```bash
-docker compose exec conference python manage.py test tests -v 2
+docker compose exec -T -e DJANGO_DB_ENGINE=sqlite -e DOMAIN=example.test \
+  -e CONF_EMAIL_BACKEND=django.core.mail.backends.locmem.EmailBackend \
+  conference python manage.py test tests -v 2
 ```
 
 اجرای محلی بدون Docker (SQLite، فقط برای توسعه/CI):
@@ -351,8 +356,10 @@ docker compose exec conference python manage.py test tests -v 2
 cd conference
 python -m venv .venv && . .venv/bin/activate
 pip install -r requirements.txt
-DJANGO_DB_ENGINE=sqlite CONF_SECRET_KEY=dev-only python manage.py migrate
-DJANGO_DB_ENGINE=sqlite CONF_SECRET_KEY=dev-only python manage.py test tests -v 2
+DJANGO_DB_ENGINE=sqlite DOMAIN=example.test CONF_EMAIL_BACKEND=django.core.mail.backends.locmem.EmailBackend python manage.py test tests -v 2
+cd ..
+# تست منطق اسکریپت‌ها با Docker شبیه‌سازی‌شده؛ بدون تماس با سرویس واقعی
+python -m unittest discover -s scripts/tests -v
 ```
 
 ### به‌روزرسانی پس از تغییر کد
@@ -530,7 +537,8 @@ scripts/backup.sh
 | `databases.sql` | dump منطقی هر دو دیتابیس (`--single-transaction --routines --triggers`) |
 | `caddy_data.tar.gz` | volume گواهی‌ها (`sbu_lapri_caddy_data`) |
 | `media_data.tar.gz` | فایل‌های بارگذاری‌شده (`sbu_lapri_media_data`)؛ در صورت وجود |
-| `project.tar.gz` | کل پوشه‌ی پروژه به‌جز `backup/` و `.git` |
+| `project.tar.gz` | پوشه‌ی پروژه به‌جز `backup/` و `.git` و محیط‌های `.venv` |
+| `SHA256SUMS` | چک‌سام فایل‌های ورودی بازیابی (SQL، گواهی و در صورت وجود رسانه) |
 
 اعتبارنامه‌ها **داخل container** از env خوانده می‌شوند و هیچ‌وقت روی command line هاست قرار نمی‌گیرند.
 
@@ -544,7 +552,7 @@ scripts/backup.sh
 scripts/restore.sh backup/20240101T000000Z
 ```
 
-اگر volume دیتابیس از قبل داده دارد، اسکریپت **امتناع** می‌کند. برای پاک‌کردن و بازیابی اجباری:
+اگر هر یک از volumeهای مقصد (دیتابیس، گواهی و در صورت وجود بکاپ رسانه، فایل‌های بارگذاری‌شده) داده دارد، اسکریپت **امتناع** می‌کند. پیش از توقف سرویس‌ها آرشیوها و چک‌سام بکاپ جدید بررسی می‌شوند. بکاپ دارای `.incomplete` قابل بازیابی نیست. برای بکاپ قدیمی بدون چک‌سام، کامل بودن SQL را جداگانه بررسی کنید. فقط از بکاپ مورد اعتماد استفاده کنید. دستور زیر داده‌های مقصد را **پاک و جایگزین** می‌کند:
 
 ```bash
 scripts/restore.sh backup/20240101T000000Z --force
@@ -659,11 +667,11 @@ scripts/restore.sh backup/20240101T000000Z --force
 3. هر دو دیتابیس وجود دارند؛ `${DB_USER}` فقط `${DB_NAME}` و `${CONF_DB_USER}` فقط `${CONF_DB_NAME}` را می‌بیند؛ هر دو `utf8mb4`.
 4. پورت 3306 (و پورت 8000 اپلیکیشن) روی هاست publish نشده است.
 5. `http://<domain>` به HTTPS ریدایرکت می‌شود؛ دامنه‌ی اصلی صفحه‌ی placeholder و `conference.<domain>` صفحهٔ اصلی کنفرانس را برمی‌گرداند؛ `/assets/css/style.css` هم static سرو می‌شود (با پشتیبانی `curl --resolve` و staging).
-6. `caddy validate` پاس می‌شود؛ `add-subdomain.sh test web 8080` فایل معتبر می‌سازد و بدون خطا reload می‌کند (سپس فایل تست حذف می‌شود).
-7. `backup.sh` و سپس `restore.sh` روی volume تمیز، هر دو دیتابیس را بازمی‌گرداند (یک ردیف تستی قبل از بکاپ درج و بعد از بازیابی تأیید می‌شود).
-8. `.env` در `.gitignore` است و هیچ secretی در فایل‌های committed وجود ندارد.
+6. `caddy validate` پاس می‌شود؛ فقط با `RUN_SITE_TEST=1` یک زیردامنهٔ موقت اضافه و سپس حذف می‌شود.
+7. فقط با `RUN_RESTORE_TEST=1` آزمون مخرب بازیابی اجرا می‌شود. این گزینه با `--force` داده‌ها را پاک می‌کند؛ فقط برای محیط آزمایشی دورریختنی با volumeهای کاملاً جداست. تغییر نام پوشه کافی نیست، چون نام volumeها ثابت است.
+8. `.env` در `.gitignore` است و رمزهای دیتابیس در فایل‌های تحت کنترل Git پیدا نمی‌شوند.
 9. `/reviewer/login/`، `/student/login/` و `/creator/login/` با کد ۲۰۰ توسط اپلیکیشن سرو می‌شوند؛ `/_static/css/app.css` با کد ۲۰۰ برمی‌گردد؛ `/admin/` کد ۴۰۴ می‌دهد.
-10. `python manage.py test tests` داخل کانتینر هر ۶۱ آزمون (۹ سناریو) را پاس می‌کند.
+10. تست‌های Django داخل کانتینر با SQLite و ایمیل درون‌حافظه‌ای اجرا می‌شوند. این تست‌ها جای آزمون جداگانهٔ MySQL را نمی‌گیرند.
 
 ### دستورهای اجرای پذیرش
 
@@ -673,14 +681,14 @@ cd sbu-lapri
 # 0) پیش‌نیاز: .env ساخته شده باشد
 scripts/init-env.sh
 
-# 1) کل چک‌لیست
+# 1) بررسی پیش‌فرض؛ سرویس‌ها را بالا می‌آورد، بازیابی و تغییر زیردامنه غیرفعال است
 scripts/check.sh
 
 # 2) همان چک‌لیست، وقتی DNS/گواهی هنوز آماده نیست
 SKIP_HTTPS=1 scripts/check.sh
 
-# 3) بدون تست مخرب بکاپ/بازیابی
-RUN_RESTORE_TEST=0 scripts/check.sh
+# 3) فقط در محیط آزمایشی، همراه با آزمون زیردامنهٔ موقت
+RUN_SITE_TEST=1 scripts/check.sh
 
 # 4) با staging CA
 CHECK_INSECURE=1 scripts/check.sh
@@ -715,23 +723,24 @@ curl -s -o /dev/null -w '%{http_code}\n' https://conference.sbu-lapri.ir/_static
 curl -s -o /dev/null -w '%{http_code}\n' https://conference.sbu-lapri.ir/admin/              # 404
 
 # 5b) آزمون‌های اپلیکیشن
-docker compose exec conference python manage.py test tests -v 2
+docker compose exec -T -e DJANGO_DB_ENGINE=sqlite -e DOMAIN=example.test \
+  -e CONF_EMAIL_BACKEND=django.core.mail.backends.locmem.EmailBackend \
+  conference python manage.py test tests -v 2
 
 # 6
 docker compose exec -T caddy caddy validate --adapter caddyfile --config /etc/caddy/Caddyfile
-scripts/add-subdomain.sh test web 8080 && rm sites/test.caddy
+scripts/add-subdomain.sh test conference 8000 && rm sites/test.caddy
 docker compose exec -T caddy caddy reload --adapter caddyfile --config /etc/caddy/Caddyfile
 
-# 7
+# 7) بکاپ؛ بازیابی اجباری را روی سرور اصلی برای آزمایش اجرا نکنید
 scripts/backup.sh
-scripts/restore.sh backup/<timestamp> --force
 ```
 
 ---
 
 ## نکات امنیتی
 
-- `.env` هرگز commit نمی‌شود؛ پسوردها با `openssl rand` تولید می‌شوند (۳۲ کاراکتر alphanumeric).
+- `.env` هرگز commit نمی‌شود؛ اسکریپت راه‌اندازی برای هر رمز ۳۲ بایت تصادفی با `openssl rand` تولید و به‌صورت ۶۴ رقم هگزادسیمال ذخیره می‌کند.
 - کاربر `root` دیتابیس فقط برای admin و اسکریپت‌های init استفاده می‌شود؛ هیچ اپلیکیشنی از root استفاده نمی‌کند.
 - هر کاربر اپلیکیشن فقط به دیتابیس خودش privilege دارد.
 - پورت 3306 روی هاست باز نیست.

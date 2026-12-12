@@ -51,7 +51,9 @@ services:
       - db_data:/var/lib/mysql
       - ./db-init:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD-SHELL", "mysqladmin ping -uroot --password=\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      # The temporary initialization server can accept socket requests before
+      # both databases exist. Check the same TCP endpoint the app will use.
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$$CONF_DB_PASSWORD\" mysql --protocol=tcp -h127.0.0.1 -u\"$$CONF_DB_USER\" \"$$CONF_DB_NAME\" -e 'SELECT 1' >/dev/null"]
       interval: 5s
       timeout: 5s
       retries: 20

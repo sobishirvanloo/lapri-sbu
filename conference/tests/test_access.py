@@ -4,7 +4,7 @@ from django.urls import reverse
 
 from accounts.models import User
 from accounts.forms import GENERIC_LOGIN_ERROR
-from reviews.models import Assignment, Review
+from audit.models import AuditLog
 from tests.helpers import (
     PASSWORD,
     assign,
@@ -76,6 +76,20 @@ class RoleIsolationTests(TestCase):
         self.assertContains(reverse_role, GENERIC_LOGIN_ERROR)
         self.assertNotIn("_auth_user_id", self.client.session)
 
+    def test_login_returns_to_requested_area_page_and_ignores_foreign_targets(self):
+        for target, expected in (
+            ("/reviewer/oral/", "/reviewer/oral/"),
+            ("https://elsewhere.test/", "/reviewer/"),
+            ("/student/", "/reviewer/"),
+        ):
+            with self.subTest(target=target):
+                self.client.logout()
+                response = self.client.post(
+                    "/reviewer/login/",
+                    {"username": self.reviewer.username, "password": PASSWORD, "next": target},
+                )
+                self.assertRedirects(response, expected, fetch_redirect_response=False)
+
     def test_successful_role_login_redirects_to_dashboard(self):
         response = self.client.post(
             "/reviewer/login/",
@@ -141,6 +155,9 @@ class LockoutTests(TestCase):
         cls.reviewer = make_reviewer("locked")
 
     def test_five_failures_lock_the_username_and_ip(self):
+        import gc
+
+        gc.collect()
         for _ in range(5):
             self.client.post(
                 "/reviewer/login/",
@@ -152,6 +169,7 @@ class LockoutTests(TestCase):
             {"username": self.reviewer.username, "password": PASSWORD},
         )
         self.assertEqual(response.status_code, 429)
+        self.assertTrue(AuditLog.objects.filter(event=AuditLog.Event.LOCKOUT).exists())
         self.assertContains(response, "ورود موقتاً مسدود است", status_code=429)
         self.assertNotIn("_auth_user_id", self.client.session)
 

@@ -1,4 +1,5 @@
 .env
+.env.tmp.*
 backup/
 *.tar.gz
 __pycache__/

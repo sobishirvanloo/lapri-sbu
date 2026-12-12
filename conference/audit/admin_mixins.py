@@ -12,7 +12,8 @@ from audit.utils import log_event
 def _value(obj, accessor):
     if callable(accessor):
         return accessor(obj)
-    return getattr(obj, accessor, "")
+    value = getattr(obj, accessor, "")
+    return value() if callable(value) else value
 
 
 class AuditAdminMixin:

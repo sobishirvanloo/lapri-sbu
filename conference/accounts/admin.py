@@ -153,7 +153,11 @@ class BaseSiteUserAdmin(AuditAdminMixin, CsvExportMixin, UserAdmin):
             obj.is_superuser = False
 
         super().save_model(request, obj, form, change)
-        self._sync_role_groups(obj)
+
+    def save_related(self, request, form, formsets, change):
+        # Django writes the submitted groups after save_model. Reconcile last.
+        super().save_related(request, form, formsets, change)
+        self._sync_role_groups(form.instance)
 
     # ------------------------------------------------------------------
     # Deletion safety

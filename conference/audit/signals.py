@@ -58,7 +58,7 @@ def connect_axes_signals():
     except Exception:  # pragma: no cover - older axes
         return
 
-    @receiver(user_locked_out, dispatch_uid="audit_lockout")
+    @receiver(user_locked_out, dispatch_uid="audit_lockout", weak=False)
     def on_user_locked_out(sender, request, username, ip_address, **kwargs):
         log_event(
             event=AuditLog.Event.LOCKOUT,

@@ -2,8 +2,9 @@
 from django import forms
 from django.contrib import admin, messages
 from django.contrib.admin.helpers import ACTION_CHECKBOX_NAME
+from django.core.exceptions import PermissionDenied
 from django.template.response import TemplateResponse
-from django.urls import path, reverse
+from django.urls import path
 
 from accounts.models import User
 from admin_sites import reviewer_admin_site
@@ -23,8 +24,26 @@ class AssignReviewerForm(forms.Form):
     )
 
 
+class ProtectFinalReviewsMixin:
+    """Do not let a cascading admin deletion silently erase final reviews."""
+
+    def _has_finals(self, queryset):
+        return queryset.filter(**{self.review_status_lookup: Review.Status.FINAL}).exists()
+
+    def has_delete_permission(self, request, obj=None):
+        if obj is not None and self._has_finals(self.model.objects.filter(pk=obj.pk)):
+            return False
+        return super().has_delete_permission(request, obj)
+
+    def delete_queryset(self, request, queryset):
+        if self._has_finals(queryset):
+            raise PermissionDenied("حذف موارد دارای داوری نهایی مجاز نیست.")
+        super().delete_queryset(request, queryset)
+
+
 @admin.register(Paper, site=reviewer_admin_site)
-class PaperAdmin(AuditAdminMixin, CsvExportMixin, admin.ModelAdmin):
+class PaperAdmin(ProtectFinalReviewsMixin, AuditAdminMixin, CsvExportMixin, admin.ModelAdmin):
+    review_status_lookup = "assignments__review__status"
     list_display = (
         "code",
         "title",
@@ -174,7 +193,8 @@ class CriterionAdmin(AuditAdminMixin, CsvExportMixin, admin.ModelAdmin):
 
 
 @admin.register(Assignment, site=reviewer_admin_site)
-class AssignmentAdmin(AuditAdminMixin, CsvExportMixin, admin.ModelAdmin):
+class AssignmentAdmin(ProtectFinalReviewsMixin, AuditAdminMixin, CsvExportMixin, admin.ModelAdmin):
+    review_status_lookup = "review__status"
     list_display = ("paper", "reviewer", "paper_kind", "review_status", "created_at_jalali")
     list_filter = ("paper__kind", "reviewer")
     search_fields = ("paper__code", "paper__title", "reviewer__username")
@@ -353,8 +373,6 @@ class ReviewAdmin(AuditAdminMixin, CsvExportMixin, admin.ModelAdmin):
 
     def results_view(self, request):
         if not self.has_view_permission(request):
-            from django.core.exceptions import PermissionDenied
-
             raise PermissionDenied
 
         kind = request.GET.get("kind", "oral")
@@ -383,10 +401,10 @@ class ReviewAdmin(AuditAdminMixin, CsvExportMixin, admin.ModelAdmin):
                 "تعداد D",
             ]
             rows = []
-            for position, row in enumerate(data["rows"], start=1):
+            for row in data["rows"]:
                 rows.append(
                     [
-                        position,
+                        row["rank"],
                         row["paper"].code,
                         row["paper"].title,
                         row["paper"].field,

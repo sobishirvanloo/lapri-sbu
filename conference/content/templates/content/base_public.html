@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#0f6f68">
-    <meta name="description" content="{{ site_settings.meta_description }}">
+    <meta name="description" content="{{ page.meta_description|default:site_settings.meta_description }}">
     <title>{% block title %}{{ site_settings.site_title }}{% endblock %}</title>
     <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="/assets/css/style.css">
@@ -64,6 +64,12 @@
         </div>
 
         <nav class="footer-links" aria-label="پیوندهای پانوشت">
+            {% if site_settings.contact_email %}
+                <a dir="ltr" href="mailto:{{ site_settings.contact_email }}">{{ site_settings.contact_email }}</a>
+            {% endif %}
+            {% if site_settings.contact_phone %}
+                <a dir="ltr" href="tel:{{ site_settings.contact_phone }}">{{ site_settings.contact_phone }}</a>
+            {% endif %}
             <a href="/reviewer/login/">ورود داوران</a>
             <a href="/student/login/">ورود دانشجویان</a>
             <a href="/creator/login/">ورود مدیران محتوا</a>

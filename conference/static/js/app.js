@@ -20,7 +20,7 @@
             .replace(/[٠-٩]/g, function (ch) {
                 return String(ARABIC.indexOf(ch));
             })
-            .replace(/[,\s]/g, "");
+            .replace(/[\s\u200c]/g, "");
     }
 
     function toPersianDigits(value) {
@@ -34,16 +34,13 @@
 
         inputs.forEach(function (input) {
             var raw = toAsciiDigits(input.value);
-            if (raw === "") {
+            if (!/^[0-9]+$/.test(raw)) {
                 return;
             }
             var value = parseInt(raw, 10);
-            if (isNaN(value) || value < 0) {
-                return;
-            }
             var max = parseInt(input.getAttribute("data-max"), 10);
             if (!isNaN(max) && value > max) {
-                value = max;
+                return;
             }
             var group = input.getAttribute("data-group") || "general";
             groups[group] = (groups[group] || 0) + value;

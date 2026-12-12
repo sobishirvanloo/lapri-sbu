@@ -167,6 +167,23 @@ class SuperadminLogicTests(TestCase):
         self.assertTrue(self.superadmin.is_superuser)
         self.assertTrue(self.superadmin.is_staff)
 
+    def test_role_change_syncs_group_after_admin_saves_many_to_many(self):
+        from django.urls import reverse
+
+        self.client.force_login(self.superadmin)
+        user = self.reviewer_admin
+        response = self.client.post(
+            reverse("reviewer_admin:accounts_user_change", args=[user.pk]),
+            {"username": user.username, "role": "student_admin", "is_active": "on",
+             "groups": list(user.groups.values_list("pk", flat=True)), "_save": "ذخیره"},
+        )
+        self.assertEqual(response.status_code, 302)
+        user.refresh_from_db()
+        self.assertEqual(user.role, "student_admin")
+        self.assertEqual(list(user.groups.values_list("name", flat=True)), ["student_admins"])
+        self.client.force_login(user)
+        self.assertEqual(self.client.get("/student/admin/").status_code, 200)
+
     def test_superadmin_sees_all_users_on_reviewer_site(self):
         self.client.force_login(self.superadmin)
         response = self.client.get("/reviewer/admin/accounts/user/")

@@ -27,13 +27,20 @@ from audit.utils import log_event
 # ---------------------------------------------------------------------------
 # Login / logout
 # ---------------------------------------------------------------------------
-class ReviewerLoginView(LoginView):
+class AreaLoginView(LoginView):
+    def get_success_url(self):
+        # Django validates the host and scheme; keep redirects in this portal.
+        target = self.get_redirect_url()
+        dashboard = reverse(f"{self.request.resolver_match.namespace}:dashboard")
+        if target.startswith(dashboard) and target.split("?", 1)[0] != self.request.path:
+            return target
+        return dashboard
+
+
+class ReviewerLoginView(AreaLoginView):
     template_name = "auth/login.html"
     authentication_form = ReviewerLoginForm
     redirect_authenticated_user = False
-
-    def get_success_url(self):
-        return reverse("reviewer:dashboard")
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -48,13 +55,10 @@ class ReviewerLoginView(LoginView):
         return context
 
 
-class StudentLoginView(LoginView):
+class StudentLoginView(AreaLoginView):
     template_name = "auth/login.html"
     authentication_form = StudentLoginForm
     redirect_authenticated_user = False
-
-    def get_success_url(self):
-        return reverse("student:dashboard")
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -69,13 +73,10 @@ class StudentLoginView(LoginView):
         return context
 
 
-class CreatorLoginView(LoginView):
+class CreatorLoginView(AreaLoginView):
     template_name = "auth/login.html"
     authentication_form = CreatorLoginForm
     redirect_authenticated_user = False
-
-    def get_success_url(self):
-        return reverse("creator:dashboard")
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)

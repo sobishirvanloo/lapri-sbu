@@ -5,6 +5,7 @@
 - committee-facing aggregation and ranking
 """
 from django.core.exceptions import ValidationError
+from django.db import transaction
 from django.utils import timezone
 
 ORAL_STANDING = ("best_speaker", "honorable", "not_eligible")
@@ -15,6 +16,8 @@ def compute_review_totals(review):
     """Return {'speaker', 'publishability', 'total'} from stored scores only."""
     groups = {"speaker": 0, "publishability": 0, "general": 0}
     for score in review.scores.select_related("criterion"):
+        if not review.is_final and not score.criterion.is_active:
+            continue
         groups[score.criterion.group] += score.value
 
     kind = review.assignment.paper.kind
@@ -28,17 +31,21 @@ def compute_review_totals(review):
     return {"speaker": None, "publishability": None, "total": groups["general"]}
 
 
-def criteria_for(kind):
+def criteria_for(kind, review=None):
     from reviews.models import Criterion
 
+    # A finalized form shows the rubric actually scored, including retired rows.
+    if review is not None and review.is_final:
+        return list(Criterion.objects.filter(scores__review=review).order_by("order"))
     return list(
         Criterion.objects.filter(form_kind=kind, is_active=True).order_by("order")
     )
 
 
-def criteria_limits(kind):
+def criteria_limits(kind, criteria=None):
     """Maximum attainable subtotals/total for a form kind."""
-    criteria = criteria_for(kind)
+    if criteria is None:
+        criteria = criteria_for(kind)
     if kind != "oral":
         return {
             "speaker": None,
@@ -59,18 +66,21 @@ def standing_choices(kind):
     return [(value, label) for value, label in Review.Standing.choices if value in allowed]
 
 
+@transaction.atomic
 def finalize_review(review):
     """Enforce the finalization rules server-side, then lock the review."""
     from reviews.models import Review, Score
 
     kind = review.assignment.paper.kind
     criteria = criteria_for(kind)
+    if not criteria:
+        raise ValidationError("برای ثبت نهایی حداقل یک معیار فعال لازم است.")
     scored = set(review.scores.values_list("criterion_id", flat=True))
     missing = [c for c in criteria if c.pk not in scored]
     if missing:
         raise ValidationError("برای ثبت نهایی، امتیاز همه‌ی معیارها لازم است.")
 
-    if not review.publishability:
+    if review.publishability not in Review.Publishability.values:
         raise ValidationError("انتخاب گزینه‌ی قابلیت انتشار الزامی است.")
     if review.standing not in dict(standing_choices(kind)):
         raise ValidationError("انتخاب ارزیابی نهایی الزامی است.")
@@ -80,13 +90,14 @@ def finalize_review(review):
         if not (review.weaknesses or "").strip():
             raise ValidationError("ثبت نقاط ضعف و پیشنهادهای اصلاحی الزامی است.")
 
+    # An inactive draft score is not part of the rubric being finalized.
+    review.scores.exclude(criterion_id__in=[c.pk for c in criteria]).delete()
+    for score in Score.objects.filter(review=review).select_related("criterion", "review__assignment__paper"):
+        score.full_clean()
+
     review.status = Review.Status.FINAL
     review.finalized_at = timezone.now()
     review.save(update_fields=["status", "finalized_at", "updated_at"])
-
-    # Touch scores so their validation has run at least once (defence in depth).
-    for score in Score.objects.filter(review=review):
-        score.full_clean()
 
 
 def reopen_review(review):
@@ -174,7 +185,10 @@ def paper_results(kind, field=None, hall=None):
             }
         )
 
-    rows.sort(key=rank_value, reverse=True)
+    # A zero is an actual assessment, unlike a missing review.
+    rows.sort(key=lambda row: (bool(row["review_count"]), rank_value(row)), reverse=True)
+    for position, row in enumerate(rows, start=1):
+        row["rank"] = position if row["review_count"] else None
 
     fields = list(
         Paper.objects.filter(kind=kind)

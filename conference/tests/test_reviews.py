@@ -3,6 +3,8 @@ from django.test import TestCase
 from django.urls import reverse
 
 from accounts.models import User
+from audit.models import AuditLog
+from reviews.forms import build_review_form
 from reviews.models import Criterion, Review, Score
 from tests.helpers import (
     assign,
@@ -108,6 +110,57 @@ class ReviewFormTests(TestCase):
         self.assertEqual(
             Score.objects.get(review=self.review, criterion=criterion).value, 7
         )
+
+    def test_draft_restored_after_redirect_with_zero_scores_and_comments(self):
+        key = f"score_{self.criteria[0].pk}"
+        payload = self._payload(notes="بازبینی", **{key: "۰"})
+        response = self.client.post(self.url, payload, follow=True)
+        form = response.context["form"]
+        self.assertEqual(form[key].value(), 0)
+        for name in ("strengths", "weaknesses", "notes", "publishability", "standing"):
+            self.assertEqual(form[name].value(), payload[name])
+
+    def test_partial_update_preserves_omitted_fields_but_clears_explicit_blank(self):
+        self.client.post(self.url, self._payload(notes="keep"))
+        field = f"score_{self.criteria[0].pk}"
+        self.client.post(self.url, {"action": "draft", field: ""})
+        self.review.refresh_from_db()
+        self.assertEqual(self.review.notes, "keep")
+        self.assertEqual(self.review.scores.count(), len(self.criteria) - 1)
+        self.assertFalse(self.review.scores.filter(criterion=self.criteria[0]).exists())
+        entry = AuditLog.objects.filter(event="review_saved_draft").latest("pk")
+        self.assertEqual(entry.details["totals"], self.review.totals())
+
+    def test_stale_draft_cannot_overwrite_a_newer_final(self):
+        stale = build_review_form(self.review, data={"action": "draft", "notes": "old"})
+        self.assertTrue(stale.is_valid())
+        self.client.post(self.url, self._payload(action="final"))
+        from django.core.exceptions import PermissionDenied
+
+        with self.assertRaises(PermissionDenied):
+            stale.save()
+        self.review.refresh_from_db()
+        self.assertTrue(self.review.is_final)
+        self.assertEqual(self.review.totals()["total"], 100)
+
+    def test_opening_or_invalid_submission_does_not_create_a_draft(self):
+        assignment = assign(self.reviewer, make_paper("PT", kind="poster"))
+        url = reverse("reviews:poster_detail", args=[assignment.pk])
+        self.assertEqual(self.client.get(url).status_code, 200)
+        self.assertFalse(Review.objects.filter(assignment=assignment).exists())
+        self.client.post(url, {"action": "final"})
+        self.assertFalse(Review.objects.filter(assignment=assignment).exists())
+
+    def test_new_poster_draft_then_final(self):
+        assignment = assign(self.reviewer, make_paper("PT", kind="poster"))
+        url = reverse("reviews:poster_detail", args=[assignment.pk])
+        scores = {f"score_{c.pk}": "٥" for c in Criterion.objects.filter(form_kind="poster")}
+        data = {**scores, "standing": "best_poster", "publishability": "B"}
+        form = self.client.post(url, dict(data, action="draft"), follow=True).context["form"]
+        self.assertEqual(form["standing"].value(), "best_poster")
+        self.assertEqual(self.client.post(url, dict(data, action="final")).status_code, 302)
+        self.assertEqual(assignment.review.totals()["total"], 40)
+        self.assertEqual(self.client.get(reverse("reviews:print", args=[assignment.pk])).status_code, 200)
 
     def test_final_review_is_locked_for_reviewer(self):
         self.client.post(self.url, self._payload(action="final"))

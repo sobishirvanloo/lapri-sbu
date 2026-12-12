@@ -4,14 +4,15 @@
 #
 # Env switches:
 #   SKIP_HTTPS=1        skip curl checks (no DNS / no certificate yet)
-#   RUN_RESTORE_TEST=0  skip the destructive backup+restore test
+#   RUN_RESTORE_TEST=1  destructive backup+restore (disposable stacks ONLY)
+#   RUN_SITE_TEST=1     temporarily add a subdomain and reload Caddy
 #   CHECK_RESOLVE_IP=x  IP used by curl --resolve (default 127.0.0.1)
 #   CHECK_INSECURE=1    curl -k (staging CA / self-signed test)
 #   CHECK_CA_FILE=...   curl --cacert (staging CA chain file)
 #
 set -uo pipefail
 
-cd "$(dirname "${BASH_SOURCE[0]}")/.."
+cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 1
 
 PASS=0
 FAIL=0
@@ -23,7 +24,7 @@ skip() { printf 'SKIP  %s\n' "$*"; SKIP=$((SKIP + 1)); }
 [[ -f .env ]] || { echo "ERROR: .env not found; run scripts/init-env.sh first." >&2; exit 1; }
 set -a
 # shellcheck disable=SC1091
-source .env
+source .env || exit 1
 set +a
 : "${DOMAIN:?DOMAIN is not set in .env}"
 
@@ -33,7 +34,7 @@ wait_db_healthy() {
 	local id state i
 	id="$(docker compose ps -q db)"
 	[[ -n "${id}" ]] || return 1
-	for i in $(seq 1 90); do
+	for ((i=0; i<90; i++)); do
 		state="$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' "${id}" 2>/dev/null || echo unknown)"
 		[[ "${state}" == "healthy" ]] && return 0
 		sleep 2
@@ -63,7 +64,7 @@ fi
 
 echo
 echo "################ 2. services up, db healthy ################"
-if docker compose up -d --remove-orphans >/dev/null 2>&1; then
+if docker compose up -d >/dev/null 2>&1; then
 	pass "docker compose up -d"
 else
 	fail "docker compose up -d"
@@ -122,7 +123,12 @@ else
 fi
 
 echo
-echo "################ 4. port 3306 not published ################"
+echo "################ 4. backend ports not published ################"
+if docker compose port conference 8000 >/dev/null 2>&1; then
+	fail "port 8000 is published on the host"
+else
+	pass "port 8000 is not published on the host"
+fi
 if docker compose port db 3306 >/dev/null 2>&1; then
 	fail "port 3306 is published on the host"
 else
@@ -163,10 +169,16 @@ else
 		fail "https://${DOMAIN} did not serve the placeholder page"
 	fi
 
-	conf_page="$(curl "${curl_tls[@]}" --max-time 20 \
-		--resolve "conference.${DOMAIN}:443:${RESOLVE_IP}" "https://conference.${DOMAIN}/" || true)"
-	if grep -q 'کنفرانس اپتیک و فوتونیک ایران' <<<"${conf_page}" \
-		&& grep -q 'ورود داوران' <<<"${conf_page}"; then
+	# The CMS title is editable and the Django application may still be starting.
+	for ((attempt=0; attempt<15; attempt++)); do
+		if conf_page="$(curl "${curl_tls[@]}" -f --max-time 10 \
+			--resolve "conference.${DOMAIN}:443:${RESOLVE_IP}" "https://conference.${DOMAIN}/")"; then
+			break
+		fi
+		conf_page=''
+		sleep 3
+	done
+	if grep -qi '<title>' <<<"${conf_page}" && grep -q '/reviewer/login/' <<<"${conf_page}"; then
 		pass "https://conference.${DOMAIN} serves the conference landing page"
 	else
 		fail "https://conference.${DOMAIN} did not serve the conference landing page"
@@ -243,35 +255,44 @@ else
 	fail "caddy validate"
 fi
 
-if ./scripts/add-subdomain.sh test web 8080 >/dev/null 2>&1 && [[ -f sites/test.caddy ]]; then
+test_name="check-$$-${RANDOM}"
+if [[ "${RUN_SITE_TEST:-0}" != "1" ]]; then
+	skip "temporary subdomain disabled"
+elif ./scripts/add-subdomain.sh "${test_name}" conference 8000 >/dev/null 2>&1; then
 	pass "add-subdomain.sh creates a valid site file and reloads"
+	rm -f "sites/${test_name}.caddy" || fail "temporary site cleanup failed"
+	docker compose exec -T caddy caddy reload \
+		--adapter caddyfile --config /etc/caddy/Caddyfile >/dev/null 2>&1 || fail "Caddy cleanup reload failed"
 else
 	fail "add-subdomain.sh failed"
 fi
-rm -f sites/test.caddy
-docker compose exec -T caddy caddy reload \
-	--adapter caddyfile --config /etc/caddy/Caddyfile >/dev/null 2>&1 || true
 
 echo
 echo "################ 7. backup + restore round trip ################"
-if [[ "${RUN_RESTORE_TEST:-1}" == "0" ]]; then
+if [[ "${RUN_RESTORE_TEST:-0}" != "1" ]]; then
 	skip "restore test disabled (RUN_RESTORE_TEST=0)"
+elif [[ ${FAIL} -ne 0 ]]; then
+	skip "restore test skipped because earlier checks failed"
 else
 	root_sql "CREATE TABLE IF NOT EXISTS \`${DB_NAME}\`._check_marker (id INT PRIMARY KEY, note VARCHAR(32));" >/dev/null
 	root_sql "REPLACE INTO \`${DB_NAME}\`._check_marker (id, note) VALUES (1, 'main-ok');" >/dev/null
 	root_sql "CREATE TABLE IF NOT EXISTS \`${CONF_DB_NAME}\`._check_marker (id INT PRIMARY KEY, note VARCHAR(32));" >/dev/null
 	root_sql "REPLACE INTO \`${CONF_DB_NAME}\`._check_marker (id, note) VALUES (1, 'conf-ok');" >/dev/null
 
-	if ./scripts/backup.sh >/dev/null 2>&1; then
+	if backup_output="$(./scripts/backup.sh 2>&1)"; then
 		pass "backup.sh completed"
-		LATEST="$(ls -1d backup/*/ 2>/dev/null | sort | tail -n1)"
-		if [[ -n "${LATEST}" ]] && ./scripts/restore.sh "${LATEST}" --force >/dev/null 2>&1; then
+		# Restore only the backup just created, never an unrelated newer folder.
+		LATEST="$(grep -oE 'backup/[0-9]{8}T[0-9]{6}Z/databases.sql$' <<<"${backup_output}")"
+		if [[ -n "${LATEST}" ]] && ./scripts/restore.sh "${LATEST%/databases.sql}" --force >/dev/null 2>&1; then
 			if wait_db_healthy; then
 				pass "restore.sh completed and db is healthy"
 				m1="$(root_sql "SELECT note FROM \`${DB_NAME}\`._check_marker WHERE id=1;" || true)"
 				m2="$(root_sql "SELECT note FROM \`${CONF_DB_NAME}\`._check_marker WHERE id=1;" || true)"
-				[[ "${m1}" == "main-ok" ]] && pass "marker row survived in ${DB_NAME}" || fail "marker row lost in ${DB_NAME}"
-				[[ "${m2}" == "conf-ok" ]] && pass "marker row survived in ${CONF_DB_NAME}" || fail "marker row lost in ${CONF_DB_NAME}"
+				if [[ "${m1}" == "main-ok" && "${m2}" == "conf-ok" ]]; then
+					pass "marker rows survived in both databases"
+				else
+					fail "missing database marker after restore"
+				fi
 				root_sql "DROP TABLE IF EXISTS \`${DB_NAME}\`._check_marker;" >/dev/null
 				root_sql "DROP TABLE IF EXISTS \`${CONF_DB_NAME}\`._check_marker;" >/dev/null
 			else
@@ -303,16 +324,29 @@ if git rev-parse --git-dir >/dev/null 2>&1; then
 	for var in DB_PASSWORD DB_ROOT_PASSWORD CONF_DB_PASSWORD; do
 		val="${!var:-}"
 		[[ -n "${val}" ]] || continue
-		if git grep -qF -- "${val}" -- . ':!backup' 2>/dev/null; then
+		if git grep -qF -f - -- . ':!backup' <<<"${val}" 2>/dev/null; then
 			leak=1
 		fi
 	done
-	[[ "${leak}" -eq 0 ]] && pass "no secret from .env appears in git-tracked files" || fail "a secret from .env appears in a git-tracked file"
+	if [[ "${leak}" -eq 0 ]]; then
+		pass "no database password found in git-tracked files"
+	else
+		fail "a database password appears in a git-tracked file"
+	fi
 else
 	skip "not a git repository (tracked-secret check skipped)"
 fi
 
 echo
+echo "################ 9. isolated Django tests ################"
+if docker compose exec -T -e DJANGO_DB_ENGINE=sqlite \
+	-e CONF_EMAIL_BACKEND=django.core.mail.backends.locmem.EmailBackend \
+	-e DOMAIN=example.test conference python manage.py test tests --noinput --buffer >/dev/null 2>&1; then
+	pass "Django tests (SQLite, in-memory email)"
+else
+	fail "Django tests failed (see README for the verbose command)"
+fi
+
 echo "=================================================="
 echo "PASS: ${PASS}   FAIL: ${FAIL}   SKIP: ${SKIP}"
 echo "=================================================="

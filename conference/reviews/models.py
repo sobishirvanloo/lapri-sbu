@@ -2,7 +2,7 @@
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
-from django.utils import timezone
+
 
 
 class Paper(models.Model):
@@ -32,6 +32,13 @@ class Paper(models.Model):
 
     def __str__(self):
         return f"{self.code} - {self.title}"
+
+    def clean(self):
+        super().clean()
+        if self.pk and Paper.objects.filter(
+            pk=self.pk, assignments__review__isnull=False
+        ).exclude(kind=self.kind).exists():
+            raise ValidationError({"kind": "نوع ارائه پس از شروع داوری قابل تغییر نیست."})
 
 
 class Criterion(models.Model):
@@ -73,18 +80,20 @@ class Criterion(models.Model):
 
     def clean(self):
         super().clean()
-        if self.pk and self.max_score is not None:
-            previous = Criterion.objects.filter(pk=self.pk).first()
-            if previous and previous.max_score != self.max_score:
-                if self.final_score_count():
-                    raise ValidationError(
-                        {
-                            "max_score": (
-                                "برای این معیار امتیاز نهایی ثبت شده است و "
-                                "تغییر حداکثر امتیاز مجاز نیست."
-                            )
-                        }
-                    )
+        if self.form_kind and self.group and (
+            (self.form_kind == self.FormKind.POSTER) != (self.group == self.Group.GENERAL)
+        ):
+            raise ValidationError("گروه معیار با نوع ارائه هم‌خوانی ندارد.")
+        if self.pk and self.scores.exists():
+            previous = Criterion.objects.get(pk=self.pk)
+            if (previous.form_kind, previous.group) != (self.form_kind, self.group):
+                raise ValidationError("نوع و گروه معیار دارای امتیاز قابل تغییر نیست.")
+            if (
+                self.max_score is not None
+                and previous.max_score != self.max_score
+                and (self.final_score_count() or self.scores.filter(value__gt=self.max_score).exists())
+            ):
+                raise ValidationError("حداکثر جدید با امتیازهای ثبت‌شده سازگار نیست.")
 
 
 class Assignment(models.Model):
@@ -112,6 +121,13 @@ class Assignment(models.Model):
 
     def __str__(self):
         return f"{self.paper.code} → {self.reviewer.display_name}"
+
+    def clean(self):
+        super().clean()
+        if self.pk and Assignment.objects.filter(pk=self.pk, review__isnull=False).exclude(
+            reviewer_id=self.reviewer_id, paper_id=self.paper_id
+        ).exists():
+            raise ValidationError("پس از شروع داوری، تغییر مقاله یا داور مجاز نیست.")
 
     @property
     def review_status(self):

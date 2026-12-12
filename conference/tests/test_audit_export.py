@@ -1,10 +1,12 @@
 """Test 7 and 8: audit rows for key events, and exact export contents."""
+import csv
 from io import BytesIO, StringIO
 
 from django.test import TestCase
 from openpyxl import load_workbook
 
 from accounts.models import User
+from audit.exports import csv_response, xlsx_response
 from audit.models import AuditLog
 from reviews.models import Assignment, Criterion, Review, Score
 from tests.helpers import (
@@ -109,6 +111,39 @@ class ExportTests(TestCase):
 
         entry = AuditLog.objects.filter(event="export").latest("created_at")
         self.assertEqual(entry.details["format"], "csv")
+
+    def test_csv_exports_display_labels_not_bound_methods(self):
+        self.client.force_login(self.reviewer_admin)
+        response = self.client.post(
+            "/reviewer/admin/reviews/paper/",
+            {"action": "export_csv", "_selected_action": [self.oral.pk]},
+        )
+        rows = list(csv.reader(StringIO(response.content.decode("utf-8-sig"))))
+        self.assertEqual(rows[1][2], self.oral.get_kind_display())
+
+    def test_export_text_is_not_interpreted_as_formulas(self):
+        values = ["=1+1", " +12", "@name", "-label", 0, -2, "متن"]
+        headers = list("abcdefg")
+        csv_data = csv_response("data.csv", headers, [values]).content.decode("utf-8-sig")
+        row = list(csv.reader(StringIO(csv_data)))[1]
+        self.assertEqual(row, ["'=1+1", "' +12", "'@name", "'-label", "0", "-2", "متن"])
+        book = load_workbook(BytesIO(xlsx_response("data.xlsx", headers, [values]).content))
+        self.assertEqual(book.active["A2"].data_type, "s")
+        self.assertEqual([cell.value for cell in book.active[2]], values)
+
+    def test_zero_is_a_real_score_and_unreviewed_papers_have_no_rank(self):
+        assignment = Assignment.objects.create(reviewer=make_reviewer("zero"), paper=self.oral2)
+        review = Review.objects.create(assignment=assignment, status=Review.Status.FINAL)
+        for criterion in Criterion.objects.filter(form_kind="oral"):
+            Score.objects.create(review=review, criterion=criterion, value=0)
+        self.client.force_login(self.reviewer_admin)
+        url = "/reviewer/admin/reviews/review/results/"
+        response = self.client.get(url)
+        self.assertEqual(response.context["data"]["rows"][0]["paper"], self.oral2)
+        self.assertIn("۰.۰", response.content.decode())
+        sheet = load_workbook(BytesIO(self.client.get(url, {"export": "xlsx"}).content)).active
+        self.assertEqual(sheet["A2"].value, 1)
+        self.assertIsNone(sheet["A3"].value)
 
     def test_xlsx_results_export_is_filtered(self):
         # One final review on the first oral paper only.

@@ -93,6 +93,19 @@ class PublicContentTests(TestCase):
         self.assertContains(response, "عنوان آزمایشی کنفرانس")
         self.assertContains(response, "محور آزمایشی")
 
+    def test_contact_details_and_page_specific_metadata_are_rendered(self):
+        settings = SiteSettings.load()
+        settings.contact_phone = "12345678"
+        settings.contact_email = "office@example.com"
+        settings.meta_description = "general description"
+        settings.save()
+        Page.objects.create(slug="custom", title="صفحه", meta_description="page description")
+        home = self.client.get("/")
+        self.assertContains(home, "mailto:office@example.com")
+        self.assertContains(home, "tel:12345678")
+        self.assertContains(home, 'content="general description"')
+        self.assertContains(self.client.get("/p/custom/"), 'content="page description"')
+
     def test_published_page_is_public_unpublished_is_404(self):
         Page.objects.create(slug="about-test", title="صفحه آزمایشی", body="<p>متن</p>")
         response = self.client.get("/p/about-test/")

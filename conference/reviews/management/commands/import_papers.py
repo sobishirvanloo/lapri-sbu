@@ -1,9 +1,7 @@
 """Import papers from a UTF-8 CSV file (idempotent, keyed on paper code)."""
-import csv
-import sys
-
 from django.core.management.base import BaseCommand, CommandError
 
+from config.csv_import import import_rows, save_row
 from reviews.models import Paper
 
 KIND_ALIASES = {
@@ -26,20 +24,7 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         path = options["csv_path"]
         created = updated = 0
-        if path == "-":
-            handle = sys.stdin
-        else:
-            try:
-                handle = open(path, encoding="utf-8-sig", newline="")
-            except OSError as exc:
-                raise CommandError(f"cannot open {path}: {exc}")
-
-        with handle:
-            reader = csv.DictReader(handle)
-            missing = [name for name in REQUIRED if name not in (reader.fieldnames or [])]
-            if missing:
-                raise CommandError(f"missing CSV columns: {', '.join(missing)}")
-
+        with import_rows(path, REQUIRED) as reader:
             for line_no, row in enumerate(reader, start=2):
                 kind_raw = (row.get("kind") or "").strip()
                 kind = KIND_ALIASES.get(kind_raw) or KIND_ALIASES.get(kind_raw.lower())
@@ -51,19 +36,15 @@ class Command(BaseCommand):
                 if not code:
                     raise CommandError(f"line {line_no}: empty paper code")
 
-                _obj, was_created = Paper.objects.update_or_create(
-                    code=code,
-                    defaults={
-                        "title": (row.get("title") or "").strip(),
-                        "presenter_name": (row.get("presenter_name") or "").strip(),
-                        "corresponding_author": (
-                            row.get("corresponding_author") or ""
-                        ).strip(),
-                        "field": (row.get("field") or "").strip(),
-                        "kind": kind,
-                        "session_hall": (row.get("session_hall") or "").strip(),
-                    },
-                )
+                paper = Paper.objects.select_for_update().filter(code=code).first()
+                was_created = paper is None
+                if was_created:
+                    paper = Paper(code=code)
+                paper.kind = kind
+                for field in ("title", "presenter_name", "corresponding_author", "field", "session_hall"):
+                    if field in row:
+                        setattr(paper, field, (row[field] or "").strip())
+                save_row(paper, line_no)
                 created += int(was_created)
                 updated += int(not was_created)
 

@@ -8,6 +8,13 @@ from openpyxl.styles import Alignment, Font
 from openpyxl.utils import get_column_letter
 
 
+def _csv_value(value):
+    # Preserve numeric types. User-provided text must not become a formula.
+    if isinstance(value, str) and value.lstrip().startswith(("=", "+", "-", "@")):
+        return "'" + value
+    return value
+
+
 def csv_response(filename, headers, rows):
     response = HttpResponse(content_type="text/csv; charset=utf-8")
     response["Content-Disposition"] = f'attachment; filename="{filename}"'
@@ -15,7 +22,7 @@ def csv_response(filename, headers, rows):
     writer = csv.writer(response)
     writer.writerow(headers)
     for row in rows:
-        writer.writerow(["" if value is None else value for value in row])
+        writer.writerow(_csv_value(value) for value in row)
     return response
 
 
@@ -30,8 +37,11 @@ def xlsx_response(filename, headers, rows, sheet_title="results"):
         cell.font = Font(bold=True)
         cell.alignment = Alignment(horizontal="center", vertical="center")
 
-    for row in rows:
-        sheet.append(["" if value is None else value for value in row])
+    for row_index, row in enumerate(rows, start=2):
+        for column, value in enumerate(row, start=1):
+            cell = sheet.cell(row=row_index, column=column, value=value)
+            if isinstance(value, str):
+                cell.data_type = "s"  # Excel text, even if it starts with '='.
 
     for index, header in enumerate(headers, start=1):
         width = max(12, min(40, len(str(header)) + 6))

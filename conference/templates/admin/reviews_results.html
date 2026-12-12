@@ -70,17 +70,17 @@
         <tbody>
             {% for row in data.rows %}
                 <tr>
-                    <td>{{ forloop.counter|fa_digits }}</td>
+                    <td>{{ row.rank|default_if_none:"—"|fa_digits }}</td>
                     <td class="mono">{{ row.paper.code|fa_digits }}</td>
                     <td>{{ row.paper.title }}</td>
                     <td>{{ row.paper.field }}</td>
                     <td>{{ row.paper.session_hall|default:"—" }}</td>
                     <td>{{ row.review_count|fa_digits }}</td>
                     {% if kind == 'oral' %}
-                        <td>{{ row.avg_speaker|default:"—"|fa_digits }}</td>
-                        <td>{{ row.avg_publishability|default:"—"|fa_digits }}</td>
+                        <td>{{ row.avg_speaker|default_if_none:"—"|fa_digits }}</td>
+                        <td>{{ row.avg_publishability|default_if_none:"—"|fa_digits }}</td>
                     {% endif %}
-                    <td>{{ row.avg_total|default:"—"|fa_digits }}</td>
+                    <td>{{ row.avg_total|default_if_none:"—"|fa_digits }}</td>
                     <td>{{ row.grade_counts.A|fa_digits }}</td>
                     <td>{{ row.grade_counts.B|fa_digits }}</td>
                     <td>{{ row.grade_counts.C|fa_digits }}</td>

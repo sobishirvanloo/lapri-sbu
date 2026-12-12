@@ -1,10 +1,8 @@
 """Import reviewer<->paper assignments from CSV (paper_code,reviewer_username)."""
-import csv
-import sys
-
 from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand, CommandError
 
+from config.csv_import import import_rows
 from reviews.models import Assignment, Paper
 
 User = get_user_model()
@@ -19,24 +17,7 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         path = options["csv_path"]
         created = skipped = 0
-        if path == "-":
-            handle = sys.stdin
-        else:
-            try:
-                handle = open(path, encoding="utf-8-sig", newline="")
-            except OSError as exc:
-                raise CommandError(f"cannot open {path}: {exc}")
-
-        with handle:
-            reader = csv.DictReader(handle)
-            missing = [
-                name
-                for name in ("paper_code", "reviewer_username")
-                if name not in (reader.fieldnames or [])
-            ]
-            if missing:
-                raise CommandError(f"missing CSV columns: {', '.join(missing)}")
-
+        with import_rows(path, ("paper_code", "reviewer_username")) as reader:
             for line_no, row in enumerate(reader, start=2):
                 code = (row.get("paper_code") or "").strip()
                 username = (row.get("reviewer_username") or "").strip()

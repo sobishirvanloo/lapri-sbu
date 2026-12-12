@@ -74,7 +74,7 @@ class Command(BaseCommand):
                             )
                     else:
                         criterion.max_score = maximum
-                    criterion.group = group
+                        criterion.group = group
                     criterion.is_active = True
                     criterion.save()
                     updated += 1

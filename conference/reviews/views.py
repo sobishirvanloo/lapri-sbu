@@ -57,31 +57,29 @@ class ReviewDetailView(ReviewerAreaMixin, View):
 
     def get(self, request, pk):
         assignment = _assignment_for(request, pk, self.kind)
-        review, _created = Review.objects.get_or_create(assignment=assignment)
-        criteria = self._criteria()
+        review = getattr(assignment, "review", None) or Review(assignment=assignment)
         form = build_review_form(review)
         return render(
             request,
             self.template_name,
-            self._context(assignment, review, form, criteria),
+            self._context(assignment, review, form),
         )
 
     def post(self, request, pk):
         assignment = _assignment_for(request, pk, self.kind)
-        review, _created = Review.objects.get_or_create(assignment=assignment)
+        review = getattr(assignment, "review", None) or Review(assignment=assignment)
 
         if review.is_final:
             raise PermissionDenied("این داوری نهایی شده و قابل ویرایش نیست.")
 
-        criteria = self._criteria()
         form = build_review_form(review, data=request.POST)
         if form.is_valid():
             try:
-                form.save()
+                review = form.save()
             except ValidationError as exc:
                 # A criterion / rule may have changed between rendering and
                 # submitting; never surface that as a 500.
-                form.add_error(None, exc)
+                form.add_error(None, exc.messages)
             else:
                 action = request.POST.get("action")
                 if action == "final":
@@ -99,7 +97,7 @@ class ReviewDetailView(ReviewerAreaMixin, View):
                     details={
                         "paper_code": assignment.paper.code,
                         "kind": self.kind,
-                        "totals": form.computed_totals(),
+                        "totals": review.totals(),
                     },
                 )
                 messages.success(request, message)
@@ -114,20 +112,15 @@ class ReviewDetailView(ReviewerAreaMixin, View):
         return render(
             request,
             self.template_name,
-            self._context(assignment, review, form, criteria),
+            self._context(assignment, review, form),
         )
 
-    def _criteria(self):
-        from reviews.services import criteria_for
-
-        return criteria_for(self.kind)
-
-    def _context(self, assignment, review, form, criteria):
+    def _context(self, assignment, review, form):
         from django.utils import timezone
 
         from accounts.templatetags.fa import jdate
 
-        review.refresh_from_db()
+        criteria = form.criteria
         readonly = review.is_final
         rows = []
         if readonly:
@@ -152,9 +145,9 @@ class ReviewDetailView(ReviewerAreaMixin, View):
             "score_fields": [
                 (criterion, form[f"score_{criterion.pk}"]) for criterion in criteria
             ],
-            "totals": review.totals(),
-            "limits": criteria_limits(self.kind),
-            "today_jalali": jdate(timezone.now(), "%Y/%m/%d"),
+            "totals": review.totals() if review.pk else form.computed_totals(),
+            "limits": criteria_limits(self.kind, criteria),
+            "today_jalali": jdate(review.finalized_at or timezone.now(), "%Y/%m/%d"),
         }
 
 
@@ -200,7 +193,7 @@ class ReviewPrintView(RoleRequiredMixin, View):
         scores = {s.criterion_id: s.value for s in review.scores.all()}
         from reviews.services import criteria_for
 
-        criteria = criteria_for(assignment.paper.kind)
+        criteria = criteria_for(assignment.paper.kind, review)
         return render(
             request,
             "reviewer/review_print.html",
@@ -211,6 +204,6 @@ class ReviewPrintView(RoleRequiredMixin, View):
                 "criteria": criteria,
                 "scores": scores,
                 "totals": review.totals(),
-                "limits": criteria_limits(assignment.paper.kind),
+                "limits": criteria_limits(assignment.paper.kind, criteria),
             },
         )
