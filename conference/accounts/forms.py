@@ -1,0 +1,112 @@
+"""Authentication forms with role gates and Persian messages."""
+from django import forms
+from django.contrib.auth.forms import (
+    AuthenticationForm,
+    PasswordChangeForm,
+    PasswordResetForm,
+)
+from django.core.exceptions import PermissionDenied
+
+from accounts.models import User
+
+GENERIC_LOGIN_ERROR = "نام کاربری یا رمز عبور نادرست است."
+LOCKED_OUT_ERROR = (
+    "به دلیل تلاش‌های ناموفق متعدد، ورود به‌طور موقت مسدود شده است. "
+    "لطفاً ۱۵ دقیقه دیگر دوباره تلاش کنید."
+)
+
+
+class AreaAuthenticationForm(AuthenticationForm):
+    """Login form restricted to one area.
+
+    Each area accepts its normal users, its own administrators and the
+    superadmin. A correct password with a foreign role produces the very same
+    generic error as a wrong password (no role disclosure).
+    """
+
+    allowed_roles = ()
+    error_messages = {
+        "invalid_login": GENERIC_LOGIN_ERROR,
+        "inactive": GENERIC_LOGIN_ERROR,
+    }
+
+    username = forms.CharField(
+        label="نام کاربری",
+        widget=forms.TextInput(attrs={"autocomplete": "username", "autofocus": True}),
+    )
+    password = forms.CharField(
+        label="رمز عبور",
+        strip=False,
+        widget=forms.PasswordInput(attrs={"autocomplete": "current-password"}),
+    )
+
+    def confirm_login_allowed(self, user):
+        if not user.is_active:
+            raise forms.ValidationError(GENERIC_LOGIN_ERROR, code="invalid_login")
+        if user.is_superuser:
+            return
+        if user.role not in self.allowed_roles:
+            raise forms.ValidationError(GENERIC_LOGIN_ERROR, code="invalid_login")
+
+    def clean(self):
+        try:
+            return super().clean()
+        except PermissionDenied:
+            # Raised by django-axes when the account/IP is locked out.
+            raise forms.ValidationError(LOCKED_OUT_ERROR, code="locked_out")
+
+
+class ReviewerLoginForm(AreaAuthenticationForm):
+    allowed_roles = (
+        User.Roles.REVIEWER,
+        User.Roles.REVIEWER_ADMIN,
+    )
+
+
+class StudentLoginForm(AreaAuthenticationForm):
+    allowed_roles = (
+        User.Roles.STUDENT,
+        User.Roles.STUDENT_ADMIN,
+    )
+
+
+class CreatorLoginForm(AreaAuthenticationForm):
+    allowed_roles = (User.Roles.CREATOR_ADMIN,)
+
+
+class StyledPasswordChangeForm(PasswordChangeForm):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["old_password"].label = "رمز عبور فعلی"
+        self.fields["new_password1"].label = "رمز عبور جدید"
+        self.fields["new_password2"].label = "تکرار رمز عبور جدید"
+
+
+class AreaPasswordResetForm(PasswordResetForm):
+    """Only let an area's own users request a reset on that area's page.
+
+    Superadmins are accepted in both areas. Other roles are silently ignored,
+    which also avoids revealing whether a foreign account exists.
+    """
+
+    allowed_roles = ()
+
+    def get_users(self, email):
+        users = super().get_users(email)
+        return [
+            user
+            for user in users
+            if user.is_superuser or user.role in self.allowed_roles
+        ]
+
+
+class ReviewerPasswordResetForm(AreaPasswordResetForm):
+    allowed_roles = (User.Roles.REVIEWER, User.Roles.REVIEWER_ADMIN)
+
+
+class StudentPasswordResetForm(AreaPasswordResetForm):
+    allowed_roles = (User.Roles.STUDENT, User.Roles.STUDENT_ADMIN)
+
+
+class CreatorPasswordResetForm(AreaPasswordResetForm):
+    allowed_roles = (User.Roles.CREATOR_ADMIN,)

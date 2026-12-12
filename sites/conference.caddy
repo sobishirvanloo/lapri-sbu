@@ -1,0 +1,24 @@
+# ---------------------------------------------------------------------------
+# conference.<DOMAIN>
+#
+# The public pages (landing page, extra content pages, media) are rendered by
+# the Django application so the creator-admin panel can edit them live.
+# Only the original design assets stay as static files on disk:
+#   /assets/*  ->  /srv/conference-root/assets/*
+# Everything else is proxied to Django:
+#   /, /p/*, /reviewer/*, /student/*, /creator/*, /_static/*, /media/*
+# ---------------------------------------------------------------------------
+conference.{$DOMAIN} {
+	import security_headers
+
+	@static_assets path /assets/*
+	handle @static_assets {
+		root * /srv/conference-root
+		file_server
+		encode zstd gzip
+	}
+
+	handle {
+		reverse_proxy conference:8000
+	}
+}

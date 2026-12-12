@@ -1,0 +1,243 @@
+{% extends "base.html" %}
+{% block title %}{% if kind == 'oral' %}فرم داوری شفاهی{% else %}فرم داوری پوستر{% endif %}{% endblock %}
+
+{% block nav %}
+    <a class="nav-link" href="{% url 'reviewer:dashboard' %}">داشبورد</a>
+    <a class="nav-link" href="{% url 'reviews:oral_list' %}">ارائه‌های شفاهی</a>
+    <a class="nav-link" href="{% url 'reviews:poster_list' %}">پوسترها</a>
+    <a class="nav-link" href="{% url 'reviewer:password_change' %}">تغییر رمز</a>
+    <form method="post" action="{% url 'reviewer:logout' %}" class="inline-form">
+        {% csrf_token %}
+        <button type="submit" class="link-button">خروج</button>
+    </form>
+{% endblock %}
+
+{% block content %}
+<div class="form-header">
+    <p class="conference-title">{{ CONFERENCE_TITLE }}</p>
+    <h1 class="page-title">
+        {% if kind == 'oral' %}فرم جامع داوری ارائه‌های شفاهی کنفرانس{% else %}فرم داوری پوسترهای کنفرانس{% endif %}
+    </h1>
+</div>
+
+{% if readonly %}
+    <div class="notice notice-info" role="status">
+        این داوری <strong>ثبت نهایی</strong> شده است و برای داور قابل ویرایش نیست.
+        برای ویرایش، با مدیر داوری تماس بگیرید.
+    </div>
+{% endif %}
+
+{% if form.non_field_errors %}
+    <div class="form-errors" role="alert">
+        {% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}
+    </div>
+{% endif %}
+
+<form method="post" class="review-form" novalidate>
+    {% csrf_token %}
+
+    <section class="panel">
+        <h2 class="panel-title">بخش ۱ ـ اطلاعات مقاله و داور</h2>
+        <div class="info-grid">
+            <div><span class="label">عنوان مقاله:</span> {{ paper.title }}</div>
+            <div><span class="label">کد مقاله:</span> <span class="mono">{{ paper.code|fa_digits }}</span></div>
+            <div><span class="label">نام ارائه‌دهنده:</span> {{ paper.presenter_name }}</div>
+            <div><span class="label">نویسنده مسئول:</span> {{ paper.corresponding_author }}</div>
+            <div><span class="label">حوزه موضوعی:</span> {{ paper.field }}</div>
+            <div><span class="label">داور:</span> {{ assignment.reviewer.display_name }}</div>
+            {% if kind == 'oral' %}
+                <div><span class="label">سالن/نشست:</span> {{ paper.session_hall|default:"—" }}</div>
+            {% endif %}
+        </div>
+    </section>
+
+    <section class="panel">
+        <h2 class="panel-title">بخش ۲ ـ امتیازدهی</h2>
+
+        {% if readonly %}
+            {% if kind == 'oral' %}
+                {% include "reviewer/_readonly_scores.html" with group="speaker" title="ارزیابی سخنران" %}
+                {% include "reviewer/_readonly_scores.html" with group="publishability" title="قابلیت انتشار" %}
+            {% else %}
+                {% include "reviewer/_readonly_scores.html" with group="general" title="معیارهای پوستر" %}
+            {% endif %}
+        {% else %}
+            {% if kind == 'oral' %}
+                <h3 class="section-title">معیارهای ارزیابی سخنران (مجموع {{ limits.speaker|fa_digits }})</h3>
+                <div class="table-wrap">
+                    <table class="table score-table">
+                        <thead>
+                            <tr><th>ردیف</th><th>معیار</th><th>حداکثر</th><th>امتیاز داور</th></tr>
+                        </thead>
+                        <tbody>
+                            {% for criterion, field in score_fields %}
+                                {% if criterion.group == 'speaker' %}
+                                    <tr>
+                                        <td>{{ criterion.order|fa_digits }}</td>
+                                        <td>{{ criterion.text }}</td>
+                                        <td class="mono">{{ criterion.max_score|fa_digits }}</td>
+                                        <td class="score-cell">
+                                            {{ field }}
+                                            {% for error in field.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+                                        </td>
+                                    </tr>
+                                {% endif %}
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+
+                <h3 class="section-title">معیارهای قابلیت انتشار (مجموع {{ limits.publishability|fa_digits }})</h3>
+                <div class="table-wrap">
+                    <table class="table score-table">
+                        <thead>
+                            <tr><th>ردیف</th><th>معیار</th><th>حداکثر</th><th>امتیاز داور</th></tr>
+                        </thead>
+                        <tbody>
+                            {% for criterion, field in score_fields %}
+                                {% if criterion.group == 'publishability' %}
+                                    <tr>
+                                        <td>{{ criterion.order|fa_digits }}</td>
+                                        <td>{{ criterion.text }}</td>
+                                        <td class="mono">{{ criterion.max_score|fa_digits }}</td>
+                                        <td class="score-cell">
+                                            {{ field }}
+                                            {% for error in field.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+                                        </td>
+                                    </tr>
+                                {% endif %}
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <div class="table-wrap">
+                    <table class="table score-table">
+                        <thead>
+                            <tr><th>ردیف</th><th>معیار</th><th>حداکثر</th><th>امتیاز داور</th></tr>
+                        </thead>
+                        <tbody>
+                            {% for criterion, field in score_fields %}
+                                <tr>
+                                    <td>{{ criterion.order|fa_digits }}</td>
+                                    <td>{{ criterion.text }}</td>
+                                    <td class="mono">{{ criterion.max_score|fa_digits }}</td>
+                                    <td class="score-cell">
+                                        {{ field }}
+                                        {% for error in field.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% endif %}
+
+            <div class="totals" id="live-totals">
+                {% if kind == 'oral' %}
+                    <div class="total-box">
+                        <span class="label">جمع سخنران</span>
+                        <strong><span id="sum-speaker">۰</span> از <span class="mono">{{ limits.speaker|fa_digits }}</span></strong>
+                    </div>
+                    <div class="total-box">
+                        <span class="label">جمع قابلیت انتشار</span>
+                        <strong><span id="sum-publishability">۰</span> از <span class="mono">{{ limits.publishability|fa_digits }}</span></strong>
+                    </div>
+                {% endif %}
+                <div class="total-box total-box-total">
+                    <span class="label">جمع کل</span>
+                    <strong><span id="sum-total">۰</span> از <span class="mono">{{ limits.total|fa_digits }}</span></strong>
+                </div>
+            </div>
+        {% endif %}
+    </section>
+
+    <section class="panel">
+        <h2 class="panel-title">بخش ۳ ـ نظر نهایی</h2>
+
+        {% if readonly %}
+            <div class="info-grid">
+                <div><span class="label">ارزیابی نهایی:</span> {{ review.get_standing_display|default:"—" }}</div>
+                <div><span class="label">قابلیت انتشار:</span> {{ review.get_publishability_display|default:"—" }}</div>
+            </div>
+            {% if kind == 'oral' %}
+                <h3 class="section-title">نقاط قوت</h3>
+                <p class="pre-wrap">{{ review.strengths|default:"—" }}</p>
+                <h3 class="section-title">نقاط ضعف و پیشنهادهای اصلاحی</h3>
+                <p class="pre-wrap">{{ review.weaknesses|default:"—" }}</p>
+                {% if review.notes %}
+                    <h3 class="section-title">توضیحات تکمیلی</h3>
+                    <p class="pre-wrap">{{ review.notes }}</p>
+                {% endif %}
+            {% endif %}
+            <div class="totals totals-readonly">
+                {% if kind == 'oral' %}
+                    <div class="total-box"><span class="label">جمع سخنران</span><strong>{{ totals.speaker|fa_digits }}</strong></div>
+                    <div class="total-box"><span class="label">جمع قابلیت انتشار</span><strong>{{ totals.publishability|fa_digits }}</strong></div>
+                {% endif %}
+                <div class="total-box total-box-total"><span class="label">جمع کل</span><strong>{{ totals.total|fa_digits }}</strong></div>
+            </div>
+        {% else %}
+            {% if kind == 'oral' %}
+                <div class="field">
+                    <span class="label">(الف) ارزیابی نهایی</span>
+                    {{ form.standing }}
+                    {% for error in form.standing.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+                </div>
+            {% endif %}
+
+            <div class="field">
+                <span class="label">
+                    {% if kind == 'oral' %}(ب){% else %}(الف){% endif %} قابلیت انتشار
+                </span>
+                {{ form.publishability }}
+                {% for error in form.publishability.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+            </div>
+
+            {% if kind == 'poster' %}
+                <div class="field">
+                    <span class="label">(ب) ارزیابی در رقابت</span>
+                    {{ form.standing }}
+                    {% for error in form.standing.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+                </div>
+            {% endif %}
+
+            {% if kind == 'oral' %}
+                <div class="field">
+                    <label for="{{ form.strengths.id_for_label }}">(پ) {{ form.strengths.label }}</label>
+                    {{ form.strengths }}
+                    {% for error in form.strengths.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+                </div>
+                <div class="field">
+                    <label for="{{ form.weaknesses.id_for_label }}">(ت) {{ form.weaknesses.label }}</label>
+                    {{ form.weaknesses }}
+                    {% for error in form.weaknesses.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+                </div>
+                <div class="field">
+                    <label for="{{ form.notes.id_for_label }}">(ث) {{ form.notes.label }}</label>
+                    {{ form.notes }}
+                    {% for error in form.notes.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+                </div>
+            {% endif %}
+        {% endif %}
+
+        <div class="signature">
+            <div><span class="label">نام داور:</span> {{ assignment.reviewer.display_name }}</div>
+            <div><span class="label">تاریخ:</span> {{ today_jalali }}</div>
+        </div>
+    </section>
+
+    {% if not readonly %}
+        <div class="form-actions">
+            <button type="submit" name="action" value="draft" class="btn btn-secondary">ذخیره پیش‌نویس</button>
+            <button type="submit" name="action" value="final" class="btn btn-primary"
+                    onclick="return confirm('پس از ثبت نهایی، امکان ویرایش توسط شما وجود ندارد. ادامه می‌دهید؟');">
+                ثبت نهایی
+            </button>
+        </div>
+        <p class="muted small">
+            ذخیره پیش‌نویس نیازی به تکمیل همه‌ی معیارها ندارد؛ «ثبت نهایی» نیازمند تکمیل تمام امتیازها و بخش نظر نهایی است.
+        </p>
+    {% endif %}
+</form>
+{% endblock %}

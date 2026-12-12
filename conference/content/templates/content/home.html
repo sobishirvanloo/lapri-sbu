@@ -1,0 +1,205 @@
+{% extends "content/base_public.html" %}
+{% block title %}{{ site_settings.site_title }}{% endblock %}
+
+{% block content %}
+    <!-- Hero ----------------------------------------------------------------->
+    <section class="hero">
+        <div class="container hero-grid">
+            <div class="hero-copy">
+                <p class="eyebrow"><span class="dot" aria-hidden="true"></span> {{ site_settings.hero_eyebrow }}</p>
+                <h1>{{ site_settings.hero_title }}</h1>
+                <p class="hero-sub">{{ site_settings.hero_subtitle }}</p>
+                <p class="hero-lead">{{ site_settings.hero_lead }}</p>
+
+                <div class="hero-actions">
+                    <a class="btn btn-primary" href="/reviewer/login/">
+                        ورود داوران
+                        <span class="arrow" aria-hidden="true">←</span>
+                    </a>
+                    <a class="btn btn-ghost" href="/student/login/">
+                        ورود دانشجویان
+                        <span class="arrow" aria-hidden="true">←</span>
+                    </a>
+                </div>
+
+                <dl class="hero-facts">
+                    <div>
+                        <dt>زمان برگزاری</dt>
+                        <dd>{{ site_settings.event_date_text }}</dd>
+                    </div>
+                    <div>
+                        <dt>محل برگزاری</dt>
+                        <dd>{{ site_settings.venue }}</dd>
+                    </div>
+                </dl>
+            </div>
+
+            <div class="hero-art" aria-hidden="true">
+                <div class="orbit-card">
+                    <svg viewBox="0 0 420 430" role="presentation">
+                        <defs>
+                            <linearGradient id="lens" x1="0" y1="0" x2="1" y2="1">
+                                <stop offset="0" stop-color="#e9fbf7"/>
+                                <stop offset=".45" stop-color="#bfeae2"/>
+                                <stop offset="1" stop-color="#7ccfc3"/>
+                            </linearGradient>
+                            <linearGradient id="ring" x1="0" y1="0" x2="1" y2="1">
+                                <stop offset="0" stop-color="#0f6f68"/>
+                                <stop offset="1" stop-color="#2f6df6"/>
+                            </linearGradient>
+                            <radialGradient id="glow" cx=".5" cy=".5" r=".5">
+                                <stop offset="0" stop-color="#7fe0d4" stop-opacity=".55"/>
+                                <stop offset="1" stop-color="#7fe0d4" stop-opacity="0"/>
+                            </radialGradient>
+                        </defs>
+
+                        <circle cx="210" cy="214" r="168" fill="url(#glow)"/>
+                        <circle cx="210" cy="214" r="132" fill="none" stroke="#d9e7f4" stroke-width="1.2" stroke-dasharray="3 8"/>
+
+                        <g fill="none" stroke="url(#ring)" stroke-linecap="round">
+                            <ellipse cx="210" cy="214" rx="150" ry="58" transform="rotate(28 210 214)" stroke-width="1.7" opacity=".5"/>
+                            <ellipse cx="210" cy="214" rx="150" ry="58" transform="rotate(-32 210 214)" stroke-width="1.7" opacity=".35"/>
+                            <ellipse cx="210" cy="214" rx="112" ry="42" transform="rotate(78 210 214)" stroke-width="1.4" opacity=".3"/>
+                        </g>
+
+                        <circle cx="210" cy="214" r="72" fill="url(#lens)"/>
+                        <circle cx="210" cy="214" r="72" fill="none" stroke="#fff" stroke-width="6" opacity=".65"/>
+                        <circle cx="210" cy="214" r="54" fill="none" stroke="#0f6f68" stroke-width="1.4" opacity=".35"/>
+                        <path d="M180 214c10-28 50-28 60 0-10 28-50 28-60 0Z" fill="#0f6f68" opacity=".16"/>
+                        <circle cx="210" cy="214" r="17" fill="#0f6f68"/>
+                        <circle cx="204" cy="208" r="6" fill="#bff1ea"/>
+
+                        <circle cx="323" cy="153" r="7" fill="#c99a3d"/>
+                        <circle cx="323" cy="153" r="14" fill="none" stroke="#c99a3d" opacity=".25"/>
+                        <circle cx="96" cy="282" r="5.5" fill="#2f6df6"/>
+                        <circle cx="96" cy="282" r="12" fill="none" stroke="#2f6df6" opacity=".2"/>
+                        <circle cx="274" cy="337" r="4" fill="#0f6f68" opacity=".6"/>
+                        <circle cx="143" cy="99" r="3.5" fill="#0f6f68" opacity=".45"/>
+
+                        <g stroke="#0f6f68" stroke-width="1.6" stroke-linecap="round" opacity=".55">
+                            <path d="M48 354c34 0 52-18 86-18"/>
+                            <path d="M56 368c28 0 44-14 72-14"/>
+                            <path d="M64 382c22 0 34-10 56-10"/>
+                        </g>
+                    </svg>
+                </div>
+
+                <div class="art-chip art-chip--one">
+                    <span class="pulse" aria-hidden="true"></span>
+                    <span><b>اپتیک</b> · فوتونیک · پلاسما</span>
+                </div>
+                <div class="art-chip art-chip--two">
+                    <b>دانشگاه شهید بهشتی</b>
+                    <span>تهران</span>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- About ---------------------------------------------------------------->
+    <section class="section" id="about">
+        <div class="container about-grid">
+            <div>
+                <p class="section-kicker">{{ site_settings.about_kicker }}</p>
+                <h2>{{ site_settings.about_title }}</h2>
+            </div>
+            <div class="prose">
+                {{ site_settings.about_body|safe }}
+            </div>
+        </div>
+    </section>
+
+    <!-- Topics --------------------------------------------------------------->
+    <section class="section section-alt" id="topics">
+        <div class="container">
+            <div class="section-head">
+                <p class="section-kicker">{{ site_settings.topics_kicker }}</p>
+                <h2>{{ site_settings.topics_title }}</h2>
+                <p>{{ site_settings.topics_lead }}</p>
+            </div>
+
+            <div class="topics-grid">
+                {% for topic in topics %}
+                    <article class="topic">
+                        <span class="topic-icon" aria-hidden="true">
+                            {% include "content/_topic_icon.html" with icon=topic.icon %}
+                        </span>
+                        <h3>{{ topic.title }}</h3>
+                        <p>{{ topic.description }}</p>
+                    </article>
+                {% empty %}
+                    <p class="muted">محورهای علمی به‌زودی اعلام می‌شود.</p>
+                {% endfor %}
+            </div>
+        </div>
+    </section>
+
+    <!-- Dates ---------------------------------------------------------------->
+    <section class="section" id="dates">
+        <div class="container">
+            <div class="section-head">
+                <p class="section-kicker">{{ site_settings.dates_kicker }}</p>
+                <h2>{{ site_settings.dates_title }}</h2>
+                <p>{{ site_settings.dates_lead }}</p>
+            </div>
+
+            <div class="dates-grid">
+                {% for item in important_dates %}
+                    <article class="date-card">
+                        <small>{{ item.label }}</small>
+                        <strong>{{ item.title }}</strong>
+                        <span>{{ item.date_text }}</span>
+                    </article>
+                {% empty %}
+                    <p class="muted">تاریخ‌های مهم به‌زودی اعلام می‌شود.</p>
+                {% endfor %}
+            </div>
+        </div>
+    </section>
+
+    <!-- Portals -------------------------------------------------------------->
+    <section class="section portal-section" id="portals">
+        <div class="container">
+            <div class="portal-grid">
+                <article class="portal">
+                    <span class="portal-tag">ویژهٔ داوران</span>
+                    <h3>پنل داوری مقالات</h3>
+                    <p>
+                        داوران می‌توانند مقالات تخصیص‌یافته را مشاهده کرده و فرم‌های
+                        نظرسنجی ارائهٔ شفاهی و پوستر را تکمیل کنند.
+                    </p>
+                    <a class="btn btn-primary" href="/reviewer/login/">
+                        ورود به پنل داوران
+                        <span class="arrow" aria-hidden="true">←</span>
+                    </a>
+                </article>
+
+                <article class="portal">
+                    <span class="portal-tag">ویژهٔ دانشجویان</span>
+                    <h3>پنل دانشجویان</h3>
+                    <p>
+                        دانشجویان از این بخش به خدمات و فرم‌های دانشجویی کنفرانس
+                        دسترسی خواهند داشت.
+                    </p>
+                    <a class="btn btn-ghost" href="/student/login/">
+                        ورود به پنل دانشجویان
+                        <span class="arrow" aria-hidden="true">←</span>
+                    </a>
+                </article>
+
+                <article class="portal">
+                    <span class="portal-tag">ویژهٔ مدیران محتوا</span>
+                    <h3>مدیریت محتوای سایت</h3>
+                    <p>
+                        مدیران محتوا از این بخش متن‌ها، محورهای علمی، تاریخ‌های مهم و
+                        صفحه‌های سایت را به‌روزرسانی می‌کنند.
+                    </p>
+                    <a class="btn btn-ghost" href="/creator/login/">
+                        ورود به پنل مدیریت محتوا
+                        <span class="arrow" aria-hidden="true">←</span>
+                    </a>
+                </article>
+            </div>
+        </div>
+    </section>
+{% endblock %}

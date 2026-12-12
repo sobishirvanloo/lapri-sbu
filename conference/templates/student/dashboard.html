@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}داشبورد دانشجو{% endblock %}
+
+{% block nav %}
+    <a class="nav-link active" href="{% url 'student:dashboard' %}">داشبورد</a>
+    <a class="nav-link" href="{% url 'services:lunch' %}">رزرو ناهار</a>
+    <a class="nav-link" href="{% url 'services:dorm' %}">رزرو خوابگاه</a>
+    {% if request.user.role == 'student_admin' or request.user.is_superuser %}
+        <a class="nav-link" href="{% url 'student_admin:index' %}">پنل مدیریت دانشجویان</a>
+    {% endif %}
+    {% if request.user.is_superuser %}
+        <a class="nav-link" href="{% url 'reviewer_admin:index' %}">پنل مدیریت داوری</a>
+    {% endif %}
+    <a class="nav-link" href="{% url 'student:password_change' %}">تغییر رمز</a>
+    <form method="post" action="{% url 'student:logout' %}" class="inline-form">
+        {% csrf_token %}
+        <button type="submit" class="link-button">خروج</button>
+    </form>
+{% endblock %}
+
+{% block content %}
+<h1 class="page-title">داشبورد دانشجو</h1>
+<p class="muted">{{ request.user.display_name }} گرامی، خوش آمدید.</p>
+
+{% if request.user.role == 'student_admin' or request.user.is_superuser %}
+    <div class="notice notice-info">
+        شما دسترسی مدیریتی دارید.
+        <a href="{% url 'student_admin:index' %}">پنل مدیریت دانشجویان</a>
+        شامل مدیریت دانشجویان و لاگ رویدادهای حوزه‌ی دانشجویی است.
+    </div>
+{% endif %}
+
+{% if request.user.is_superuser %}
+    <div class="notice notice-info">
+        شما مدیر کل هستید و به همهٔ حوزه‌ها دسترسی دارید.
+        <a href="{% url 'reviewer_admin:index' %}">پنل مدیریت داوری</a>،
+        <a href="{% url 'reviewer:dashboard' %}">پنل داوران</a>،
+        <a href="{% url 'creator_admin:index' %}">پنل مدیریت محتوا</a>
+        و
+        <a href="{% url 'creator:dashboard' %}">داشبورد محتوا</a>
+        نیز برای شما باز است.
+    </div>
+{% endif %}
+
+<div class="cards">
+    <a class="card" href="{% url 'services:lunch' %}">
+        <h2>رزرو ناهار</h2>
+        <p>به‌زودی فعال می‌شود.</p>
+    </a>
+    <a class="card" href="{% url 'services:dorm' %}">
+        <h2>رزرو خوابگاه</h2>
+        <p>به‌زودی فعال می‌شود.</p>
+    </a>
+</div>
+{% endblock %}

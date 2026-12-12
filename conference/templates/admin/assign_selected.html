@@ -1,0 +1,36 @@
+{% extends "admin/base_site.html" %}
+
+{% block content %}
+<form method="post" novalidate>
+    {% csrf_token %}
+
+    <p>
+        مقالات انتخاب‌شده به داور زیر تخصیص داده می‌شوند:
+    </p>
+
+    <ul>
+        {% for obj in queryset %}
+            <li class="mono">{{ obj.code }} — {{ obj.title }}</li>
+        {% endfor %}
+    </ul>
+
+    <div class="form-row">
+        {{ form.reviewer.label_tag }}
+        {{ form.reviewer }}
+        {% for error in form.reviewer.errors %}
+            <p class="errornote">{{ error }}</p>
+        {% endfor %}
+    </div>
+
+    <input type="hidden" name="action" value="{{ action }}">
+    <input type="hidden" name="apply" value="1">
+    {% for obj in queryset %}
+        <input type="hidden" name="{{ action_checkbox_name }}" value="{{ obj.pk }}">
+    {% endfor %}
+
+    <div class="submit-row">
+        <input type="submit" class="default" value="تخصیص بده">
+        <a href="../" class="button cancel-link">انصراف</a>
+    </div>
+</form>
+{% endblock %}

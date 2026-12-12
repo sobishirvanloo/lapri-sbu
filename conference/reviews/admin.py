@@ -1,0 +1,427 @@
+"""Reviewer administration: papers, criteria, assignments, reviews, results."""
+from django import forms
+from django.contrib import admin, messages
+from django.contrib.admin.helpers import ACTION_CHECKBOX_NAME
+from django.template.response import TemplateResponse
+from django.urls import path, reverse
+
+from accounts.models import User
+from admin_sites import reviewer_admin_site
+from audit.admin_mixins import AuditAdminMixin, CsvExportMixin
+from audit.exports import csv_response, xlsx_response
+from audit.models import AuditLog
+from audit.utils import log_event
+from reviews.models import Assignment, Criterion, Paper, Review, Score
+from reviews.services import paper_results, reopen_review
+
+
+class AssignReviewerForm(forms.Form):
+    reviewer = forms.ModelChoiceField(
+        queryset=User.objects.filter(role=User.Roles.REVIEWER, is_active=True),
+        label="داور",
+        empty_label="--- انتخاب داور ---",
+    )
+
+
+@admin.register(Paper, site=reviewer_admin_site)
+class PaperAdmin(AuditAdminMixin, CsvExportMixin, admin.ModelAdmin):
+    list_display = (
+        "code",
+        "title",
+        "kind",
+        "field",
+        "presenter_name",
+        "session_hall",
+        "reviewer_count",
+        "created_at_jalali",
+    )
+    list_filter = ("kind", "field", "session_hall")
+    search_fields = ("code", "title", "presenter_name", "corresponding_author")
+    date_hierarchy = "created_at"
+    ordering = ("code",)
+    list_per_page = 50
+    actions = ("export_csv", "assign_to_reviewer")
+    csv_columns = (
+        ("کد مقاله", "code"),
+        ("عنوان", "title"),
+        ("نوع", "get_kind_display"),
+        ("حوزه", "field"),
+        ("ارائه‌دهنده", "presenter_name"),
+        ("نویسنده مسئول", "corresponding_author"),
+        ("سالن", "session_hall"),
+    )
+    csv_filename = "papers.csv"
+
+    @admin.display(description="تعداد داور")
+    def reviewer_count(self, obj):
+        return obj.assignments.count()
+
+    @admin.display(description="زمان ایجاد", ordering="created_at")
+    def created_at_jalali(self, obj):
+        from accounts.templatetags.fa import jdate
+
+        return jdate(obj.created_at, "%Y/%m/%d")
+
+    @admin.action(description="تخصیص مقالات انتخاب‌شده به یک داور")
+    def assign_to_reviewer(self, request, queryset):
+        if request.POST.get("apply") == "1":
+            form = AssignReviewerForm(request.POST)
+            if form.is_valid():
+                reviewer = form.cleaned_data["reviewer"]
+                created = 0
+                for paper in queryset:
+                    _obj, was_created = Assignment.objects.get_or_create(
+                        reviewer=reviewer, paper=paper
+                    )
+                    created += int(was_created)
+                log_event(
+                    event=AuditLog.Event.ADMIN_ADD,
+                    area="reviewer",
+                    user=request.user,
+                    request=request,
+                    object_repr=f"assignments for {reviewer.get_username()}",
+                    details={
+                        "reviewer": reviewer.get_username(),
+                        "papers": list(queryset.values_list("code", flat=True)),
+                        "created": created,
+                    },
+                )
+                self.message_user(
+                    request,
+                    f"{created} تخصیص جدید ایجاد شد (تکراری‌ها نادیده گرفته شدند).",
+                    messages.SUCCESS,
+                )
+                return None
+        else:
+            form = AssignReviewerForm()
+
+        context = {
+            **self.admin_site.each_context(request),
+            "title": "تخصیص مقالات به داور",
+            "queryset": queryset,
+            "form": form,
+            "action": "assign_to_reviewer",
+            "action_checkbox_name": ACTION_CHECKBOX_NAME,
+            "opts": self.model._meta,
+        }
+        return TemplateResponse(request, "admin/assign_selected.html", context)
+
+
+@admin.register(Criterion, site=reviewer_admin_site)
+class CriterionAdmin(AuditAdminMixin, CsvExportMixin, admin.ModelAdmin):
+    list_display = (
+        "form_kind",
+        "order",
+        "text",
+        "group",
+        "max_score",
+        "is_active",
+        "final_score_count",
+    )
+    list_filter = ("form_kind", "group", "is_active")
+    search_fields = ("text",)
+    ordering = ("form_kind", "order")
+    list_per_page = 50
+    list_editable = ("is_active",)
+    actions = ("export_csv",)
+    csv_columns = (
+        ("فرم", "get_form_kind_display"),
+        ("ترتیب", "order"),
+        ("متن", "text"),
+        ("گروه", "get_group_display"),
+        ("حداکثر", "max_score"),
+        ("فعال", lambda o: "بله" if o.is_active else "خیر"),
+    )
+    csv_filename = "criteria.csv"
+
+    @admin.display(description="امتیاز نهایی ثبت‌شده")
+    def final_score_count(self, obj):
+        return obj.final_score_count()
+
+    def has_delete_permission(self, request, obj=None):
+        # ``Score.criterion`` is PROTECT, so deleting a criterion that is used
+        # by any review (draft or final) would raise ProtectedError. Refuse it
+        # explicitly instead of returning a 500 from the admin.
+        if obj is not None and obj.scores.exists():
+            return False
+        return super().has_delete_permission(request, obj)
+
+    def delete_model(self, request, obj):
+        if obj.scores.exists():
+            self.message_user(
+                request,
+                "این معیار امتیاز ثبت‌شده دارد و قابل حذف نیست؛ "
+                "برای توقف استفاده از آن، «فعال» را بردارید.",
+                messages.ERROR,
+            )
+            return
+        super().delete_model(request, obj)
+
+    def delete_queryset(self, request, queryset):
+        protected = queryset.filter(scores__isnull=False).distinct()
+        if protected.exists():
+            self.message_db_error(request, protected)
+            queryset = queryset.exclude(pk__in=protected.values_list("pk", flat=True))
+        super().delete_queryset(request, queryset)
+
+    def message_db_error(self, request, protected):
+        names = ", ".join(str(obj) for obj in protected[:5])
+        self.message_user(
+            request,
+            f"برخی معیارها امتیاز ثبت‌شده دارند و حذف نشدند: {names}",
+            messages.ERROR,
+        )
+
+
+@admin.register(Assignment, site=reviewer_admin_site)
+class AssignmentAdmin(AuditAdminMixin, CsvExportMixin, admin.ModelAdmin):
+    list_display = ("paper", "reviewer", "paper_kind", "review_status", "created_at_jalali")
+    list_filter = ("paper__kind", "reviewer")
+    search_fields = ("paper__code", "paper__title", "reviewer__username")
+    date_hierarchy = "created_at"
+    ordering = ("paper__code",)
+    list_per_page = 50
+    autocomplete_fields = ("reviewer", "paper")
+    actions = ("export_csv",)
+    csv_columns = (
+        ("کد مقاله", lambda o: o.paper.code),
+        ("نوع", lambda o: o.paper.get_kind_display()),
+        ("داور", lambda o: o.reviewer.get_username()),
+        ("وضعیت", "review_status"),
+        ("زمان تخصیص", "created_at"),
+    )
+    csv_filename = "assignments.csv"
+
+    @admin.display(description="نوع", ordering="paper__kind")
+    def paper_kind(self, obj):
+        return obj.paper.get_kind_display()
+
+    @admin.display(description="زمان تخصیص", ordering="created_at")
+    def created_at_jalali(self, obj):
+        from accounts.templatetags.fa import jdate
+
+        return jdate(obj.created_at, "%Y/%m/%d")
+
+
+class ScoreInline(admin.TabularInline):
+    model = Score
+    extra = 0
+    can_delete = False
+    fields = ("criterion", "value")
+    readonly_fields = ("criterion", "value")
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(Review, site=reviewer_admin_site)
+class ReviewAdmin(AuditAdminMixin, CsvExportMixin, admin.ModelAdmin):
+    list_display = (
+        "paper_code",
+        "paper_kind",
+        "reviewer",
+        "status",
+        "speaker_subtotal",
+        "publishability_subtotal",
+        "total_score",
+        "publishability",
+        "standing",
+        "updated_at_jalali",
+    )
+    list_filter = (
+        "assignment__paper__kind",
+        "assignment__reviewer",
+        "status",
+        "publishability",
+        "standing",
+        "assignment__paper__field",
+        "assignment__paper__session_hall",
+    )
+    search_fields = (
+        "assignment__paper__code",
+        "assignment__paper__title",
+        "assignment__reviewer__username",
+        "assignment__reviewer__first_name",
+        "assignment__reviewer__last_name",
+    )
+    date_hierarchy = "updated_at"
+    ordering = ("-updated_at",)
+    list_per_page = 50
+    inlines = (ScoreInline,)
+    actions = ("export_csv", "reopen_reviews")
+    csv_columns = (
+        ("کد مقاله", lambda o: o.assignment.paper.code),
+        ("نوع", lambda o: o.assignment.paper.get_kind_display()),
+        ("داور", lambda o: o.assignment.reviewer.get_username()),
+        ("وضعیت", "get_status_display"),
+        ("جمع سخنران", lambda o: o.totals()["speaker"]),
+        ("جمع قابلیت انتشار", lambda o: o.totals()["publishability"]),
+        ("جمع کل", lambda o: o.totals()["total"]),
+        ("قابلیت انتشار", "get_publishability_display"),
+        ("ارزیابی نهایی", "get_standing_display"),
+        ("زمان", "updated_at"),
+    )
+    csv_filename = "reviews.csv"
+
+    readonly_fields = (
+        "assignment",
+        "status",
+        "publishability",
+        "standing",
+        "strengths",
+        "weaknesses",
+        "notes",
+        "created_at",
+        "updated_at",
+        "finalized_at",
+        "speaker_subtotal",
+        "publishability_subtotal",
+        "total_score",
+    )
+
+    def get_fields(self, request, obj=None):
+        return self.readonly_fields
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    # ---- display helpers -------------------------------------------------
+    @admin.display(description="کد مقاله", ordering="assignment__paper__code")
+    def paper_code(self, obj):
+        return obj.assignment.paper.code
+
+    @admin.display(description="نوع", ordering="assignment__paper__kind")
+    def paper_kind(self, obj):
+        return obj.assignment.paper.get_kind_display()
+
+    @admin.display(description="داور", ordering="assignment__reviewer__username")
+    def reviewer(self, obj):
+        return obj.assignment.reviewer.display_name
+
+    @admin.display(description="جمع سخنران")
+    def speaker_subtotal(self, obj):
+        value = obj.totals()["speaker"]
+        return "—" if value is None else value
+
+    @admin.display(description="جمع قابلیت انتشار")
+    def publishability_subtotal(self, obj):
+        value = obj.totals()["publishability"]
+        return "—" if value is None else value
+
+    @admin.display(description="جمع کل")
+    def total_score(self, obj):
+        return obj.totals()["total"]
+
+    @admin.display(description="زمان", ordering="updated_at")
+    def updated_at_jalali(self, obj):
+        from accounts.templatetags.fa import jdate
+
+        return jdate(obj.updated_at)
+
+    @admin.action(description="بازگشایی داوری نهایی برای ویرایش داور")
+    def reopen_reviews(self, request, queryset):
+        count = 0
+        for review in queryset.filter(status=Review.Status.FINAL):
+            reopen_review(review)
+            count += 1
+            log_event(
+                event=AuditLog.Event.REVIEW_REOPENED,
+                area="reviewer",
+                user=request.user,
+                request=request,
+                object_repr=str(review.assignment.paper),
+                details={"paper_code": review.assignment.paper.code},
+            )
+        self.message_user(
+            request, f"{count} داوری بازگشایی شد.", messages.SUCCESS
+        )
+
+    # ---- results page ----------------------------------------------------
+    def get_urls(self):
+        urls = super().get_urls()
+        custom = [
+            path(
+                "results/",
+                self.admin_site.admin_view(self.results_view),
+                name="reviews_review_results",
+            ),
+        ]
+        return custom + urls
+
+    def results_view(self, request):
+        if not self.has_view_permission(request):
+            from django.core.exceptions import PermissionDenied
+
+            raise PermissionDenied
+
+        kind = request.GET.get("kind", "oral")
+        if kind not in {"oral", "poster"}:
+            kind = "oral"
+        field = request.GET.get("field", "").strip()
+        hall = request.GET.get("hall", "").strip()
+
+        data = paper_results(kind, field=field or None, hall=hall or None)
+
+        export = request.GET.get("export")
+        if export in {"csv", "xlsx"}:
+            headers = [
+                "رتبه",
+                "کد مقاله",
+                "عنوان",
+                "حوزه",
+                "سالن",
+                "تعداد داوری نهایی",
+                "میانگین جمع سخنران",
+                "میانگین قابلیت انتشار",
+                "میانگین جمع کل",
+                "تعداد A",
+                "تعداد B",
+                "تعداد C",
+                "تعداد D",
+            ]
+            rows = []
+            for position, row in enumerate(data["rows"], start=1):
+                rows.append(
+                    [
+                        position,
+                        row["paper"].code,
+                        row["paper"].title,
+                        row["paper"].field,
+                        row["paper"].session_hall,
+                        row["review_count"],
+                        row["avg_speaker"],
+                        row["avg_publishability"],
+                        row["avg_total"],
+                        row["grade_counts"]["A"],
+                        row["grade_counts"]["B"],
+                        row["grade_counts"]["C"],
+                        row["grade_counts"]["D"],
+                    ]
+                )
+            log_event(
+                event=AuditLog.Event.EXPORT,
+                area="reviewer",
+                user=request.user,
+                request=request,
+                object_repr=f"results {kind}",
+                details={"format": export, "rows": len(rows)},
+            )
+            filename = f"results-{kind}.{export}"
+            if export == "csv":
+                return csv_response(filename, headers, rows)
+            return xlsx_response(filename, headers, rows, sheet_title=f"results-{kind}")
+
+        context = {
+            **self.admin_site.each_context(request),
+            "title": "نتایج داوری",
+            "kind": kind,
+            "kind_label": "ارائه‌های شفاهی" if kind == "oral" else "پوسترها",
+            "data": data,
+            "field": field,
+            "hall": hall,
+            "opts": self.model._meta,
+        }
+        return TemplateResponse(request, "admin/reviews_results.html", context)

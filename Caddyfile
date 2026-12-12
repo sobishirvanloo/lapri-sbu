@@ -1,0 +1,43 @@
+# ---------------------------------------------------------------------------
+# Global options
+# ---------------------------------------------------------------------------
+{
+	# CA used for certificate issuance.
+	# Production Let's Encrypt is the default; set ACME_CA in .env to switch
+	# to the staging CA (no changes to this file required):
+	#   ACME_CA=https://acme-staging-v02.api.letsencrypt.org/directory
+	acme_ca {$ACME_CA:https://acme-v02.api.letsencrypt.org/directory}
+
+	# Optional ACME contact email. docker-compose always provides a non-empty
+	# value (a dummy address when ACME_EMAIL is empty), so startup never breaks.
+	# The inline default keeps `caddy validate` working without .env, too.
+	email {$ACME_EMAIL:acme-contact@example.invalid}
+}
+
+# ---------------------------------------------------------------------------
+# Reusable snippet: basic security headers (imported by every site)
+# ---------------------------------------------------------------------------
+(security_headers) {
+	header {
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+}
+
+# ---------------------------------------------------------------------------
+# Main domain: empty placeholder for now
+# ---------------------------------------------------------------------------
+{$DOMAIN} {
+	import security_headers
+
+	root * /srv/site-root
+	file_server
+	encode zstd gzip
+}
+
+# ---------------------------------------------------------------------------
+# All subdomains: one small file per subdomain in ./sites
+# ---------------------------------------------------------------------------
+import /etc/caddy/sites/*.caddy

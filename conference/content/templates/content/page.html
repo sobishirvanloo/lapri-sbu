@@ -1,0 +1,19 @@
+{% extends "content/base_public.html" %}
+{% block title %}{{ page.title }} | {{ site_settings.site_title }}{% endblock %}
+
+{% block content %}
+    <section class="section">
+        <div class="container">
+            <div class="section-head">
+                <p class="section-kicker">صفحهٔ سایت</p>
+                <h1>{{ page.title }}</h1>
+            </div>
+            <div class="prose">
+                {{ page.body|safe }}
+            </div>
+            <p class="muted small">
+                <a href="{% url 'content:home' %}">← بازگشت به صفحهٔ اصلی</a>
+            </p>
+        </div>
+    </section>
+{% endblock %}
