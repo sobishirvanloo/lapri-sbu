@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # زیرساخت sbu-lapri
 
 پروژه‌ی Docker Compose قابل حمل برای دامنه‌ی `sbu-lapri.ir`:
@@ -625,3 +626,7 @@ scripts/restore.sh backup/<timestamp> --force
 - پروژه هیچ کاربر یا رمز پیش‌فرضی ندارد؛ نخستین `superuser` را دستی بسازید.
 - مسیر `/admin/` غیرفعال است؛ دسترسی مدیریتی فقط از دو مسیر `/reviewer/admin/` و `/student/admin/` و بر اساس گروه‌های `reviewer_admins` / `student_admins` ممکن است.
 - تمام ورودی‌های امتیاز در سرور اعتبارسنجی و جمع‌ها در سرور محاسبه می‌شوند؛ قفل داوری نهایی نیز سمت سرور اعمال می‌شود.
+=======
+# lapri-sbu
+Laser and Plasma laboratory website 
+>>>>>>> 10735b41fcf58f05eb14abbadda71eca60274374
