@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}{{ service_name }}{% endblock %}
+
+{% block nav %}
+    <a class="nav-link" href="{% url 'student:dashboard' %}">داشبورد</a>
+    <a class="nav-link" href="{% url 'services:lunch' %}">رزرو ناهار</a>
+    <a class="nav-link" href="{% url 'services:dorm' %}">رزرو خوابگاه</a>
+    <a class="nav-link" href="{% url 'student:password_change' %}">تغییر رمز</a>
+    <form method="post" action="{% url 'student:logout' %}" class="inline-form">
+        {% csrf_token %}
+        <button type="submit" class="link-button">خروج</button>
+    </form>
+{% endblock %}
+
+{% block content %}
+<div class="auth-card">
+    <h1 class="page-title">{{ service_name }}</h1>
+    <p class="coming-soon">به‌زودی</p>
+    <p class="muted">این بخش در فاز بعدی پروژه فعال خواهد شد.</p>
+    <a class="btn btn-secondary btn-block" href="{% url 'student:dashboard' %}">بازگشت به داشبورد</a>
+</div>
+{% endblock %}

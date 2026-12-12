@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}داشبورد داور{% endblock %}
+
+{% block nav %}
+    <a class="nav-link active" href="{% url 'reviewer:dashboard' %}">داشبورد</a>
+    <a class="nav-link" href="{% url 'reviews:oral_list' %}">ارائه‌های شفاهی</a>
+    <a class="nav-link" href="{% url 'reviews:poster_list' %}">پوسترها</a>
+    {% if request.user.role == 'reviewer_admin' or request.user.is_superuser %}
+        <a class="nav-link" href="{% url 'reviewer_admin:index' %}">پنل مدیریت داوری</a>
+    {% endif %}
+    {% if request.user.is_superuser %}
+        <a class="nav-link" href="{% url 'student_admin:index' %}">پنل مدیریت دانشجویان</a>
+    {% endif %}
+    <a class="nav-link" href="{% url 'reviewer:password_change' %}">تغییر رمز</a>
+    <form method="post" action="{% url 'reviewer:logout' %}" class="inline-form">
+        {% csrf_token %}
+        <button type="submit" class="link-button">خروج</button>
+    </form>
+{% endblock %}
+
+{% block content %}
+<h1 class="page-title">داشبورد داور</h1>
+<p class="muted">
+    {{ request.user.display_name }} گرامی، مقالات تخصیص‌یافته به شما در دو بخش زیر آمده است.
+</p>
+
+{% if request.user.role == 'reviewer_admin' or request.user.is_superuser %}
+    <div class="notice notice-info">
+        شما دسترسی مدیریتی دارید.
+        <a href="{% url 'reviewer_admin:index' %}">پنل مدیریت داوری</a>
+        شامل مدیریت داوران، مقالات، تخصیص‌ها، لاگ داوری‌ها و نتایج است.
+        فرم‌های نظرسنجی فقط برای داوری‌های تخصیص‌یافته به خود شما نمایش داده می‌شوند.
+    </div>
+{% endif %}
+
+{% if request.user.is_superuser %}
+    <div class="notice notice-info">
+        شما مدیر کل هستید و به هر دو حوزه دسترسی دارید.
+        <a href="{% url 'student_admin:index' %}">پنل مدیریت دانشجویان</a>
+        و
+        <a href="{% url 'student:dashboard' %}">پنل دانشجویان</a>
+        نیز برای شما باز است.
+    </div>
+{% endif %}
+
+<section class="panel">
+    <h2 class="panel-title">ارائه‌های شفاهی <span class="count">{{ oral_assignments|length }}</span></h2>
+    {% include "reviewer/_assignment_table.html" with assignments=oral_assignments kind="oral" empty_text="ارائه‌ی شفاهی به شما تخصیص نیافته است." %}
+</section>
+
+<section class="panel">
+    <h2 class="panel-title">پوسترها <span class="count">{{ poster_assignments|length }}</span></h2>
+    {% include "reviewer/_assignment_table.html" with assignments=poster_assignments kind="poster" empty_text="پوستری به شما تخصیص نیافته است." %}
+</section>
+{% endblock %}

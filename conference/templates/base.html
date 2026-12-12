@@ -1,0 +1,42 @@
+{% load static %}<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}{{ CONFERENCE_SHORT_TITLE }}{% endblock %}</title>
+    <meta name="referrer" content="same-origin">
+    <link rel="stylesheet" href="{% static 'css/app.css' %}">
+</head>
+<body class="area-{{ area|default:'public' }}">
+<header class="site-header">
+    <div class="container header-inner">
+        <a class="brand" href="{{ request.scheme }}://{{ CONFERENCE_HOST }}">
+            <span class="brand-mark">◈</span>
+            <span class="brand-text">{{ CONFERENCE_SHORT_TITLE }}</span>
+        </a>
+        <nav class="nav">
+            {% block nav %}{% endblock %}
+        </nav>
+    </div>
+</header>
+
+<main class="container main">
+    {% if messages %}
+        <ul class="messages">
+            {% for message in messages %}
+                <li class="message {{ message.tags }}">{{ message }}</li>
+            {% endfor %}
+        </ul>
+    {% endif %}
+    {% block content %}{% endblock %}
+</main>
+
+<footer class="site-footer">
+    <div class="container">
+        <p>{{ CONFERENCE_TITLE }}</p>
+    </div>
+</footer>
+<script src="{% static 'js/app.js' %}" defer></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

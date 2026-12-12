@@ -1,0 +1,21 @@
+{% load fa %}
+<h3 class="section-title">{{ title }}</h3>
+<div class="table-wrap">
+    <table class="table score-table">
+        <thead>
+            <tr><th>ردیف</th><th>معیار</th><th>حداکثر</th><th>امتیاز</th></tr>
+        </thead>
+        <tbody>
+            {% for row in rows %}
+                {% if row.criterion.group == group %}
+                    <tr>
+                        <td>{{ row.criterion.order|fa_digits }}</td>
+                        <td>{{ row.criterion.text }}</td>
+                        <td class="mono">{{ row.criterion.max_score|fa_digits }}</td>
+                        <td class="mono">{{ row.value|default_if_none:"—"|fa_digits }}</td>
+                    </tr>
+                {% endif %}
+            {% endfor %}
+        </tbody>
+    </table>
+</div>

@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}چاپ فرم داوری{% endblock %}
+
+{% block content %}
+<div class="print-toolbar no-print">
+    <button class="btn btn-primary" onclick="window.print()">چاپ</button>
+</div>
+
+<div class="print-page">
+    <p class="conference-title">{{ CONFERENCE_TITLE }}</p>
+    <h1 class="page-title">
+        {% if paper.kind == 'oral' %}فرم جامع داوری ارائه‌های شفاهی کنفرانس{% else %}فرم داوری پوسترهای کنفرانس{% endif %}
+    </h1>
+
+    <table class="table info-table">
+        <tr><th>عنوان</th><td>{{ paper.title }}</td><th>کد مقاله</th><td>{{ paper.code|fa_digits }}</td></tr>
+        <tr><th>ارائه‌دهنده</th><td>{{ paper.presenter_name }}</td><th>نویسنده مسئول</th><td>{{ paper.corresponding_author }}</td></tr>
+        <tr><th>حوزه</th><td>{{ paper.field }}</td><th>سالن</th><td>{{ paper.session_hall|default:"—" }}</td></tr>
+        <tr><th>داور</th><td>{{ assignment.reviewer.display_name }}</td><th>وضعیت</th><td>{{ review.get_status_display }}</td></tr>
+    </table>
+
+    <table class="table score-table">
+        <thead><tr><th>ردیف</th><th>معیار</th><th>حداکثر</th><th>امتیاز</th></tr></thead>
+        <tbody>
+            {% for criterion in criteria %}
+                <tr>
+                    <td>{{ criterion.order|fa_digits }}</td>
+                    <td>{{ criterion.text }}</td>
+                    <td>{{ criterion.max_score|fa_digits }}</td>
+                    <td>
+                        {% for cid, value in scores.items %}
+                            {% if cid == criterion.pk %}{{ value|fa_digits }}{% endif %}
+                        {% endfor %}
+                    </td>
+                </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <table class="table info-table">
+        <tr><th>ارزیابی نهایی</th><td>{{ review.get_standing_display|default:"—" }}</td></tr>
+        <tr><th>قابلیت انتشار</th><td>{{ review.get_publishability_display|default:"—" }}</td></tr>
+        {% if paper.kind == 'oral' %}
+            <tr><th>نقاط قوت</th><td class="pre-wrap">{{ review.strengths|default:"—" }}</td></tr>
+            <tr><th>نقاط ضعف</th><td class="pre-wrap">{{ review.weaknesses|default:"—" }}</td></tr>
+            <tr><th>توضیحات</th><td class="pre-wrap">{{ review.notes|default:"—" }}</td></tr>
+        {% endif %}
+    </table>
+
+    <div class="signature">
+        <div><span class="label">جمع‌ها:</span>
+            {% if paper.kind == 'oral' %}
+                سخنران {{ totals.speaker|fa_digits }} /
+                قابلیت انتشار {{ totals.publishability|fa_digits }} /
+            {% endif %}
+            کل {{ totals.total|fa_digits }}
+        </div>
+        <div><span class="label">تاریخ ثبت:</span> {{ review.finalized_at|default:review.updated_at|jdate }}</div>
+    </div>
+</div>
+{% endblock %}

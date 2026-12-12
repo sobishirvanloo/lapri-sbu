@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}{{ page_title }} | {{ CONFERENCE_SHORT_TITLE }}{% endblock %}
+
+{% block nav %}
+    <a class="nav-link" href="{% url 'reviewer:login' %}">ورود داوران</a>
+    <a class="nav-link" href="{% url 'student:login' %}">ورود دانشجویان</a>
+{% endblock %}
+
+{% block content %}
+<div class="auth-card">
+    <h1 class="page-title">{{ page_title }}</h1>
+    <p class="muted">برای ورود، نام کاربری و رمز عبور خود را وارد کنید.</p>
+
+    <form method="post" action="{{ login_action }}" class="form" novalidate>
+        {% csrf_token %}
+        {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+
+        {% if form.non_field_errors %}
+            <div class="form-errors" role="alert">
+                {% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}
+            </div>
+        {% endif %}
+
+        <div class="field">
+            <label for="{{ form.username.id_for_label }}">{{ form.username.label }}</label>
+            {{ form.username }}
+            {% for error in form.username.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+        </div>
+
+        <div class="field">
+            <label for="{{ form.password.id_for_label }}">{{ form.password.label }}</label>
+            {{ form.password }}
+            {% for error in form.password.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-block">ورود</button>
+    </form>
+
+    <p class="muted small">
+        رمز عبور خود را فراموش کرده‌اید؟
+        <a href="{{ reset_url }}">بازیابی رمز عبور</a>
+    </p>
+</div>
+{% endblock %}

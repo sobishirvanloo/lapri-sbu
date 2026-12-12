@@ -1,0 +1,24 @@
+# ---------------------------------------------------------------------------
+# conference.<DOMAIN>
+#
+# The static conference landing page stays the default. Only the application
+# paths are proxied to the Django container:
+#   /reviewer, /reviewer/*, /student, /student/*, /_static/*
+# Everything else (including /) is served from /srv/conference-root.
+# ---------------------------------------------------------------------------
+conference.{$DOMAIN} {
+	import security_headers
+
+	# Paths owned by the Django application.
+	@conference_app path /reviewer /reviewer/* /student /student/* /_static/*
+
+	handle @conference_app {
+		reverse_proxy conference:8000
+	}
+
+	handle {
+		root * /srv/conference-root
+		file_server
+		encode zstd gzip
+	}
+}
