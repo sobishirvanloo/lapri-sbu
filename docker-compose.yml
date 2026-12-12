@@ -1,0 +1,114 @@
+name: sbu-lapri
+
+services:
+  # ---------------------------------------------------------------------------
+  # caddy: reverse proxy + automatic HTTPS (ACME HTTP-01)
+  # Certificates live in the caddy_data volume -> part of every backup.
+  # ---------------------------------------------------------------------------
+  caddy:
+    image: caddy:2.8.4
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: ${DOMAIN}
+      # Never empty: compose falls back to a dummy address when ACME_EMAIL="".
+      ACME_EMAIL: ${ACME_EMAIL:-acme-contact@example.invalid}
+      ACME_CA: ${ACME_CA:-https://acme-v02.api.letsencrypt.org/directory}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./sites:/etc/caddy/sites:ro
+      - ./site-root:/srv/site-root:ro
+      - ./conference-root:/srv/conference-root:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - web
+
+  # ---------------------------------------------------------------------------
+  # db: single MySQL server, two isolated databases / two isolated app users.
+  # Port 3306 is NEVER published; only caddy and future apps reach it.
+  # ---------------------------------------------------------------------------
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${DB_NAME}
+      MYSQL_USER: ${DB_USER}
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+      # Extra variables used by db-init/01-conference.sh
+      CONF_DB_NAME: ${CONF_DB_NAME}
+      CONF_DB_USER: ${CONF_DB_USER}
+      CONF_DB_PASSWORD: ${CONF_DB_PASSWORD}
+    volumes:
+      - db_data:/var/lib/mysql
+      - ./db-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -uroot --password=\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+    networks:
+      - web
+
+  # ---------------------------------------------------------------------------
+  # conference: Django application (reviewer / student portals + admin sites)
+  #   * built from ./conference (no published ports: only Caddy reaches it)
+  #   * waits for MySQL to be healthy, then migrates and starts gunicorn
+  # ---------------------------------------------------------------------------
+  conference:
+    build:
+      context: ./conference
+      args:
+        PYTHON_IMAGE: ${PYTHON_IMAGE:-python:3.12.8-slim-bookworm}
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DOMAIN: ${DOMAIN}
+      CONF_SECRET_KEY: ${CONF_SECRET_KEY}
+      CONF_DEBUG: "0"
+      CONF_DB_NAME: ${CONF_DB_NAME}
+      CONF_DB_USER: ${CONF_DB_USER}
+      CONF_DB_PASSWORD: ${CONF_DB_PASSWORD}
+      CONF_DB_HOST: db
+      CONF_DB_PORT: "3306"
+      # Optional SMTP. Leave CONF_SMTP_HOST empty to use the console backend.
+      CONF_SMTP_HOST: ${CONF_SMTP_HOST:-}
+      CONF_SMTP_PORT: ${CONF_SMTP_PORT:-587}
+      CONF_SMTP_USER: ${CONF_SMTP_USER:-}
+      CONF_SMTP_PASSWORD: ${CONF_SMTP_PASSWORD:-}
+      CONF_SMTP_USE_TLS: ${CONF_SMTP_USE_TLS:-1}
+      CONF_SMTP_USE_SSL: ${CONF_SMTP_USE_SSL:-0}
+      CONF_DEFAULT_FROM_EMAIL: ${CONF_DEFAULT_FROM_EMAIL:-}
+      GUNICORN_WORKERS: ${GUNICORN_WORKERS:-3}
+    volumes:
+      # Uploaded site files (images, PDFs) managed by the creator panel.
+      - media_data:/app/media
+    networks:
+      - web
+
+networks:
+  web:
+    name: sbu_lapri_net
+    driver: bridge
+
+# Stable volume names: independent of the project folder name,
+# which makes backup/restore (and moving servers) predictable.
+volumes:
+  caddy_data:
+    name: sbu_lapri_caddy_data
+  caddy_config:
+    name: sbu_lapri_caddy_config
+  db_data:
+    name: sbu_lapri_db_data
+  media_data:
+    name: sbu_lapri_media_data

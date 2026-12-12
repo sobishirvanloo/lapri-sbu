@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}داشبورد مدیر محتوا{% endblock %}
+
+{% block nav %}
+    <a class="nav-link active" href="{% url 'creator:dashboard' %}">داشبورد</a>
+    <a class="nav-link" href="{% url 'creator_admin:index' %}">پنل مدیریت محتوا</a>
+    {% if request.user.is_superuser %}
+        <a class="nav-link" href="{% url 'reviewer_admin:index' %}">مدیریت داوری</a>
+        <a class="nav-link" href="{% url 'student_admin:index' %}">مدیریت دانشجویان</a>
+    {% endif %}
+    <a class="nav-link" href="{% url 'creator:password_change' %}">تغییر رمز</a>
+    <form method="post" action="{% url 'creator:logout' %}" class="inline-form">
+        {% csrf_token %}
+        <button type="submit" class="link-button">خروج</button>
+    </form>
+{% endblock %}
+
+{% block content %}
+<h1 class="page-title">داشبورد مدیریت محتوا</h1>
+<p class="muted">
+    {{ request.user.display_name }} گرامی، از این بخش می‌توانید محتوای صفحهٔ اصلی و
+    صفحه‌های عمومی سایت را تغییر دهید و فایل‌های مورد نیاز را بارگذاری کنید.
+</p>
+
+<div class="notice notice-info">
+    <a href="{% url 'content:home' %}">مشاهدهٔ سایت</a>
+    ·
+    <a href="{% url 'creator_admin:index' %}">ورود به پنل مدیریت محتوا</a>
+</div>
+
+<div class="cards">
+    <a class="card" href="{% url 'creator_admin:content_sitesettings_changelist' %}">
+        <h2>تنظیمات و متن‌های اصلی</h2>
+        <p>عنوان، معرفی، درباره، تماس و پانوشت صفحهٔ اصلی.</p>
+    </a>
+    <a class="card" href="{% url 'creator_admin:content_page_changelist' %}">
+        <h2>صفحه‌ها <span class="count">{{ page_count }}</span></h2>
+        <p>{{ published_page_count }} صفحهٔ منتشرشده از {{ page_count }} صفحه.</p>
+    </a>
+    <a class="card" href="{% url 'creator_admin:content_topic_changelist' %}">
+        <h2>محورهای علمی <span class="count">{{ topic_count }}</span></h2>
+        <p>عنوان و توضیح محورهای علمی کنفرانس.</p>
+    </a>
+    <a class="card" href="{% url 'creator_admin:content_importantdate_changelist' %}">
+        <h2>تاریخ‌های مهم <span class="count">{{ date_count }}</span></h2>
+        <p>فراخوان، مهلت ارسال، اعلام نتایج و زمان برگزاری.</p>
+    </a>
+    <a class="card" href="{% url 'creator_admin:content_sitefile_changelist' %}">
+        <h2>فایل‌ها <span class="count">{{ file_count }}</span></h2>
+        <p>بارگذاری تصویر، PDF و سایر فایل‌های سایت.</p>
+    </a>
+</div>
+{% endblock %}

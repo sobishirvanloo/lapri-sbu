@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}{{ kind_label }}{% endblock %}
+
+{% block nav %}
+    <a class="nav-link" href="{% url 'reviewer:dashboard' %}">داشبورد</a>
+    <a class="nav-link{% if kind == 'oral' %} active{% endif %}" href="{% url 'reviews:oral_list' %}">ارائه‌های شفاهی</a>
+    <a class="nav-link{% if kind == 'poster' %} active{% endif %}" href="{% url 'reviews:poster_list' %}">پوسترها</a>
+    <a class="nav-link" href="{% url 'reviewer:password_change' %}">تغییر رمز</a>
+    <form method="post" action="{% url 'reviewer:logout' %}" class="inline-form">
+        {% csrf_token %}
+        <button type="submit" class="link-button">خروج</button>
+    </form>
+{% endblock %}
+
+{% block content %}
+<h1 class="page-title">{{ kind_label }}</h1>
+{% include "reviewer/_assignment_table.html" with assignments=assignments kind=kind empty_text="موردی برای نمایش وجود ندارد." %}
+{% endblock %}

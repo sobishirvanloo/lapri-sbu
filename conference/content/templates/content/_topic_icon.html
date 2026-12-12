@@ -1,0 +1,32 @@
+{% if icon == "quantum" %}
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M3 15c3-8 6 8 9 0s6 8 9 0"/>
+</svg>
+{% elif icon == "nano" %}
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="12" cy="12" r="2.4"/><circle cx="12" cy="12" r="8.5"/>
+    <ellipse cx="12" cy="12" rx="8.5" ry="3.4"/>
+</svg>
+{% elif icon == "spectroscopy" %}
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M4 19V5"/><path d="M4 19h16"/>
+    <path d="M7 15l3.5-5 3 3L20 6"/>
+</svg>
+{% elif icon == "plasma" %}
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M12 3c2.5 4 2.5 7 0 9s-2.5 5 0 9"/>
+    <path d="M7 8c3 1 5 2 5 4s-2 3-5 4"/>
+    <path d="M17 8c-3 1-5 2-5 4s2 3 5 4"/>
+</svg>
+{% elif icon == "medical" %}
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M9 3h6v5a3 3 0 0 0 3 3 3 3 0 0 0-3 3v7H9v-7a3 3 0 0 0-3-3 3 3 0 0 0 3-3V3Z"/>
+    <path d="M12 12v5"/>
+</svg>
+{% else %}
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M12 3v4"/><path d="m5.6 5.6 2.8 2.8"/><path d="M3 12h4"/>
+    <path d="m18.4 5.6-2.8 2.8"/><path d="M21 12h-4"/>
+    <circle cx="12" cy="14" r="4"/><path d="M12 18v3"/>
+</svg>
+{% endif %}

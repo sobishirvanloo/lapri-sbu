@@ -1,0 +1,200 @@
+"""Domain rules that must never depend on the client.
+
+- score validation and total computation
+- finalization / reopening rules
+- committee-facing aggregation and ranking
+"""
+from django.core.exceptions import ValidationError
+from django.utils import timezone
+
+ORAL_STANDING = ("best_speaker", "honorable", "not_eligible")
+POSTER_STANDING = ("best_poster", "honorable", "participant", "not_eligible")
+
+
+def compute_review_totals(review):
+    """Return {'speaker', 'publishability', 'total'} from stored scores only."""
+    groups = {"speaker": 0, "publishability": 0, "general": 0}
+    for score in review.scores.select_related("criterion"):
+        groups[score.criterion.group] += score.value
+
+    kind = review.assignment.paper.kind
+    total = sum(groups.values())
+    if kind == "oral":
+        return {
+            "speaker": groups["speaker"],
+            "publishability": groups["publishability"],
+            "total": total,
+        }
+    return {"speaker": None, "publishability": None, "total": groups["general"]}
+
+
+def criteria_for(kind):
+    from reviews.models import Criterion
+
+    return list(
+        Criterion.objects.filter(form_kind=kind, is_active=True).order_by("order")
+    )
+
+
+def criteria_limits(kind):
+    """Maximum attainable subtotals/total for a form kind."""
+    criteria = criteria_for(kind)
+    if kind != "oral":
+        return {
+            "speaker": None,
+            "publishability": None,
+            "total": sum(criterion.max_score for criterion in criteria),
+        }
+    return {
+        "speaker": sum(c.max_score for c in criteria if c.group == "speaker"),
+        "publishability": sum(c.max_score for c in criteria if c.group == "publishability"),
+        "total": sum(criterion.max_score for criterion in criteria),
+    }
+
+
+def standing_choices(kind):
+    from reviews.models import Review
+
+    allowed = ORAL_STANDING if kind == "oral" else POSTER_STANDING
+    return [(value, label) for value, label in Review.Standing.choices if value in allowed]
+
+
+def finalize_review(review):
+    """Enforce the finalization rules server-side, then lock the review."""
+    from reviews.models import Review, Score
+
+    kind = review.assignment.paper.kind
+    criteria = criteria_for(kind)
+    scored = set(review.scores.values_list("criterion_id", flat=True))
+    missing = [c for c in criteria if c.pk not in scored]
+    if missing:
+        raise ValidationError("برای ثبت نهایی، امتیاز همه‌ی معیارها لازم است.")
+
+    if not review.publishability:
+        raise ValidationError("انتخاب گزینه‌ی قابلیت انتشار الزامی است.")
+    if review.standing not in dict(standing_choices(kind)):
+        raise ValidationError("انتخاب ارزیابی نهایی الزامی است.")
+    if kind == "oral":
+        if not (review.strengths or "").strip():
+            raise ValidationError("ثبت نقاط قوت برای فرم شفاهی الزامی است.")
+        if not (review.weaknesses or "").strip():
+            raise ValidationError("ثبت نقاط ضعف و پیشنهادهای اصلاحی الزامی است.")
+
+    review.status = Review.Status.FINAL
+    review.finalized_at = timezone.now()
+    review.save(update_fields=["status", "finalized_at", "updated_at"])
+
+    # Touch scores so their validation has run at least once (defence in depth).
+    for score in Score.objects.filter(review=review):
+        score.full_clean()
+
+
+def reopen_review(review):
+    from reviews.models import Review
+
+    review.status = Review.Status.DRAFT
+    review.finalized_at = None
+    review.save(update_fields=["status", "finalized_at", "updated_at"])
+
+
+# ---------------------------------------------------------------------------
+# Committee results / ranking
+# ---------------------------------------------------------------------------
+def rank_value(row):
+    """DEFAULT RANKING RULE: average over FINAL reviews.
+
+    For oral papers the ranking metric is the average *speaker* subtotal
+    (criteria 1-12); for posters it is the average total. To change the rule
+    the scientific committee agrees on, change ONLY this function (and the
+    ``sort`` key below) - nothing else in the project needs to know.
+    """
+    if row["kind"] == "oral":
+        return row["avg_speaker"] or 0
+    return row["avg_total"] or 0
+
+
+def paper_results(kind, field=None, hall=None):
+    """Aggregate FINAL reviews per paper and rank them."""
+    from reviews.models import Criterion, Paper, Review
+
+    papers = Paper.objects.filter(kind=kind)
+    if field:
+        papers = papers.filter(field=field)
+    if hall:
+        papers = papers.filter(session_hall=hall)
+
+    papers = papers.prefetch_related("assignments__review__scores__criterion")
+
+    rows = []
+    for paper in papers:
+        finals = []
+        for assignment in paper.assignments.all():
+            review = getattr(assignment, "review", None)
+            if review is not None and review.status == Review.Status.FINAL:
+                finals.append(review)
+
+        totals = [compute_review_totals(review) for review in finals]
+        count = len(totals)
+        avg_speaker = (
+            round(sum(t["speaker"] for t in totals if t["speaker"] is not None) / count, 2)
+            if count and kind == "oral"
+            else None
+        )
+        avg_pub = (
+            round(
+                sum(t["publishability"] for t in totals if t["publishability"] is not None)
+                / count,
+                2,
+            )
+            if count and kind == "oral"
+            else None
+        )
+        avg_total = round(sum(t["total"] for t in totals) / count, 2) if count else None
+
+        grade_counts = {grade: 0 for grade in ("A", "B", "C", "D")}
+        standing_counts = {}
+        for review in finals:
+            if review.publishability in grade_counts:
+                grade_counts[review.publishability] += 1
+            if review.standing:
+                standing_counts[review.standing] = (
+                    standing_counts.get(review.standing, 0) + 1
+                )
+
+        rows.append(
+            {
+                "paper": paper,
+                "kind": kind,
+                "review_count": count,
+                "avg_speaker": avg_speaker,
+                "avg_publishability": avg_pub,
+                "avg_total": avg_total,
+                "grade_counts": grade_counts,
+                "standing_counts": standing_counts,
+            }
+        )
+
+    rows.sort(key=rank_value, reverse=True)
+
+    fields = list(
+        Paper.objects.filter(kind=kind)
+        .order_by("field")
+        .values_list("field", flat=True)
+        .distinct()
+    )
+    halls = list(
+        Paper.objects.filter(kind=kind)
+        .exclude(session_hall="")
+        .order_by("session_hall")
+        .values_list("session_hall", flat=True)
+        .distinct()
+    )
+
+    return {
+        "kind": kind,
+        "rows": rows,
+        "fields": fields,
+        "halls": halls,
+        "review_count": sum(row["review_count"] for row in rows),
+        "criteria_count": Criterion.objects.filter(form_kind=kind, is_active=True).count(),
+    }

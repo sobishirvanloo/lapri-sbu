@@ -1,0 +1,9 @@
+.env
+backup/
+*.tar.gz
+__pycache__/
+*.py[cod]
+.venv/
+conference/db.sqlite3
+conference/staticfiles/
+conference/media/
