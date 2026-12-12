@@ -14,6 +14,7 @@ services:
       - "443:443/udp"
     environment:
       DOMAIN: ${DOMAIN}
+      TLS_ISSUER: ${TLS_ISSUER:-acme}
       # Never empty: compose falls back to a dummy address when ACME_EMAIL="".
       ACME_EMAIL: ${ACME_EMAIL:-acme-contact@example.invalid}
       ACME_CA: ${ACME_CA:-https://acme-v02.api.letsencrypt.org/directory}

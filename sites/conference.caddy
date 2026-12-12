@@ -11,6 +11,12 @@
 conference.{$DOMAIN} {
 	import security_headers
 
+	# See the main Caddyfile: ``acme`` for a public domain, ``internal`` for
+	# an internal-only deployment.
+	tls {
+		issuer {$TLS_ISSUER:acme}
+	}
+
 	@static_assets path /assets/*
 	handle @static_assets {
 		root * /srv/conference-root

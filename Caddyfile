@@ -32,6 +32,13 @@
 {$DOMAIN} {
 	import security_headers
 
+	# ``acme`` (default) issues a publicly-trusted certificate and therefore
+	# requires a real domain with public A/AAAA records. Use ``internal`` for
+	# a lab/internal-only deployment (clients must trust Caddy's local CA).
+	tls {
+		issuer {$TLS_ISSUER:acme}
+	}
+
 	root * /srv/site-root
 	file_server
 	encode zstd gzip

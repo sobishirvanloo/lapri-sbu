@@ -441,6 +441,47 @@ curl --resolve conference.sbu-lapri.ir:443:127.0.0.1 https://conference.sbu-lapr
 
 اگر از **staging CA** استفاده می‌کنید گواهی trusted نیست؛ با `-k` یا `--cacert` تست کنید.
 
+### خطای `SSL_ERROR_INTERNAL_ERROR_ALERT`
+
+اگر مرورگر هنگام باز کردن `https://conference.<domain>/...` خطای
+`SSL_ERROR_INTERNAL_ERROR_ALERT` می‌دهد، یعنی Caddy نتوانسته برای آن hostname
+گواهی TLS تهیه/ارائه کند. این خطا به مسیر URL ربطی ندارد؛ اگر صفحهٔ اصلی باز
+می‌شود معمولاً از کش یا اتصال قبلی مرورگر است.
+
+ابتدا بررسی کنید دامنه واقعاً در DNS عمومی وجود دارد و به این سرور اشاره می‌کند:
+
+```bash
+getent ahosts sbu-lapri.ir
+getent ahosts conference.sbu-lapri.ir
+docker compose logs caddy | grep -iE 'acme|certificate|error|tls' | tail -30
+```
+
+اگر `getent` خروجی ندارد (NXDOMAIN)، Let's Encrypt هرگز نمی‌تواند گواهی صادر کند.
+در این حالت باید دامنه ثبت/فعال شود و رکوردهای `A`/`AAAA` برای `@`، `www` و
+`conference` به IP عمومی سرور اشاره کنند؛ همچنین پورت‌های 80 و 443 از اینترنت
+باز باشند. سپس:
+
+```bash
+docker compose restart caddy
+```
+
+اگر دامنه عمداً فقط داخلی/آزمایشی است و نمی‌خواهید از Let's Encrypt استفاده کنید،
+Caddy را روی CA داخلی خودش بگذارید:
+
+```bash
+# در .env
+TLS_ISSUER=internal
+
+docker compose up -d --force-recreate caddy
+
+# استخراج گواهی ریشهٔ CA برای نصب روی کلاینت‌ها
+docker compose cp caddy:/data/caddy/pki/authorities/local/root.crt ./caddy-root.crt
+```
+
+سپس `caddy-root.crt` را روی سیستم‌عامل و مرورگر خود به‌عنوان Root CA نصب کنید
+(در Firefox: Settings → Privacy & Security → Certificates → View Certificates →
+Authorities → Import). برای بازگشت به گواهی عمومی، `TLS_ISSUER=acme` بگذارید.
+
 ---
 
 ## افزودن subdomain
