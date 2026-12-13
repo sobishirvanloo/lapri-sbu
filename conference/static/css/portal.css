@@ -1,0 +1,98 @@
+/* Screen-only layer for the conference's public forms and participant portals. */
+@font-face {
+    font-family: Vazirmatn;
+    src: url('/assets/fonts/Vazirmatn-Regular.woff2') format('woff2');
+    font-display: swap;
+}
+@font-face {
+    font-family: Vazirmatn;
+    src: url('/assets/fonts/Vazirmatn-Bold.woff2') format('woff2');
+    font-weight: 700;
+    font-display: swap;
+}
+:root {
+    color-scheme: dark;
+    --bg: #000814;
+    --surface: #001d3d;
+    --ink: #f4f7ff;
+    --muted: #bed3e9;
+    --line: #16456e;
+    --brand: #ffd60a;
+    --brand-soft: #003566;
+    --accent: #ffc300;
+    --success: #96f2cf;
+    --warn: #ffda73;
+    --danger: #ffb5bb;
+    --radius: 16px;
+    --shadow: none;
+    accent-color: var(--accent);
+}
+body { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; }
+.main { flex: 1; padding-block: clamp(24px, 5vh, 56px); overflow-wrap: anywhere; }
+.site-footer { background: #00142b; }
+.site-footer p { margin: 0; }
+.header-inner { min-height: 72px; }
+.nav-link, .link-button, .btn {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 10px;
+}
+.nav-link:hover, .nav-link[aria-current="page"] { background: var(--brand-soft); color: var(--brand); }
+.nav-link[aria-current="page"] { font-weight: 700; }
+.link-button:hover { background: #482135; }
+:focus-visible { outline: 3px solid #64deff; outline-offset: 2px; }
+.page-title { font-size: clamp(21px, 2vw, 26px); line-height: 1.55; }
+.panel-title, .auth-card .page-title { color: var(--brand); }
+.panel, .card { padding: clamp(16px, 2vw, 26px); }
+.card p { margin: 0; color: var(--muted); }
+.card:hover { background: #00274e; }
+.cards { grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); }
+.faculty-list dt, .faculty-services span, .assignment-table td[data-label]::before { color: var(--muted); }
+
+/* Login, registration, password changes and recovery. */
+.auth-card { max-width: 480px; margin: 0 auto; padding: clamp(18px, 3vw, 32px); }
+.auth-card > :last-child { margin-bottom: 0; }
+.auth-card .small, .help, .field small { color: var(--muted); font-size: 13px; }
+.auth-card .form { margin-top: 20px; }
+.auth-card .btn-primary { width: 100%; min-height: 48px; font-size: 16px; }
+input[type="text"], input[type="password"], input[type="email"], input[type="number"], select, textarea {
+    min-height: 44px;
+    background: var(--bg);
+    border-color: #527da4;
+    color: var(--ink);
+    font-size: 16px;
+}
+input:focus, select:focus, textarea:focus { border-color: var(--brand); outline-color: var(--brand); }
+input[aria-invalid="true"], select[aria-invalid="true"] { border-color: var(--danger); }
+.errorlist { color: var(--danger); padding: 0; list-style: none; font-size: 14px; margin: 6px 0; }
+.btn { background: var(--brand-soft); color: var(--ink); border-color: #527da4; }
+.btn:hover { border-color: var(--brand); color: var(--brand); background: var(--brand-soft); }
+.btn-primary, .btn-small { background: var(--accent); color: var(--bg); font-weight: 700; border-color: transparent; }
+.btn-primary:hover, .btn-small:hover { color: var(--bg); background: var(--brand); }
+@media (min-width: 721px) {
+    .signup { max-width: 760px; }
+    .signup .form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 22px; }
+    .signup .form > :is(.btn, .errorlist) { grid-column: 1 / -1; }
+}
+
+/* Reviewing, scores and status feedback. */
+.table thead th, .table tbody tr:nth-child(even), .empty, .message, .badge { background: #00142b; }
+.table thead th { color: var(--muted); }
+.table td { overflow-wrap: normal; }
+.score-cell input { min-width: 62px; }
+.notice-info { background: var(--brand-soft); border-color: var(--line); color: var(--ink); }
+.message.success, .badge-success, .total-box-total { background: #073938; border-color: #20625c; }
+.message.warning, .badge-warn { background: #40331a; border-color: #806323; }
+.message.error, .form-errors { background: #402033; border-color: #894457; }
+@media (max-width: 720px) {
+    .header-inner { gap: 6px; padding: 10px 16px; }
+    .nav { gap: 4px; width: 100%; }
+    .nav-link, .link-button { padding-inline: 8px; }
+    .nav:has([aria-current]) { display: grid; grid-template-columns: repeat(2, 1fr); }
+    .assignment-table tbody tr { padding: 10px; border-radius: 10px; }
+    .score-table :is(th, td) { padding: 6px 4px; font-size: 13px; }
+    .score-table th { white-space: nowrap; }
+    .score-table td.score-cell { width: 72px; }
+}

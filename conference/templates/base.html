@@ -6,6 +6,10 @@
     <title>{% block title %}{{ CONFERENCE_SHORT_TITLE }}{% endblock %}</title>
     <meta name="referrer" content="same-origin">
     <link rel="stylesheet" href="{% static 'css/app.css' %}">
+    {% if not user.is_staff and not user.is_superuser %}
+        <meta name="theme-color" content="#001d3d">
+        <link rel="stylesheet" href="{% static 'css/portal.css' %}" media="screen">
+    {% endif %}
 </head>
 <body class="area-{{ area|default:'public' }}">
 <header class="site-header">
