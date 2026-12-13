@@ -52,7 +52,7 @@
         <div>
             <strong>زمان برگزاری</strong><p>{{ site_settings.event_date_text }}</p>
             <strong>محل برگزاری</strong><p>{{ site_settings.venue }}</p>
-            <button class="gold" data-register type="button">ثبت‌نام کنفرانس (پیش‌نمایش)</button>
+            {% if registration_form %}<a class="gold" href="{% url 'content:register' %}" data-register>ثبت‌نام کنفرانس</a>{% endif %}
         </div>
     </section>
     <section id="dates"><div class="wrap">
@@ -98,6 +98,10 @@
     <a class="link" href="#portals">ورود به پنل‌ها</a>
     <p>{{ site_settings.footer_note }}</p>
 </div></footer>
-{% include 'content/_registration.html' %}
+<dialog id="registration" aria-labelledby="registration-title">
+    <button class="close" type="button" aria-label="بستن فرم">×</button>
+    <h2 id="registration-title">ثبت‌نام کنفرانس</h2>
+    {% include 'content/_registration.html' %}
+</dialog>
 </body>
 </html>

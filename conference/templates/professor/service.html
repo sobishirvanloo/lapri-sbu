@@ -1,0 +1,9 @@
+{% extends "professor/base.html" %}
+{% block title %}{{ service_name }} | پنل اساتید{% endblock %}
+{% block content %}
+<section class="panel">
+    <h1 class="page-title">{{ service_name }} اساتید</h1>
+    <p>رزرو {{ service_name }} هنوز فعال نیست. برای اطلاعات بیشتر با دبیرخانهٔ کنفرانس تماس بگیرید.</p>
+    <a class="btn btn-secondary" href="{% url 'professor:dashboard' %}">بازگشت به پنل اساتید</a>
+</section>
+{% endblock %}

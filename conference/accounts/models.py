@@ -1,5 +1,6 @@
 """Custom user model with an explicit role."""
-from django.contrib.auth.models import AbstractUser, UserManager as DjangoUserManager
+from django.contrib.auth.models import AbstractUser
+from django.contrib.auth.models import UserManager as DjangoUserManager
 from django.db import models
 
 
@@ -32,6 +33,7 @@ class User(AbstractUser):
         verbose_name="نقش",
     )
 
+    institution = models.CharField("دانشگاه یا مؤسسه", max_length=150, blank=True)
     objects = UserManager()
 
     class Meta:
@@ -65,3 +67,19 @@ class User(AbstractUser):
 
     def __str__(self):
         return f"{self.display_name} ({self.get_role_display()})"
+
+
+class RegistrationPolicy(models.Model):
+    student = models.BooleanField('ثبت‌نام دانشجویان', default=False)
+    professor = models.BooleanField('ثبت‌نام اساتید', default=False)
+    locked = models.BooleanField('قفل سراسری ثبت‌نام', default=False)
+
+    @classmethod
+    def current(cls, *, for_update=False):
+        rows = cls.objects.select_for_update() if for_update else cls.objects
+        return rows.get_or_create(pk=1)[0]
+
+    def open_roles(self):
+        if self.locked:
+            return []
+        return [role for role in (User.Roles.STUDENT, User.Roles.PROFESSOR) if getattr(self, role.value)]

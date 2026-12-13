@@ -1,0 +1,35 @@
+from django.test import TestCase
+from django.urls import reverse
+
+from content.models import Page
+from tests.helpers import make_user
+
+
+class LandingTests(TestCase):
+    def test_public_entry(self):
+        page = self.client.get('/')
+        for device in ('mobile', 'desktop'):
+            self.assertContains(page, f'final_banner_{device}.jpeg')
+        for area in ('professor', 'student', 'reviewer', 'creator'):
+            self.assertContains(page, f'href="{reverse(area + ":login")}"')
+        for area in ('student', 'reviewer', 'creator'):
+            self.assertContains(page, f'href="{reverse(area + "_admin:login")}"')
+        self.assertContains(page, 'id="registration"')
+        self.assertContains(page, 'ثبت‌نام در حال حاضر بسته است')
+        self.assertNotContains(page, 'method="dialog"')
+        self.assertNotContains(page, 'type="password"')
+        self.assertNotContains(page, 'cdn.tailwindcss.com')
+
+    def test_only_public_people_pages(self):
+        person = Page.objects.create(title='گروه علمی', slug='committee', is_published=False, show_in_nav=True)
+        self.assertNotContains(self.client.get('/'), '/p/committee/')
+        person.is_published = True
+        person.save()
+        self.assertContains(self.client.get('/'), '/p/committee/')
+
+    def test_dual_access(self):
+        self.client.force_login(make_user('faculty', 'reviewer'))
+        home = self.client.get('/')
+        for area in ('reviewer', 'professor'):
+            self.assertContains(home, f'href="/{area}/"')
+        self.assertNotContains(home, 'href="/student/admin/"')

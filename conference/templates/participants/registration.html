@@ -1,0 +1,30 @@
+{% extends 'admin/base_site.html' %}
+{% load static %}
+{% block extrastyle %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/participants.css' %}">{% endblock %}
+{% block content %}
+<div class="participants profile">
+    <p>این تنظیمات فقط ساخت حساب از طریق فرم عمومی را کنترل می‌کنند. ورود کاربران قبلی باز می‌ماند.</p>
+    {% if policy.locked %}
+        <p role="status"><strong>ثبت‌نام همهٔ گروه‌ها با قفل مدیر کل بسته است.</strong> پس از رفع قفل، انتخاب‌های قبلی دوباره اعمال می‌شوند.</p>
+    {% endif %}
+    {% if user.is_superuser %}
+        <form method="post">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="lock">
+            <label class="person-row"><input type="checkbox" name="locked" {% if policy.locked %}checked{% endif %}>قفل سراسری ثبت‌نام</label>
+            <button type="submit">ذخیرهٔ وضعیت قفل</button>
+        </form>
+    {% endif %}
+    <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="sections">
+        <fieldset {% if policy.locked %}disabled{% endif %}>
+            <legend>ثبت‌نام عمومی</legend>
+            <label class="person-row"><input type="checkbox" name="student" {% if policy.student %}checked{% endif %}>اجازهٔ ثبت‌نام دانشجویان</label>
+            <label class="person-row"><input type="checkbox" name="professor" {% if policy.professor %}checked{% endif %}>اجازهٔ ثبت‌نام اساتید</label>
+            <button type="submit">ذخیرهٔ تنظیمات گروه‌ها</button>
+        </fieldset>
+    </form>
+    <a href="{% url 'student_admin:index' %}">بازگشت به مدیریت شرکت‌کنندگان</a>
+</div>
+{% endblock %}

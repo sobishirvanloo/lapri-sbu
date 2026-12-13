@@ -1,0 +1,7 @@
+{% extends "admin/index.html" %}
+{% block content %}
+    {% include 'participants/overview.html' %}
+    {% if user.is_superuser %}{{ block.super }}{% endif %}
+{% endblock %}
+{% block coltype %}colM{% endblock %}
+{% block sidebar %}{% endblock %}

@@ -1,0 +1,49 @@
+{% extends "professor/base.html" %}
+{% load fa %}
+{% block title %}پنل اساتید | {{ CONFERENCE_SHORT_TITLE }}{% endblock %}
+
+{% block content %}
+<div class="faculty-heading">
+    <div>
+        <h1 class="page-title">پنل اساتید</h1>
+        <p><bdi>{{ user.display_name }}</bdi> گرامی، خوش آمدید.</p>
+    </div>
+    {% if user.is_reviewer or user.is_superuser %}
+        <a class="btn btn-primary" href="{% url 'reviewer:dashboard' %}">رفتن به پنل داوری <span aria-hidden="true">←</span></a>
+    {% endif %}
+</div>
+<div class="faculty-layout">
+    <section class="panel">
+        <h2 class="panel-title">برنامهٔ کنفرانس</h2>
+        <dl class="faculty-facts">
+            <div><dt>زمان برگزاری</dt><dd>{{ conference.event_date_text|default:'هنوز اعلام نشده'|fa_digits }}</dd></div>
+            <div><dt>محل برگزاری</dt><dd>{{ conference.venue|default:'هنوز اعلام نشده' }}</dd></div>
+        </dl>
+        {% if dates %}
+            <h3 class="section-title">تاریخ‌های مهم</h3>
+            <dl class="faculty-list">
+                {% for item in dates %}
+                    <div><dt>{{ item.title }}</dt><dd>{{ item.date_text|default:'هنوز اعلام نشده'|fa_digits }}</dd></div>
+                {% endfor %}
+            </dl>
+        {% endif %}
+    </section>
+    <div>
+        <section class="panel">
+            <h2 class="panel-title">حساب من</h2>
+            <dl class="faculty-list">
+                <div><dt>نام کاربری</dt><dd><bdi>{{ user.username }}</bdi></dd></div>
+                <div><dt>دسترسی</dt><dd>{% if user.is_reviewer %}استاد و داور{% else %}{{ user.get_role_display }}{% endif %}</dd></div>
+            </dl>
+            {% if user.is_reviewer %}<p class="muted small">هر دو پنل از یک رمز عبور استفاده می‌کنند.</p>{% endif %}
+        </section>
+        <section class="panel">
+            <h2 class="panel-title">خدمات رفاهی</h2>
+            <ul class="faculty-services">
+                <li><a href="{% url 'professor:lunch' %}">ناهار <span>رزرو فعال نیست</span></a></li>
+                <li><a href="{% url 'professor:dorm' %}">اسکان <span>رزرو فعال نیست</span></a></li>
+            </ul>
+        </section>
+    </div>
+</div>
+{% endblock %}

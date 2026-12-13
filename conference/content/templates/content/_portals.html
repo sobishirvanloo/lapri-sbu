@@ -1,0 +1,22 @@
+<details id="portals">
+    <summary class="gold">ورود و ثبت‌نام</summary>
+    <div class="dropdown">
+        <strong>شرکت‌کنندگان</strong>
+        <a href="{% if user.is_student or user.is_superuser %}{% url 'student:dashboard' %}{% else %}{% url 'student:login' %}{% endif %}">پنل دانشجویان</a>
+        <a href="{% if user.role == 'professor' or user.is_reviewer or user.is_superuser %}{% url 'professor:dashboard' %}{% else %}{% url 'professor:login' %}{% endif %}">پنل اساتید</a>
+        {% if registration_form %}
+            <a href="{% url 'content:register' %}" data-register>ثبت‌نام کنفرانس</a>
+        {% elif not user.is_authenticated %}
+            <small>ثبت‌نام در حال حاضر بسته است.</small>
+        {% endif %}
+        <strong>داوری علمی</strong>
+        <a href="{% if user.is_reviewer or user.is_superuser %}{% url 'reviewer:dashboard' %}{% else %}{% url 'reviewer:login' %}{% endif %}">پنل داوران</a>
+        <small>داوران با همین حساب به پنل اساتید هم دسترسی دارند.</small>
+        <strong>مدیریت</strong>
+        <a href="{% if user.is_student_admin %}{% url 'student_admin:index' %}{% else %}{% url 'student_admin:login' %}{% endif %}">مدیریت شرکت‌کنندگان</a>
+        <a href="{% if user.is_reviewer_admin %}{% url 'reviewer_admin:index' %}{% else %}{% url 'reviewer_admin:login' %}{% endif %}">مدیریت داوری</a>
+        <a href="{% if user.is_creator_admin %}{% url 'creator:dashboard' %}{% else %}{% url 'creator:login' %}{% endif %}">مدیریت محتوا</a>
+        <a href="{% if user.is_superuser %}{% url 'creator_admin:index' %}{% else %}{% url 'creator_admin:login' %}{% endif %}">مدیر کل</a>
+        <small>مدیر کل از نوار مدیریت به هر سه بخش دسترسی دارد.</small>
+    </div>
+</details>

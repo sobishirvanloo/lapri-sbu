@@ -1,0 +1,115 @@
+"""Public signup and the participant administration switches."""
+from django import forms
+from django.contrib import messages
+from django.contrib.auth import login
+from django.contrib.auth.forms import UserCreationForm
+from django.core.exceptions import PermissionDenied
+from django.db import IntegrityError, transaction
+from django.shortcuts import redirect, render
+from django.views.decorators.cache import never_cache
+from django.views.decorators.debug import sensitive_post_parameters
+from django.views.decorators.http import require_http_methods
+
+from accounts.models import RegistrationPolicy, User
+from accounts.participants import admin_page
+from audit.models import AuditLog
+from audit.utils import log_event
+
+
+class SignupForm(UserCreationForm):
+    role = forms.ChoiceField(label='نوع شرکت‌کننده')
+
+    class Meta(UserCreationForm.Meta):
+        model = User
+        fields = ('role', 'first_name', 'last_name', 'institution', 'email', 'username')
+
+    def __init__(self, roles, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['role'].choices = [('', 'انتخاب کنید')] + [(r.value, r.label) for r in roles]
+        if len(roles) == 1:
+            self.initial['role'] = roles[0]
+        elif self.initial.get('role') not in roles:
+            self.initial['role'] = ''
+        for field in self.fields.values():
+            field.required = True
+        self.fields['email'].widget.attrs['dir'] = 'ltr'
+        self.fields['username'].help_text = 'برای ورودهای بعدی از این نام کاربری استفاده کنید.'
+        self.fields['password1'].help_text = 'حداقل ۱۰ نویسه؛ از رمزهای رایج یا فقط عددی استفاده نکنید.'
+
+    def clean_email(self):
+        email = self.cleaned_data['email']
+        if User.objects.filter(email__iexact=email).exists():
+            raise forms.ValidationError('این ایمیل قابل استفاده نیست. اگر حساب دارید وارد شوید.')
+        return email
+
+
+def public_form(request):
+    if request.user.is_authenticated:
+        return None
+    roles = RegistrationPolicy.current().open_roles()
+    if not roles:
+        return None
+    return SignupForm(roles, initial={'role': request.GET.get('role')})
+
+
+@sensitive_post_parameters('password1', 'password2')
+@never_cache
+@require_http_methods(['GET', 'POST'])
+def register(request):
+    if request.method == 'GET':
+        form = public_form(request)
+    else:
+        if request.user.is_authenticated:
+            raise PermissionDenied
+        roles = RegistrationPolicy.current().open_roles()
+        role = request.POST.get('role')
+        if role not in roles:
+            return render(request, 'auth/register.html', {'closed': True}, status=403)
+        form = SignupForm(roles, request.POST)
+        if form.is_valid():
+            # Hash before locking so other signups and policy updates need not wait for Argon2.
+            user = form.save(commit=False)
+            try:
+                with transaction.atomic():
+                    if role not in RegistrationPolicy.current(for_update=True).open_roles():
+                        raise PermissionDenied
+                    if User.objects.filter(email__iexact=user.email).exists():
+                        form.add_error('email', 'این ایمیل قابل استفاده نیست.')
+                    elif User.objects.filter(username__iexact=user.username).exists():
+                        form.add_error('username', 'این نام کاربری قابل استفاده نیست.')
+                    else:
+                        user.save(force_insert=True)
+            except IntegrityError:
+                if not User.objects.filter(username__iexact=user.username).exists():
+                    raise
+                form.add_error('username', 'این نام کاربری قابل استفاده نیست.')
+            if not form.errors:
+                login(request, user, backend='django.contrib.auth.backends.ModelBackend')
+                return redirect(f'{role}:dashboard')
+    return render(request, 'auth/register.html', {'registration_form': form})
+
+
+@require_http_methods(['GET', 'POST'])
+@transaction.atomic
+def registration_settings(request):
+    # This view is mounted only through student_admin_site.admin_view.
+    if not request.user.has_perm('accounts.change_user'):
+        raise PermissionDenied
+    policy = RegistrationPolicy.current(for_update=request.method == 'POST')
+    if request.method == 'POST':
+        action = request.POST.get('action')
+        if action == 'lock' and request.user.is_superuser:
+            fields = ('locked',)
+        elif action == 'sections' and not policy.locked:
+            fields = ('student', 'professor')
+        else:
+            raise PermissionDenied
+        for field in fields:
+            setattr(policy, field, request.POST.get(field) == 'on')
+        policy.save(update_fields=fields)
+        log_event(event=AuditLog.Event.ADMIN_CHANGE, area='student', request=request,
+                  user=request.user, object_repr='تنظیمات ثبت‌نام',
+                  details={key: getattr(policy, key) for key in fields})
+        messages.success(request, 'تنظیمات ثبت‌نام ذخیره شد.')
+        return redirect('student_admin:registration')
+    return admin_page(request, 'participants/registration.html', policy=policy, title='تنظیمات ثبت‌نام')

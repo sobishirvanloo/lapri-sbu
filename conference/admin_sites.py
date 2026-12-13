@@ -58,8 +58,10 @@ class StudentAdminSite(RoleAdminSite):
 
     def get_urls(self):
         from accounts.participants import directory, professor
+        from accounts.registration import registration_settings
 
         return [
+            path("registration/", self.admin_view(registration_settings), name="registration"),
             path("participants/", self.admin_view(directory), name="participants"),
             path("professors/", self.admin_view(directory), {"faculty": True}, name="professors"),
             path("professors/add/", self.admin_view(professor), name="professor_add"),

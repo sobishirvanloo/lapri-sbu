@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+
+{% block nav %}
+    <a class="nav-link{% if request.resolver_match.url_name == 'dashboard' %} active{% endif %}" href="{% url 'professor:dashboard' %}">پنل اساتید</a>
+    <a class="nav-link" href="{% url 'professor:password_change' %}">تغییر رمز</a>
+    <form method="post" action="{% url 'professor:logout' %}" class="inline-form">
+        {% csrf_token %}
+        <button type="submit" class="link-button">خروج</button>
+    </form>
+{% endblock %}

@@ -1,0 +1,34 @@
+{% load static fa %}
+<link rel="stylesheet" href="{% static 'css/participants.css' %}">
+<div class="participants overview">
+    <section>
+        <h2><a href="{% url 'student_admin:participants' %}">مدیریت حساب‌ها</a></h2>
+        <a href="{% url 'student_admin:registration' %}">تنظیمات ثبت‌نام دانشجویان و اساتید</a>
+        <form class="lookup" action="{% url 'student_admin:participants' %}" method="get" role="search">
+            <input name="q" type="search" maxlength="150" aria-label="نام یا نام کاربری" placeholder="نام یا نام کاربری">
+            <button type="submit">جست‌وجو</button>
+        </form>
+        <div class="person-row">
+            <a href="{% url 'student_admin:accounts_user_changelist' %}?role__exact=student">مدیریت دانشجویان</a>
+            <a href="{% url 'student_admin:accounts_user_add' %}">افزودن دانشجو</a>
+        </div>
+        <div class="person-row">
+            <a href="{% url 'student_admin:professors' %}">مدیریت اساتید</a>
+            <a href="{% url 'student_admin:professor_add' %}">افزودن استاد</a>
+        </div>
+        <p>مشخصات استادان داور در این پنل فقط خواندنی است.</p>
+    </section>
+    <section>
+        <h2>گزارش‌گیری و آمار</h2>
+        <div class="person-row">کل شرکت‌کنندگان <strong>{{ stats.total|fa_digits }}</strong></div>
+        <div class="person-row">حساب‌های فعال <strong>{{ stats.active|fa_digits }}</strong></div>
+        <div class="person-row">دانشجویان <strong>{{ stats.students|fa_digits }}</strong></div>
+        <div class="person-row">اساتید، شامل {{ stats.reviewers|fa_digits }} داور <strong>{{ stats.faculty|fa_digits }}</strong></div>
+        <a href="{% url 'student_admin:audit_auditlog_changelist' %}">گزارش فعالیت‌ها و خروجی</a>
+    </section>
+    <section class="welfare">
+        <h2>خدمات رفاهی</h2>
+        <div class="person-row">مدیریت تغذیه <span>غیرفعال</span></div>
+        <div class="person-row">مدیریت اسکان <span>غیرفعال</span></div>
+    </section>
+</div>

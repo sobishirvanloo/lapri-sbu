@@ -1,0 +1,43 @@
+{% extends "admin/base_site.html" %}
+{% load static fa %}
+{% block extrastyle %}{{ block.super }}
+<link rel="stylesheet" href="{% static 'css/professor-access.css' %}">
+{% endblock %}
+{% block content %}
+<div class="professor-access">
+    <p>تغییر دسترسی، حساب استادی، رمز عبور و سوابق داوری را حفظ می‌کند. با فعال‌سازی دوباره، تخصیص‌های قبلی هم در دسترس قرار می‌گیرند.</p>
+    <form method="get" role="search" class="access-search">
+        <label for="professor-search">نام یا نام کاربری</label>
+        <input id="professor-search" name="q" type="search" maxlength="150" value="{{ query }}">
+        <button type="submit" class="button">جست‌وجو</button>
+        {% if query %}<a href="{% url 'reviewer_admin:professor_access' %}">نمایش همه</a>{% endif %}
+    </form>
+    <ul class="access-list">
+        {% for person in page %}
+            <li>
+                <div>
+                    <strong><bdi>{{ person.display_name }}</bdi></strong>
+                    {% if person.get_full_name %}<div><bdi>{{ person.username }}</bdi></div>{% endif %}
+                </div>
+                <span>{% if person.is_reviewer %}استاد و داور{% else %}فقط استاد{% endif %}{% if not person.is_active %} (حساب غیرفعال){% endif %}</span>
+                <form method="post">
+                    {% csrf_token %}
+                    <input type="hidden" name="user_id" value="{{ person.pk }}">
+                    {% if person.is_reviewer %}
+                        <button class="button revoke" name="operation" value="revoke" aria-label="لغو داوری برای {{ person.username }}">لغو داوری</button>
+                    {% else %}
+                        <button class="button" name="operation" value="grant" aria-label="فعال‌سازی داوری برای {{ person.username }}">فعال‌سازی داوری</button>
+                    {% endif %}
+                </form>
+            </li>
+        {% empty %}<li>استادی با این مشخصات پیدا نشد.</li>{% endfor %}
+    </ul>
+    {% if page.has_other_pages %}
+        <nav aria-label="صفحه‌بندی اساتید">
+            {% if page.has_previous %}<a href="{% querystring page=page.previous_page_number %}">قبلی</a>{% endif %}
+            صفحهٔ {{ page.number|fa_digits }} از {{ page.paginator.num_pages|fa_digits }}
+            {% if page.has_next %}<a href="{% querystring page=page.next_page_number %}">بعدی</a>{% endif %}
+        </nav>
+    {% endif %}
+</div>
+{% endblock %}

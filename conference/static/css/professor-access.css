@@ -1,0 +1,36 @@
+.professor-access { max-width: 860px; line-height: 1.9; }
+.access-search { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin: 20px 0; }
+.access-search input {
+    flex: 1;
+    min-width: 120px;
+    max-width: 100%;
+    min-height: 44px;
+    padding: 6px 10px;
+    border: 1px solid var(--border-color);
+    border-radius: 4px;
+    background: var(--body-bg);
+    color: var(--body-fg);
+    font: inherit;
+}
+.access-search button.button { padding-inline: 16px; }
+.professor-access .access-list { margin: 0 0 16px; padding: 0; }
+.professor-access .access-list li {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px 16px;
+    padding: 12px;
+    border-bottom: 1px solid var(--hairline-color);
+    font-size: 14px;
+    overflow-wrap: anywhere;
+}
+.professor-access .button { min-height: 44px; font: inherit; cursor: pointer; }
+.access-list .button { min-width: 145px; }
+.access-list .revoke { background: var(--delete-button-bg); }
+.access-list .revoke:hover { background: var(--delete-button-hover-bg); }
+@media (max-width: 640px) {
+    .professor-access .access-list li { grid-template-columns: 1fr auto; }
+    .access-list form { grid-column: 1 / -1; }
+    .access-list .button { width: 100%; }
+    .access-search label { width: 100%; }
+}

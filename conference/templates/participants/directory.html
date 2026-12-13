@@ -1,0 +1,35 @@
+{% extends 'admin/base_site.html' %}
+{% load static fa %}
+{% block extrastyle %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/participants.css' %}">{% endblock %}
+{% block content %}
+<section class="participants">
+    <form method="get" class="lookup" role="search">
+        <input name="q" type="search" value="{{ query }}" maxlength="150" aria-label="نام یا نام کاربری" placeholder="نام یا نام کاربری">
+        <button type="submit">جست‌وجو</button>
+        {% if query %}<a href="{{ request.path }}">نمایش همه</a>{% endif %}
+    </form>
+    <div class="person-row">
+        <strong>{{ page.paginator.count|fa_digits }} حساب</strong>
+        {% if not faculty %}<a href="{% url 'student_admin:accounts_user_add' %}">افزودن دانشجو</a>{% endif %}
+        <a href="{% url 'student_admin:professor_add' %}">افزودن استاد</a>
+    </div>
+    {% for person in page %}
+        <div class="person-row entry">
+            <div><strong><bdi>{{ person.display_name }}</bdi></strong>{% if person.get_full_name %}<br><bdi>{{ person.username }}</bdi>{% endif %}</div>
+            <span>{% if person.is_reviewer %}استاد و داور{% else %}{{ person.get_role_display }}{% endif %} · {{ person.is_active|yesno:'فعال,غیرفعال' }}</span>
+            {% if person.is_student %}
+                <a href="{% url 'student_admin:accounts_user_change' person.pk %}">ویرایش دانشجو</a>
+            {% else %}
+                <a href="{% url 'student_admin:professor_detail' person.pk %}">{% if person.is_reviewer %}فقط مشاهده{% else %}ویرایش استاد{% endif %}</a>
+            {% endif %}
+        </div>
+    {% empty %}<p>حسابی با این مشخصات پیدا نشد.</p>{% endfor %}
+    {% if page.has_other_pages %}
+        <nav class="person-row">
+            {% if page.has_previous %}<a href="{% querystring page=page.previous_page_number %}">قبلی</a>{% endif %}
+            {{ page.number|fa_digits }} از {{ page.paginator.num_pages|fa_digits }}
+            {% if page.has_next %}<a href="{% querystring page=page.next_page_number %}">بعدی</a>{% endif %}
+        </nav>
+    {% endif %}
+</section>
+{% endblock %}

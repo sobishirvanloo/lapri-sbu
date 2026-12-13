@@ -34,6 +34,15 @@ from audit.utils import log_event
 # Login / logout
 # ---------------------------------------------------------------------------
 class AreaLoginView(LoginView):
+    def get_context_data(self, **kwargs):
+        from accounts.models import RegistrationPolicy
+
+        context = super().get_context_data(**kwargs)
+        area = self.request.resolver_match.namespace
+        if area in ('student', 'professor') and not self.request.user.is_authenticated:
+            context['can_register'] = area in RegistrationPolicy.current().open_roles()
+        return context
+
     def get(self, request, *args, **kwargs):
         user = request.user
         if (

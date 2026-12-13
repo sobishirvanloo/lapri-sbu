@@ -1,0 +1,13 @@
+{% extends 'base.html' %}
+{% block title %}ثبت‌نام کنفرانس{% endblock %}
+{% block nav %}
+<a class="nav-link" href="{% url 'content:home' %}">خانه</a>
+<a class="nav-link" href="{% url 'student:login' %}">ورود دانشجویان</a>
+<a class="nav-link" href="{% url 'professor:login' %}">ورود اساتید</a>
+{% endblock %}
+{% block content %}
+<div class="auth-card">
+    <h1 class="page-title">ثبت‌نام کنفرانس</h1>
+    {% include 'content/_registration.html' %}
+</div>
+{% endblock %}

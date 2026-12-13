@@ -1,0 +1,57 @@
+.participants {
+    --edge: var(--hairline-color, #dbe2eb);
+    font-size: 15px;
+    line-height: 1.85;
+    overflow-wrap: anywhere;
+    margin-bottom: 1.5rem;
+}
+.participants.overview {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    gap: 20px;
+}
+.participants.overview section {
+    background: var(--body-bg, white);
+    border: 1px solid var(--edge);
+    border-radius: 10px;
+    padding: 20px;
+}
+.participants h2 { font-size: 17px; margin: 0 0 14px; font-weight: bold; }
+.participants .welfare { grid-column: 1 / -1; }
+.participants a { display: inline-flex; align-items: center; min-height: 44px; }
+.participants .person-row, .participants .lookup {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 4px 14px;
+    min-height: 44px;
+    padding: 6px 0;
+    border-bottom: 1px solid var(--edge);
+}
+.participants .lookup { border: 0; margin-bottom: 10px; }
+.participants .entry { display: grid; grid-template-columns: 2fr 1fr auto; }
+.participants .lookup input { flex: 1; min-width: 120px; }
+.participants input:not([type=checkbox]), .participants button {
+    box-sizing: border-box;
+    min-height: 44px;
+    padding: 6px 12px;
+    border: 1px solid var(--border-color, #b9c7d5);
+    background: var(--body-bg, white);
+    color: inherit;
+    font: inherit;
+    border-radius: 7px;
+}
+.participants button { cursor: pointer; color: white; background: #0f4c81; border-color: #0f4c81; }
+.participants button:hover { background: #093b66; }
+.participants.profile { max-width: 580px; }
+.participants.profile input:not([type=checkbox]) { display: block; width: 100%; }
+.participants.profile form > div { margin-block: 16px; }
+.participants.profile .helptext { font-size: 13px; }
+@media (max-width: 760px) {
+    .participants.overview { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+    .participants.overview section { padding: 14px; }
+    .participants .entry { grid-template-columns: minmax(0, 1fr) auto; }
+    .participants .entry span { grid-column: 1; }
+    .participants .entry a { grid-column: 2; grid-row: 1 / 3; }
+}
