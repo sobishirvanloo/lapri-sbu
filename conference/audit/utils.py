@@ -62,6 +62,8 @@ def get_user_agent(request):
 
 
 def area_for_path(path):
+    if path.startswith("/professor/"):
+        return "professor"
     if path.startswith("/student/"):
         return "student"
     if path.startswith("/reviewer/"):
@@ -72,13 +74,19 @@ def area_for_path(path):
 
 
 def area_for_request(request, user=None):
+    # A single reviewer can sign in and out through different portals.
+    area = area_for_path(getattr(request, "path", "") or "")
+    if area != "system":
+        return area
+    if getattr(user, "role", "") == "professor":
+        return "professor"
     if user is not None and getattr(user, "role", "") in {"student", "student_admin"}:
         return "student"
     if user is not None and getattr(user, "role", "") in {"reviewer", "reviewer_admin"}:
         return "reviewer"
     if user is not None and getattr(user, "role", "") == "creator_admin":
         return "creator"
-    return area_for_path(getattr(request, "path", "") or "")
+    return area
 
 
 def log_event(

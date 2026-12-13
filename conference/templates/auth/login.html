@@ -2,6 +2,7 @@
 {% block title %}{{ page_title }} | {{ CONFERENCE_SHORT_TITLE }}{% endblock %}
 
 {% block nav %}
+    <a class="nav-link" href="{% url 'professor:login' %}">ورود اساتید</a>
     <a class="nav-link" href="{% url 'reviewer:login' %}">ورود داوران</a>
     <a class="nav-link" href="{% url 'student:login' %}">ورود دانشجویان</a>
     <a class="nav-link" href="{% url 'creator:login' %}">ورود مدیران محتوا</a>
@@ -10,7 +11,11 @@
 {% block content %}
 <div class="auth-card">
     <h1 class="page-title">{{ page_title }}</h1>
-    <p class="muted">برای ورود، نام کاربری و رمز عبور خود را وارد کنید.</p>
+    {% if area == 'professor' %}
+        <p class="muted">نام کاربری و رمز عبوری را که از دبیرخانه گرفته‌اید وارد کنید. اگر داور هستید، از همان حساب داوری استفاده کنید.</p>
+    {% else %}
+        <p class="muted">برای ورود، نام کاربری و رمز عبور خود را وارد کنید.</p>
+    {% endif %}
 
     <form method="post" action="{{ login_action }}" class="form" novalidate>
         {% csrf_token %}

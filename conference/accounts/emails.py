@@ -30,6 +30,8 @@ def send_password_setup_email(user, *, area="reviewer", request=None):
 
     if area == "student":
         url_name = "student:password_reset_confirm"
+    elif area == "professor":
+        url_name = "professor:password_reset_confirm"
     elif area == "creator":
         url_name = "creator:password_reset_confirm"
     else:

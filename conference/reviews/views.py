@@ -15,8 +15,8 @@ from reviews.services import criteria_limits
 
 
 class ReviewerAreaMixin(RoleRequiredMixin):
-    allowed_roles = (User.Roles.REVIEWER, User.Roles.REVIEWER_ADMIN)
-    allow_superuser = True
+    # The management dashboard and read-only print view have separate gates.
+    allowed_roles = (User.Roles.REVIEWER,)
     login_url = "/reviewer/login/"
 
 
@@ -181,10 +181,9 @@ class ReviewPrintView(RoleRequiredMixin, View):
         assignment = get_object_or_404(
             Assignment.objects.select_related("paper", "reviewer"), pk=pk
         )
-        is_admin = request.user.is_staff and (
-            request.user.is_superuser
-            or request.user.groups.filter(name="reviewer_admins").exists()
-        )
+        from admin_sites import reviewer_admin_site
+
+        is_admin = reviewer_admin_site.has_permission(request)
         if not is_admin and assignment.reviewer_id != request.user.pk:
             raise Http404
         review = getattr(assignment, "review", None)

@@ -1,6 +1,6 @@
 {% if assignments %}
 <div class="table-wrap">
-    <table class="table">
+    <table class="table assignment-table">
         <thead>
             <tr>
                 <th>کد مقاله</th>
@@ -14,11 +14,11 @@
         <tbody>
             {% for a in assignments %}
                 <tr>
-                    <td class="mono">{{ a.paper.code|fa_digits }}</td>
-                    <td>{{ a.paper.title }}</td>
-                    <td>{{ a.paper.presenter_name }}</td>
-                    <td>{{ a.paper.field }}</td>
-                    <td>
+                    <td data-label="کد مقاله" class="mono"><bdi>{{ a.paper.code|fa_digits }}</bdi></td>
+                    <td data-label="عنوان">{{ a.paper.title }}</td>
+                    <td data-label="ارائه‌دهنده">{{ a.paper.presenter_name }}</td>
+                    <td data-label="حوزه">{{ a.paper.field }}</td>
+                    <td data-label="وضعیت">
                         {% if a.review_status == 'final' %}
                             <span class="badge badge-success">ثبت نهایی</span>
                         {% elif a.review_status == 'draft' %}

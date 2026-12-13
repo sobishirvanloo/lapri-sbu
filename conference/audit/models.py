@@ -6,6 +6,7 @@ from django.db import models
 class AuditLog(models.Model):
     class Area(models.TextChoices):
         REVIEWER = "reviewer", "داوری"
+        PROFESSOR = "professor", "اساتید"
         STUDENT = "student", "دانشجویی"
         CREATOR = "creator", "مدیریت محتوا"
         SYSTEM = "system", "سیستم"

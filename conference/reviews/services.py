@@ -4,7 +4,7 @@
 - finalization / reopening rules
 - committee-facing aggregation and ranking
 """
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.utils import timezone
 
@@ -66,11 +66,22 @@ def standing_choices(kind):
     return [(value, label) for value, label in Review.Standing.choices if value in allowed]
 
 
+def lock_reviewer_access(reviewer_id):
+    """Serialize a review write with access changes, inside its transaction."""
+    from accounts.models import User
+
+    if not User.objects.select_for_update().filter(
+        pk=reviewer_id, role=User.Roles.REVIEWER, is_active=True, is_superuser=False
+    ).exists():
+        raise PermissionDenied("دسترسی داوری این حساب فعال نیست.")
+
+
 @transaction.atomic
 def finalize_review(review):
     """Enforce the finalization rules server-side, then lock the review."""
     from reviews.models import Review, Score
 
+    lock_reviewer_access(review.assignment.reviewer_id)
     kind = review.assignment.paper.kind
     criteria = criteria_for(kind)
     if not criteria:

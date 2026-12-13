@@ -6,7 +6,7 @@
     <a class="nav-link" href="{% url 'creator_admin:index' %}">پنل مدیریت محتوا</a>
     {% if request.user.is_superuser %}
         <a class="nav-link" href="{% url 'reviewer_admin:index' %}">مدیریت داوری</a>
-        <a class="nav-link" href="{% url 'student_admin:index' %}">مدیریت دانشجویان</a>
+        <a class="nav-link" href="{% url 'student_admin:index' %}">مدیریت شرکت‌کنندگان</a>
     {% endif %}
     <a class="nav-link" href="{% url 'creator:password_change' %}">تغییر رمز</a>
     <form method="post" action="{% url 'creator:logout' %}" class="inline-form">

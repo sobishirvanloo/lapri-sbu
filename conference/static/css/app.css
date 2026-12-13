@@ -304,6 +304,64 @@ textarea { min-height: 90px; resize: vertical; }
     .form-actions { flex-direction: column; }
 }
 
+/* Professor dashboard */
+.faculty-heading, .faculty-list > div, .faculty-services a {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    overflow-wrap: anywhere;
+}
+.faculty-heading { margin-bottom: 20px; flex-wrap: wrap; }
+.faculty-heading .page-title, .faculty-heading p { margin: 0; }
+.faculty-heading .btn span { margin-inline-start: 12px; }
+.faculty-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr);
+    gap: 20px;
+    align-items: start;
+    overflow-wrap: anywhere;
+}
+.faculty-facts {
+    background: var(--brand-soft);
+    display: flex;
+    gap: 16px 32px;
+    flex-wrap: wrap;
+    padding: 16px;
+    border-radius: 8px;
+}
+.faculty-facts dt { color: var(--brand); font-size: 14px; }
+.faculty-facts dd { font-weight: 700; }
+.faculty-facts dd, .faculty-list, .faculty-list dd { margin: 0; }
+.faculty-list > div, .faculty-services a { min-height: 46px; padding: 8px 0; }
+.faculty-list > div + div, .faculty-services li + li { border-top: 1px solid var(--line); }
+.faculty-list dd { text-align: end; }
+.faculty-list dt, .faculty-services span { color: #526173; font-size: 14px; }
+.faculty-services { list-style: none; padding: 0; margin: 0; }
+.area-professor .nav-link, .area-professor .link-button { padding-block: 10px; }
+@media (max-width: 720px) {
+    .faculty-layout { grid-template-columns: minmax(0, 1fr); gap: 0; }
+    .area-professor .header-inner, .area-reviewer .header-inner { padding-inline: 16px; gap: 4px; }
+    .faculty-facts { flex-direction: column; }
+    .assignment-table, .assignment-table tbody, .assignment-table tr { display: block; }
+    .assignment-table thead { position: absolute; clip-path: inset(50%); width: 1px; overflow: hidden; }
+    .assignment-table tr + tr { margin-top: 16px; border-top: 1px solid var(--line); }
+    .assignment-table td {
+        display: block;
+        padding: 6px 0;
+        border: 0;
+        overflow-wrap: anywhere;
+    }
+    .assignment-table td[data-label] {
+        display: grid;
+        grid-template-columns: 6rem minmax(0, 1fr);
+        justify-items: start;
+        gap: 8px;
+    }
+    .assignment-table td[data-label]::before { content: attr(data-label); color: #526173; }
+    .assignment-table .btn { width: 100%; padding: 10px; min-height: 44px; }
+}
+
 @media print {
     .site-header, .site-footer, .nav, .no-print, .form-actions, .print-toolbar { display: none !important; }
     body { background: #fff; }

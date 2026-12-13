@@ -17,6 +17,7 @@ urlpatterns = [
     # Reviewer area
     path("reviewer/", include("reviews.urls")),
     path("reviewer/", include("accounts.urls_reviewer")),
+    path("professor/", include("accounts.urls_professor")),
     # Student area
     path("student/", include("accounts.urls_student")),
     path("student/", include("services.urls")),

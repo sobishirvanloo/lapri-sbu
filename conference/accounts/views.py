@@ -1,4 +1,6 @@
 """Authentication, password and dashboard views for all areas."""
+from typing import ClassVar
+
 from django.contrib.auth.views import (
     LoginView,
     LogoutView,
@@ -6,18 +8,22 @@ from django.contrib.auth.views import (
     PasswordResetConfirmView,
     PasswordResetView,
 )
+from django.http import HttpResponseRedirect
 from django.urls import reverse, reverse_lazy
 from django.views.generic import TemplateView
 
 from accounts.access import RoleRequiredMixin
 from accounts.forms import (
+    AccountSetPasswordForm,
     CreatorLoginForm,
     CreatorPasswordResetForm,
+    ProfessorLoginForm,
+    ProfessorPasswordResetForm,
     ReviewerLoginForm,
     ReviewerPasswordResetForm,
-    StyledPasswordChangeForm,
     StudentLoginForm,
     StudentPasswordResetForm,
+    StyledPasswordChangeForm,
 )
 from accounts.models import User
 from audit.models import AuditLog
@@ -28,6 +34,16 @@ from audit.utils import log_event
 # Login / logout
 # ---------------------------------------------------------------------------
 class AreaLoginView(LoginView):
+    def get(self, request, *args, **kwargs):
+        user = request.user
+        if (
+            request.resolver_match.namespace in ("professor", "reviewer")
+            and user.is_authenticated and user.is_active
+            and (user.is_superuser or user.role in self.authentication_form.allowed_roles)
+        ):
+            return HttpResponseRedirect(self.get_success_url())
+        return super().get(request, *args, **kwargs)
+
     def get_success_url(self):
         # Django validates the host and scheme; keep redirects in this portal.
         target = self.get_redirect_url()
@@ -55,6 +71,17 @@ class ReviewerLoginView(AreaLoginView):
         return context
 
 
+class ProfessorLoginView(AreaLoginView):
+    template_name = "auth/login.html"
+    authentication_form = ProfessorLoginForm
+    extra_context: ClassVar[dict] = {
+        "area": "professor",
+        "page_title": "ورود اساتید",
+        "login_action": reverse_lazy("professor:login"),
+        "reset_url": reverse_lazy("professor:password_reset"),
+    }
+
+
 class StudentLoginView(AreaLoginView):
     template_name = "auth/login.html"
     authentication_form = StudentLoginForm
@@ -65,7 +92,7 @@ class StudentLoginView(AreaLoginView):
         context.update(
             {
                 "area": "student",
-                "page_title": "ورود دانشجویان",
+                "page_title": "ورود دانشجویان و مدیر شرکت‌کنندگان",
                 "login_action": reverse("student:login"),
                 "reset_url": reverse("student:password_reset"),
             }
@@ -99,6 +126,10 @@ class AreaLogoutView(LogoutView):
 
 class ReviewerLogoutView(AreaLogoutView):
     next_page = reverse_lazy("reviewer:login")
+
+
+class ProfessorLogoutView(AreaLogoutView):
+    next_page = reverse_lazy("professor:login")
 
 
 class StudentLogoutView(AreaLogoutView):
@@ -142,6 +173,14 @@ class ReviewerPasswordChangeView(BasePasswordChangeView):
     success_url = reverse_lazy("reviewer:password_change_done")
 
 
+class ProfessorPasswordChangeView(BasePasswordChangeView):
+    area = "professor"
+    allowed_roles = User.PROFESSOR_ROLES
+    allow_superuser = True
+    login_url = reverse_lazy("professor:login")
+    success_url = reverse_lazy("professor:password_change_done")
+
+
 class StudentPasswordChangeView(BasePasswordChangeView):
     area = "student"
     allowed_roles = (User.Roles.STUDENT, User.Roles.STUDENT_ADMIN)
@@ -179,6 +218,13 @@ class ReviewerPasswordResetView(BasePasswordResetView):
     success_url = reverse_lazy("reviewer:password_reset_done")
 
 
+class ProfessorPasswordResetView(BasePasswordResetView):
+    area = "professor"
+    form_class = ProfessorPasswordResetForm
+    email_template_name = "auth/password_reset_email_professor.txt"
+    success_url = reverse_lazy("professor:password_reset_done")
+
+
 class StudentPasswordResetView(BasePasswordResetView):
     area = "student"
     form_class = StudentPasswordResetForm
@@ -194,6 +240,7 @@ class CreatorPasswordResetView(BasePasswordResetView):
 
 
 class BasePasswordResetConfirmView(PasswordResetConfirmView):
+    form_class = AccountSetPasswordForm
     template_name = "auth/password_reset_confirm.html"
     post_reset_login = False
     area = "reviewer"
@@ -219,6 +266,11 @@ class BasePasswordResetConfirmView(PasswordResetConfirmView):
 class ReviewerPasswordResetConfirmView(BasePasswordResetConfirmView):
     area = "reviewer"
     success_url = reverse_lazy("reviewer:password_reset_complete")
+
+
+class ProfessorPasswordResetConfirmView(BasePasswordResetConfirmView):
+    area = "professor"
+    success_url = reverse_lazy("professor:password_reset_complete")
 
 
 class StudentPasswordResetConfirmView(BasePasswordResetConfirmView):
@@ -252,6 +304,25 @@ class PasswordResetFinishedView(TemplateView):
 # ---------------------------------------------------------------------------
 # Dashboards
 # ---------------------------------------------------------------------------
+class ProfessorPageView(RoleRequiredMixin, TemplateView):
+    allowed_roles = User.PROFESSOR_ROLES
+    allow_superuser = True
+    login_url = reverse_lazy("professor:login")
+    extra_context: ClassVar[dict] = {"area": "professor"}
+
+
+class ProfessorDashboardView(ProfessorPageView):
+    template_name = "professor/dashboard.html"
+
+    def get_context_data(self, **kwargs):
+        from content.models import ImportantDate, SiteSettings
+
+        context = super().get_context_data(**kwargs)
+        context["conference"] = SiteSettings.load()
+        context["dates"] = ImportantDate.objects.filter(is_published=True)
+        return context
+
+
 class ReviewerDashboardView(RoleRequiredMixin, TemplateView):
     template_name = "reviewer/dashboard.html"
     allowed_roles = (User.Roles.REVIEWER, User.Roles.REVIEWER_ADMIN)
@@ -262,6 +333,9 @@ class ReviewerDashboardView(RoleRequiredMixin, TemplateView):
         from reviews.models import Assignment
 
         context = super().get_context_data(**kwargs)
+        if self.request.user.is_reviewer_admin:
+            context["area"] = "reviewer"
+            return context
         assignments = (
             Assignment.objects.filter(reviewer=self.request.user)
             .select_related("paper", "review")
@@ -285,9 +359,18 @@ class StudentDashboardView(RoleRequiredMixin, TemplateView):
     allow_superuser = True
     login_url = "/student/login/"
 
+    def get_template_names(self):
+        if self.request.user.is_student_admin:
+            return ["participants/dashboard.html"]
+        return super().get_template_names()
+
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context["area"] = "student"
+        if self.request.user.is_student_admin:
+            from accounts.participants import participant_stats
+
+            context["stats"] = participant_stats(self.request)
         return context
 
 

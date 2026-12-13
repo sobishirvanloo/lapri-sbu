@@ -8,6 +8,7 @@ Access rule for every site:
     active + is_staff AND (is_superuser OR member of the site's group)
 """
 from django.contrib.admin import AdminSite
+from django.urls import path
 
 
 class RoleAdminSite(AdminSite):
@@ -45,9 +46,25 @@ class StudentAdminSite(RoleAdminSite):
     required_group = "student_admins"
     required_roles = ("student_admin",)
     area = "student"
-    site_header = "مدیریت دانشجویان"
-    site_title = "مدیریت دانشجویان"
-    index_title = "مدیریت دانشجویان"
+    site_header = "مدیریت شرکت‌کنندگان"
+    site_title = "مدیریت شرکت‌کنندگان"
+    index_title = "مدیریت شرکت‌کنندگان"
+    index_template = "participants/index.html"
+
+    def index(self, request, extra_context=None):
+        from accounts.participants import participant_stats
+
+        return super().index(request, {**(extra_context or {}), "stats": participant_stats(request)})
+
+    def get_urls(self):
+        from accounts.participants import directory, professor
+
+        return [
+            path("participants/", self.admin_view(directory), name="participants"),
+            path("professors/", self.admin_view(directory), {"faculty": True}, name="professors"),
+            path("professors/add/", self.admin_view(professor), name="professor_add"),
+            path("professors/<int:pk>/", self.admin_view(professor), name="professor_detail"),
+        ] + super().get_urls()
 
 
 class CreatorAdminSite(RoleAdminSite):

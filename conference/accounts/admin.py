@@ -2,8 +2,19 @@
 from django.contrib import admin, messages
 from django.contrib.auth.admin import UserAdmin
 from django.contrib.auth.models import Group
+from django.core.exceptions import PermissionDenied
+from django.core.paginator import Paginator
+from django.db import transaction
+from django.db.models import Q
+from django.http import HttpResponseBadRequest, HttpResponseRedirect
+from django.shortcuts import get_object_or_404
+from django.template.response import TemplateResponse
+from django.urls import path
+from django.utils.decorators import method_decorator
+from django.views.decorators.http import require_http_methods
 
 from accounts.emails import send_password_setup_email
+from accounts.forms import AccountAdminPasswordForm
 from accounts.models import User
 from admin_sites import creator_admin_site, reviewer_admin_site, student_admin_site
 from audit.admin_mixins import AuditAdminMixin, CsvExportMixin
@@ -26,6 +37,7 @@ ADMIN_GROUPS = tuple(ROLE_GROUPS.values())
 
 class BaseSiteUserAdmin(AuditAdminMixin, CsvExportMixin, UserAdmin):
     area = "reviewer"
+    change_password_form = AccountAdminPasswordForm
     list_display = (
         "username",
         "display_name",
@@ -225,6 +237,8 @@ class BaseSiteUserAdmin(AuditAdminMixin, CsvExportMixin, UserAdmin):
     # Actions
     # ------------------------------------------------------------------
     def _email_area(self, user):
+        if user.role == User.Roles.PROFESSOR:
+            return "professor"
         if user.role in (User.Roles.STUDENT, User.Roles.STUDENT_ADMIN):
             return "student"
         if user.role == User.Roles.CREATOR_ADMIN:
@@ -320,6 +334,66 @@ class BaseSiteUserAdmin(AuditAdminMixin, CsvExportMixin, UserAdmin):
 class ReviewerSiteUserAdmin(BaseSiteUserAdmin):
     area = "reviewer"
     area_role = User.Roles.REVIEWER
+
+    def get_urls(self):
+        return [
+            path(
+                "professor-access/",
+                self.admin_site.admin_view(self.professor_access),
+                name="professor_access",
+            ),
+        ] + super().get_urls()
+
+    @method_decorator(require_http_methods(["GET", "POST"]))
+    def professor_access(self, request):
+        if not self.has_change_permission(request):
+            raise PermissionDenied
+        # Separate from get_queryset: the manager cannot edit professor-only
+        # profiles, reset their passwords or export them from the user list.
+        people = User.objects.filter(
+            role__in=User.PROFESSOR_ROLES, is_staff=False, is_superuser=False
+        )
+        if request.method == "POST":
+            return self._change_review_access(request, people)
+
+        query = request.GET.get("q", "").strip()[:150]
+        for term in query.split():
+            people = people.filter(
+                Q(username__icontains=term) | Q(first_name__icontains=term) | Q(last_name__icontains=term)
+            )
+        page = Paginator(people.order_by("username"), self.list_per_page).get_page(request.GET.get("page"))
+        request.current_app = self.admin_site.name
+        return TemplateResponse(request, "admin/professor_access.html", {
+            **self.admin_site.each_context(request),
+            "title": "دسترسی داوری اساتید",
+            "query": query,
+            "page": page,
+        })
+
+    @transaction.atomic
+    def _change_review_access(self, request, people):
+        transitions = {
+            "grant": (User.Roles.PROFESSOR, User.Roles.REVIEWER),
+            "revoke": (User.Roles.REVIEWER, User.Roles.PROFESSOR),
+        }
+        operation = request.POST.get("operation")
+        pk = request.POST.get("user_id", "")
+        if operation not in transitions or not pk.isdecimal() or len(pk) > 18:
+            return HttpResponseBadRequest("درخواست نامعتبر است.")
+        old_role, new_role = transitions[operation]
+        person = get_object_or_404(people.select_for_update(), pk=int(pk))
+        if person.role != old_role:
+            self.message_user(request, "وضعیت دسترسی قبلاً تغییر کرده است.", messages.WARNING)
+        else:
+            person.role = new_role
+            person.save(update_fields=["role"])
+            self._sync_role_groups(person)
+            self._audit(request, AuditLog.Event.ADMIN_CHANGE, person, {
+                "target_id": person.pk, "old_role": old_role, "new_role": new_role,
+            })
+            status = "فعال" if person.is_reviewer else "لغو"
+            self.message_user(request, f"دسترسی داوری {person.display_name} {status} شد.", messages.SUCCESS)
+        return HttpResponseRedirect(request.get_full_path())
 
 
 @admin.register(User, site=student_admin_site)

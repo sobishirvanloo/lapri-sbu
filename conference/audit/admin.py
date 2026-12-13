@@ -7,7 +7,9 @@ from audit.models import AuditLog
 
 
 class BaseAuditLogAdmin(ReadOnlyAuditAdmin):
-    list_filter = ("area", "event", "user", "created_at", "ip")
+    list_filter = (
+        "area", "event", ("user", admin.RelatedOnlyFieldListFilter), "created_at", "ip",
+    )
 
 
 @admin.register(AuditLog, site=reviewer_admin_site)

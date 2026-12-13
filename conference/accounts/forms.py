@@ -1,9 +1,11 @@
 """Authentication forms with role gates and Persian messages."""
 from django import forms
 from django.contrib.auth.forms import (
+    AdminPasswordChangeForm,
     AuthenticationForm,
     PasswordChangeForm,
     PasswordResetForm,
+    SetPasswordForm,
 )
 from django.core.exceptions import PermissionDenied
 
@@ -63,6 +65,10 @@ class ReviewerLoginForm(AreaAuthenticationForm):
     )
 
 
+class ProfessorLoginForm(AreaAuthenticationForm):
+    allowed_roles = User.PROFESSOR_ROLES
+
+
 class StudentLoginForm(AreaAuthenticationForm):
     allowed_roles = (
         User.Roles.STUDENT,
@@ -74,7 +80,24 @@ class CreatorLoginForm(AreaAuthenticationForm):
     allowed_roles = (User.Roles.CREATOR_ADMIN,)
 
 
-class StyledPasswordChangeForm(PasswordChangeForm):
+class PasswordOnlySaveMixin:
+    def save(self, commit=True):
+        # A concurrent access change must not be undone by saving a stale user.
+        user = super().save(commit=False)
+        if commit:
+            user.save(update_fields=["password"])
+        return user
+
+
+class AccountSetPasswordForm(PasswordOnlySaveMixin, SetPasswordForm):
+    pass
+
+
+class AccountAdminPasswordForm(PasswordOnlySaveMixin, AdminPasswordChangeForm):
+    pass
+
+
+class StyledPasswordChangeForm(PasswordOnlySaveMixin, PasswordChangeForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["old_password"].label = "رمز عبور فعلی"
@@ -102,6 +125,10 @@ class AreaPasswordResetForm(PasswordResetForm):
 
 class ReviewerPasswordResetForm(AreaPasswordResetForm):
     allowed_roles = (User.Roles.REVIEWER, User.Roles.REVIEWER_ADMIN)
+
+
+class ProfessorPasswordResetForm(AreaPasswordResetForm):
+    allowed_roles = User.PROFESSOR_ROLES
 
 
 class StudentPasswordResetForm(AreaPasswordResetForm):

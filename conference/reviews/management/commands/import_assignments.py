@@ -29,7 +29,9 @@ class Command(BaseCommand):
                 except Paper.DoesNotExist:
                     raise CommandError(f"line {line_no}: unknown paper code {code}")
 
-                reviewer = User.objects.filter(username=username, role="reviewer").first()
+                reviewer = User.objects.select_for_update().filter(
+                    username=username, role=User.Roles.REVIEWER, is_active=True
+                ).first()
                 if reviewer is None:
                     raise CommandError(
                         f"line {line_no}: no reviewer account with username {username}"

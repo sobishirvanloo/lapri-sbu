@@ -13,12 +13,16 @@ class UserManager(DjangoUserManager):
 
 class User(AbstractUser):
     class Roles(models.TextChoices):
+        PROFESSOR = "professor", "استاد"
         REVIEWER = "reviewer", "داور"
         STUDENT = "student", "دانشجو"
         REVIEWER_ADMIN = "reviewer_admin", "مدیر داوری"
-        STUDENT_ADMIN = "student_admin", "مدیر دانشجویان"
+        STUDENT_ADMIN = "student_admin", "مدیر شرکت‌کنندگان"
         CREATOR_ADMIN = "creator_admin", "مدیر محتوا"
         SUPERADMIN = "superadmin", "مدیر کل"
+
+    # Ordinary reviewers are professors with the extra right to review.
+    PROFESSOR_ROLES = (Roles.PROFESSOR, Roles.REVIEWER)
 
     role = models.CharField(
         max_length=20,

@@ -4,5 +4,5 @@ from accounts.models import User
 
 
 class Command(ImportUsersCommand):
-    help = "Imports reviewer accounts from CSV; no passwords are set."
+    help = "Import reviewers; optional initial_password only applies to new accounts."
     role = User.Roles.REVIEWER
