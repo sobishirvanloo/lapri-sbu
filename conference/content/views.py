@@ -12,11 +12,14 @@ def _nav_pages():
 
 
 def home(request):
+    pages = list(_nav_pages())
+    people_slugs = {"speakers", "committee", "reviewers", "سخنرانان", "کمیته-علمی", "داوران"}
     context = {
         "site_settings": SiteSettings.load(),
         "topics": Topic.objects.filter(is_published=True),
         "important_dates": ImportantDate.objects.filter(is_published=True),
-        "nav_pages": _nav_pages(),
+        "people_pages": [page for page in pages if page.slug in people_slugs],
+        "nav_pages": [page for page in pages if page.slug not in people_slugs],
     }
     return render(request, "content/home.html", context)
 

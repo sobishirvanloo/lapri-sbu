@@ -46,5 +46,8 @@
         رمز عبور خود را فراموش کرده‌اید؟
         <a href="{{ reset_url }}">بازیابی رمز عبور</a>
     </p>
+    {% if area == 'student' or area == 'professor' %}
+        <p><a href="{% url 'content:home' %}#registration-{{ area }}">فرم ثبت‌نام کنفرانس (پیش‌نمایش)</a></p>
+    {% endif %}
 </div>
 {% endblock %}
