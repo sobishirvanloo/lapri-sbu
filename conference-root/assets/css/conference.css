@@ -31,12 +31,18 @@ header details { position:relative; }
 .dropdown small { color:#bed3e9; line-height:1.65; margin-bottom:6px; }
 .compact,.dropdown .compact { display:none; }
 .banner { position:relative; background:white; }
-.banner img { display:block; width:100%; height:auto; max-height:calc(100svh - var(--bar)); object-fit:contain; }
+.banner img {
+    display:block;
+    width:100%;
+    /* Account for the sticky bar and its bottom border. */
+    height:calc(100vh - var(--bar) - 1px);
+    height:calc(100dvh - var(--bar) - 1px);
+    object-fit:cover;
+    object-position:center 60%;
+}
 .banner .gold { position:absolute; bottom:3%; left:50%; transform:translateX(-50%); white-space:nowrap; }
 .banner span { background:var(--ink); color:var(--gold); border-radius:50%; width:28px; line-height:28px; text-align:center; }
-@media (min-width:1100px) and (max-aspect-ratio:179/100) {
-    .banner img { object-fit:cover; object-position:center bottom; }
-}
+
 section,footer { padding:clamp(34px,5vw,80px) 0; border-bottom:1px solid var(--line); }
 .split { display:grid; grid-template-columns:3fr 2fr; gap:6%; }
 .intro > :last-child { padding-inline-start:10%; border-inline-start:1px solid var(--line); }
@@ -78,10 +84,11 @@ input,select { padding:6px 10px; background:var(--ink); color:white; min-height:
 @media (max-width:700px) {
     .split { display:block; }
     .intro > :last-child { border:none; padding:12px 0 0; }
-    .banner .gold { font-size:14px; padding:6px 14px; bottom:1%; }
-    .banner img { max-height:calc(100svh - var(--bar) - 46px); }
-    .banner { padding-bottom:46px; background:var(--ink); }
+    .banner .gold { font-size:14px; padding:6px 14px; bottom:max(2%,env(safe-area-inset-bottom)); }
     article { flex-basis:88%; }
     dialog { padding:16px; }
+}
+@media (max-width:700px) and (orientation:portrait) {
+    .banner img { object-position:center 32%; }
 }
 @media (max-width:480px) { .brand { display:none; } }
