@@ -7,8 +7,8 @@
     <meta name="theme-color" content="#001d3d">
     <title>{{ site_settings.site_title }}</title>
     <link rel="icon" href="/assets/img/favicon.svg">
-    <link rel="stylesheet" href="/assets/css/conference.css">
-    <script defer src="/assets/js/conference.js?v=2"></script>
+    <link rel="stylesheet" href="/assets/css/conference.css?v=3">
+    <script defer src="/assets/js/conference.js?v=3"></script>
 </head>
 <body id="top">
 <a class="skip" href="#main">پرش به محتوای اصلی</a>
@@ -16,18 +16,17 @@
     <div class="wrap bar">
         <a class="brand" href="#top">{{ site_settings.short_title }}</a>
         <nav aria-label="منوی اصلی">
-            <a href="#dates">زمان‌بندی</a>
-            {% if people_pages %}<a href="#people">افراد</a>{% endif %}
-            <a href="#contact">ارتباط با ما</a>
+            {% include 'content/_menu.html' %}
             <details class="navigation">
-                <summary><span class="wide">دربارهٔ کنفرانس</span><span class="compact">☰ منو</span></summary>
+                <summary><span class="wide">بیشتر</span><span class="compact">☰ منو</span></summary>
                 <div class="dropdown">
-                    <a class="compact" href="#dates">زمان‌بندی</a>
-                    {% if people_pages %}<a class="compact" href="#people">افراد</a>{% endif %}
+                    <div class="compact mobile-program">{% include 'content/_menu.html' %}</div>
+                    <a href="#dates">تاریخ‌های مهم</a>
+                    {% if people_pages %}<a href="#people">افراد</a>{% endif %}
                     <a href="#about">دربارهٔ کنفرانس</a>
                     <a href="#topics">محورهای علمی</a>
                     {% for item in nav_pages %}<a href="{{ item.get_absolute_url }}">{{ item.menu_label }}</a>{% endfor %}
-                    <a class="compact" href="#contact">ارتباط با ما</a>
+                    <a href="#contact">ارتباط با ما</a>
                 </div>
             </details>
         </nav>
@@ -42,7 +41,8 @@
     <a class="gold" href="#main">ورود به صفحه همایش <span aria-hidden="true">↓</span></a>
 </div>
 <main id="main">
-    <section class="wrap split intro">
+    <section class="wrap split intro illustrated">
+        {% include 'content/_backdrop.html' with item=site_settings %}
         <div>
             <strong>{{ site_settings.hero_eyebrow }}</strong>
             <h1>{{ site_settings.hero_title }}</h1>
@@ -55,6 +55,7 @@
 
         </div>
     </section>
+    {% include 'content/_program.html' %}
     <section id="dates"><div class="wrap">
         <div class="controls" hidden><button aria-label="قبلی">→</button><button aria-label="بعدی">←</button></div>
         <strong>{{ site_settings.dates_kicker }}</strong>
@@ -62,7 +63,7 @@
         {% if important_dates %}
             <div class="schedule" tabindex="0" role="region" aria-label="زمان‌بندی کنفرانس">
                 {% for item in important_dates %}
-                    <article><small>{{ item.label }}</small><h3>{{ item.title }}</h3><strong>{{ item.date_text }}</strong></article>
+                    <article class="illustrated">{% include 'content/_backdrop.html' %}<small>{{ item.label }}</small><h3>{{ item.title }}</h3><strong>{{ item.date_text }}</strong></article>
                 {% endfor %}
             </div>
         {% endif %}
@@ -81,9 +82,16 @@
         <strong>{{ site_settings.topics_kicker }}</strong>
         <h2>{{ site_settings.topics_title }}</h2><p>{{ site_settings.topics_lead }}</p>
         {% for topic in topics %}
-            <details class="topic"><summary>{{ topic.title }}</summary><p>{{ topic.description }}</p></details>
+            <details class="topic"><summary class="illustrated">{% include 'content/_backdrop.html' with item=topic %}{{ topic.title }}</summary><p>{{ topic.description }}</p></details>
         {% endfor %}
     </div></section>
+    {% if featured_files %}
+    <section class="wrap"><h2>فایل‌های کنفرانس</h2><div class="days">
+        {% for item in featured_files %}
+        <article class="illustrated">{% include 'content/_backdrop.html' %}<a class="link" href="{{ item.file.url }}">{{ item.title }} ←</a><p>{{ item.description }}</p></article>
+        {% endfor %}
+    </div></section>
+    {% endif %}
     <section id="contact" class="wrap split">
         <div><strong>ارتباط با ما</strong><h2>{{ site_settings.footer_text }}</h2></div>
         <div>

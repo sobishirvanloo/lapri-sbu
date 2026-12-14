@@ -63,8 +63,27 @@ article { flex:0 0 calc((100% - 36px)/3); min-width:0; scroll-snap-align:start; 
 .link { margin-inline-end:20px; }
 .link:hover { text-decoration:underline; }
 
+.days { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:20px; }
+.illustrated { position:relative; isolation:isolate; }
+.backdrop { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; border-radius:inherit; z-index:-1; pointer-events:none; filter:brightness(.36); }
+.illustrated:has(> .backdrop) p { color:white; }
+.intro:has(.backdrop),.topic summary:has(.backdrop),.special { padding:clamp(18px,3vw,40px); border-radius:16px; }
+.special { background:var(--navy); margin-block:22px; }
+.day-poster {
+    display:flex; flex-direction:column; justify-content:flex-end;
+    min-height:clamp(290px,32vw,430px); padding:clamp(22px,3vw,40px);
+    background:radial-gradient(ellipse at 0 0,#16456e,transparent 70%),var(--navy);
+}
+.day-poster > strong:first-child { align-self:flex-start; margin-bottom:auto; background:var(--gold); color:var(--ink); border-radius:8px; padding:3px 16px; }
+.day-poster h3 { margin:24px 0 4px; font-size:clamp(22px,2vw,30px); }
+.day-poster p { margin:16px 0 0; line-height:2.1; }
+.session-slide > h3:first-child { font-size:21px; color:var(--gold); }
+.event { padding:14px 0; border-top:1px solid var(--line); }
+.event:has(.backdrop) { padding-inline:12px; }
+.event small { color:#c6d5e7; }
+.mobile-program { flex-direction:column; }
 @media (prefers-reduced-motion:no-preference) { html,.schedule { scroll-behavior:smooth; } }
-@media (max-width:960px) {
+@media (max-width:1080px) {
     :root { --bar:60px; }
     .bar { font-size:14px; gap:10px; }
     nav { order:-1; }
@@ -76,6 +95,7 @@ article { flex:0 0 calc((100% - 36px)/3); min-width:0; scroll-snap-align:start; 
     article { flex-basis:72%; }
 }
 @media (max-width:700px) {
+    .days { grid-template-columns:1fr; }
     .split { display:block; }
     .intro > :last-child { border:none; padding:12px 0 0; }
     .banner .gold { font-size:14px; padding:6px 14px; bottom:max(2%,env(safe-area-inset-bottom)); }

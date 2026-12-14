@@ -1,0 +1,4 @@
+{% include 'content/_backdrop.html' with item=block %}
+{% if block.title %}<h3>{{ block.title }}</h3>{% endif %}
+{% if block.subtitle %}<strong>{{ block.subtitle }}</strong>{% endif %}
+{% if block.body %}<p>{{ block.body|linebreaksbr }}</p>{% endif %}

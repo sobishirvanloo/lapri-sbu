@@ -4,11 +4,66 @@ The landing page and any extra pages are rendered by Django from these
 models, so the ``creator_admin`` role can change the site without touching
 files on disk.
 """
+from uuid import uuid4
+
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.urls import reverse
+from PIL import Image
 
 
-class SiteSettings(models.Model):
+def background_path(instance, name):
+    return f'backgrounds/{instance._meta.model_name}/{uuid4().hex}.{name.rsplit(".", 1)[-1].lower()}'
+
+
+def validate_background(value):
+    formats = {'jpg': 'JPEG', 'jpeg': 'JPEG', 'png': 'PNG', 'webp': 'WEBP'}
+    try:
+        if value.size > 5 * 1024 * 1024:
+            raise ValidationError('حداکثر حجم تصویر ۵ مگابایت است.')
+        value.seek(0)
+        with Image.open(value) as image:
+            if image.format != formats.get(value.name.rsplit('.', 1)[-1].lower()):
+                raise ValidationError('نوع تصویر و پسوند آن باید یکسان و از نوع JPEG، PNG یا WebP باشد.')
+            if image.width * image.height > 20000000 or getattr(image, 'is_animated', False):
+                raise ValidationError('تصویر ثابت با حداکثر ۲۰ مگاپیکسل انتخاب کنید.')
+            image.verify()
+        value.seek(0)
+    except (OSError, ValueError, SyntaxError, Image.DecompressionBombError) as exc:
+        raise ValidationError('فایل تصویر معتبر نیست.') from exc
+
+
+class Illustrated(models.Model):
+    background = models.ImageField('تصویر پس‌زمینه', blank=True, upload_to=background_path,
+                                   validators=[validate_background], help_text='JPEG، PNG یا WebP؛ حداکثر ۵ مگابایت')
+
+    class Meta:
+        abstract = True
+
+
+SESSIONS = (('general', 'سخنرانی عمومی'), ('oral', 'ارائه شفاهی'), ('poster', 'ارائه پوستر'))
+DAYS = (('day1', 'روز اول'), ('day2', 'روز دوم'))
+COMMITTEES = (('science', 'کمیتهٔ علمی'), ('executive', 'کمیتهٔ اجرایی'), ('student', 'کمیتهٔ دانشجویی'))
+
+
+class ProgramBlock(Illustrated):
+    slot = models.CharField('جایگاه', max_length=20, unique=True,
+                            choices=DAYS + SESSIONS + COMMITTEES + (('yalda', 'یلدای کوانتومی'),))
+    title = models.CharField('عنوان', max_length=200, blank=True)
+    subtitle = models.CharField('زیرعنوان، تاریخ یا مکان', max_length=240, blank=True)
+    body = models.TextField('متن', blank=True, help_text='هر برنامه یا نام را در یک خط بنویسید.')
+    is_published = models.BooleanField('منتشر شود', default=False)
+
+    class Meta:
+        verbose_name = 'بخش برنامه'
+        verbose_name_plural = 'پوسترها، اسلایدها، کمیته و یلدای کوانتومی'
+        ordering = ('pk',)
+
+    def __str__(self):
+        return self.get_slot_display()
+
+
+class SiteSettings(Illustrated):
     """A singleton row with the global texts of the public site."""
 
     site_title = models.CharField(
@@ -145,7 +200,9 @@ class SiteSettings(models.Model):
         return obj
 
 
-class ImportantDate(models.Model):
+class ImportantDate(Illustrated):
+    category = models.CharField('بخش زمان‌بندی', max_length=20, default='dates',
+                                choices=(('dates', 'تاریخ‌های مهم'),) + SESSIONS)
     label = models.CharField(max_length=100, blank=True, verbose_name="برچسب مرحله")
     title = models.CharField(max_length=200, verbose_name="عنوان")
     date_text = models.CharField(
@@ -163,7 +220,7 @@ class ImportantDate(models.Model):
         return f"{self.title} — {self.date_text}"
 
 
-class Topic(models.Model):
+class Topic(Illustrated):
     class Icon(models.TextChoices):
         LASER = "laser", "اپتیک و لیزر"
         QUANTUM = "quantum", "کوانتومی"
@@ -189,7 +246,7 @@ class Topic(models.Model):
         return self.title
 
 
-class Page(models.Model):
+class Page(Illustrated):
     slug = models.SlugField(
         max_length=160,
         unique=True,
@@ -229,7 +286,7 @@ class Page(models.Model):
         return reverse("content:page", kwargs={"slug": self.slug})
 
 
-class SiteFile(models.Model):
+class SiteFile(Illustrated):
     title = models.CharField(max_length=200, verbose_name="عنوان")
     description = models.CharField(
         max_length=300, blank=True, verbose_name="توضیح کوتاه"

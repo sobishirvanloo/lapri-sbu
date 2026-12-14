@@ -1,4 +1,6 @@
 """Content administration for the ``creator_admin`` panel."""
+from typing import ClassVar
+
 from django.contrib import admin
 from django.core.exceptions import PermissionDenied
 from django.http import FileResponse, Http404
@@ -8,7 +10,27 @@ from django.utils.html import format_html
 
 from admin_sites import creator_admin_site
 from audit.admin_mixins import AuditAdminMixin, CsvExportMixin
-from content.models import ImportantDate, Page, SiteFile, SiteSettings, Topic
+from content.models import (
+    ImportantDate,
+    Page,
+    ProgramBlock,
+    SiteFile,
+    SiteSettings,
+    Topic,
+)
+
+
+@admin.register(ProgramBlock, site=creator_admin_site)
+class ProgramBlockAdmin(AuditAdminMixin, admin.ModelAdmin):
+    list_display = ('slot', 'title', 'is_published')
+    readonly_fields = ('slot',)
+    list_editable = ('is_published',)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
 
 
 class SiteSettingsAdmin(AuditAdminMixin, admin.ModelAdmin):
@@ -22,6 +44,7 @@ class SiteSettingsAdmin(AuditAdminMixin, admin.ModelAdmin):
             {
                 "fields": (
                     "hero_eyebrow",
+                    "background",
                     "hero_title",
                     "hero_subtitle",
                     "hero_lead",
@@ -84,12 +107,13 @@ class OrderedPublishAdmin(AuditAdminMixin, CsvExportMixin, admin.ModelAdmin):
 
 @admin.register(ImportantDate, site=creator_admin_site)
 class ImportantDateAdmin(OrderedPublishAdmin):
-    list_display = ("order", "label", "title", "date_text", "is_published")
-    list_filter = ("is_published",)
+    list_display = ("order", "category", "label", "title", "date_text", "is_published")
+    list_filter = ("category", "is_published")
     search_fields = ("title", "date_text", "label")
     list_per_page = 50
     csv_columns = (
         ("برچسب", "label"),
+        ("بخش", "get_category_display"),
         ("عنوان", "title"),
         ("زمان", "date_text"),
         ("ترتیب", "order"),
@@ -127,7 +151,7 @@ class PageAdmin(AuditAdminMixin, CsvExportMixin, admin.ModelAdmin):
     )
     list_filter = ("is_published", "show_in_nav")
     search_fields = ("title", "slug", "body")
-    prepopulated_fields = {"slug": ("title",)}
+    prepopulated_fields: ClassVar = {"slug": ("title",)}
     list_editable = ("order", "is_published")
     list_display_links = ("title",)
     ordering = ("order", "title")

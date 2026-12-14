@@ -19,6 +19,7 @@ STUDENT_ADMIN_PERMISSIONS = [
 
 CREATOR_ADMIN_PERMISSIONS = [
     ("content", "sitesettings", ("change", "view")),
+    ("content", "programblock", ("change", "view")),
     ("content", "importantdate", ("add", "change", "delete", "view")),
     ("content", "topic", ("add", "change", "delete", "view")),
     ("content", "page", ("add", "change", "delete", "view")),

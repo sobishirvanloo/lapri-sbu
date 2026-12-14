@@ -1,0 +1,20 @@
+{% extends 'content/base_public.html' %}
+{% block title %}{{ title }} | {{ site_settings.short_title }}{% endblock %}
+{% block content %}
+<section class="wrap">
+    <h1>{{ title }}</h1>
+    {% for name, group in groups %}
+        <section class="illustrated special">
+            <h2>{{ name }}</h2>
+            {% include 'content/_block.html' with block=group %}
+            {% if not group %}<p>اعضای این کمیته هنوز معرفی نشده‌اند.</p>{% endif %}
+        </section>
+    {% empty %}
+        <div class="illustrated special">
+            {% include 'content/_block.html' with block=yalda_event %}
+            {% if not yalda_event %}<p>جزئیات این رویداد هنوز منتشر نشده است.</p>{% endif %}
+        </div>
+    {% endfor %}
+    <a class="link" href="/">بازگشت به صفحهٔ اصلی ←</a>
+</section>
+{% endblock %}

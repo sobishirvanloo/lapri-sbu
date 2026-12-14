@@ -329,7 +329,7 @@ class ProfessorDashboardView(ProfessorPageView):
 
         context = super().get_context_data(**kwargs)
         context["conference"] = SiteSettings.load()
-        context["dates"] = ImportantDate.objects.filter(is_published=True)
+        context["dates"] = ImportantDate.objects.filter(is_published=True, category='dates')
         return context
 
 

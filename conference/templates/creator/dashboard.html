@@ -29,6 +29,10 @@
 </div>
 
 <div class="cards">
+    <a class="card" href="{% url 'creator_admin:content_programblock_changelist' %}">
+        <h2>برنامهٔ کنفرانس و صفحات ویژه</h2>
+        <p>پوسترهای دو روز، سه اسلاید، کمیته‌ها و یلدای کوانتومی.</p>
+    </a>
     <a class="card" href="{% url 'creator_admin:content_sitesettings_changelist' %}">
         <h2>تنظیمات و متن‌های اصلی</h2>
         <p>عنوان، معرفی، درباره، تماس و پانوشت صفحهٔ اصلی.</p>
@@ -42,8 +46,8 @@
         <p>عنوان و توضیح محورهای علمی کنفرانس.</p>
     </a>
     <a class="card" href="{% url 'creator_admin:content_importantdate_changelist' %}">
-        <h2>تاریخ‌های مهم <span class="count">{{ date_count }}</span></h2>
-        <p>فراخوان، مهلت ارسال، اعلام نتایج و زمان برگزاری.</p>
+        <h2>جدول زمان‌بندی و تاریخ‌های مهم <span class="count">{{ date_count }}</span></h2>
+        <p>برای هر ردیف، نوع ارائه یا تاریخ مهم را انتخاب کنید.</p>
     </a>
     <a class="card" href="{% url 'creator_admin:content_sitefile_changelist' %}">
         <h2>فایل‌ها <span class="count">{{ file_count }}</span></h2>

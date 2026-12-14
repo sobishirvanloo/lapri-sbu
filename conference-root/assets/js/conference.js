@@ -22,10 +22,9 @@ function followLink() {
 window.addEventListener('hashchange', followLink);
 followLink();
 
-const schedule = document.querySelector('.schedule');
-if (schedule) {
+for (const schedule of document.querySelectorAll('.schedule')) {
     const cards = Array.from(schedule.children);
-    const controls = document.querySelector('.controls');
+    const controls = schedule.closest('section').querySelector('.controls');
     const update = () => {
         const bounds = schedule.getBoundingClientRect();
         controls.hidden = schedule.scrollWidth <= schedule.clientWidth;

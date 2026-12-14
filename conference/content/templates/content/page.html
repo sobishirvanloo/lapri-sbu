@@ -2,7 +2,8 @@
 {% block title %}{{ page.title }} | {{ site_settings.site_title }}{% endblock %}
 
 {% block content %}
-    <section class="section">
+    <section class="wrap illustrated special">
+        {% include 'content/_backdrop.html' with item=page %}
         <div class="container">
             <div class="section-head">
                 <p class="section-kicker">صفحهٔ سایت</p>
