@@ -1,0 +1,148 @@
+{% extends 'content/base_public.html' %}
+{% block title %}شطرنج نوری | {{ yalda_event.title|default:'یلدای کوانتومی' }} | {{ site_settings.short_title }}{% endblock %}
+{% block extra_head %}
+<link rel="stylesheet" href="/assets/css/yalda-utilities.css">
+<link rel="stylesheet" href="/assets/css/yalda.css">
+<script defer src="/assets/js/yalda.js"></script>
+{% endblock %}
+{% block content %}
+<div id="yalda" dir="rtl">
+{% if yalda_event %}
+  <section id="view-chess" class="relative min-h-screen bg-[#000814] py-10 sm:py-14">
+    {% include 'content/_backdrop.html' with item=section %}
+    <div class="max-w-7xl mx-auto px-4 sm:px-8 space-y-10">
+
+      <!-- نوار بالای صفحه مسابقه شطرنج نوری و دکمه بازگشت -->
+      <div class="flex flex-wrap items-center justify-between gap-4 bg-[#001D3D] p-5 sm:p-6 rounded-3xl border border-[#003566] shadow-xl">
+        <div>
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#10B981]/15 border border-[#10B981]/50 text-[#10B981] text-[11px] font-extrabold mb-2">
+            <span>صفحه اختصاصی مسابقات اپتیکی</span>
+          </div>
+          <h1 class="text-xl sm:text-3xl font-extrabold text-white">{{ section.title }}</h1>
+          <p class="text-xs sm:text-sm text-slate-300 mt-1">مینی‌بورد تعاملی آزمایش مسیر پرتو لیزر، قوانین مسابقات و ثبت‌نام در جدول حذفی</p>
+        </div>
+
+        <a href="{% url 'content:yalda' %}#optical-chess-section" class="px-5 py-3 rounded-2xl bg-[#003566] hover:bg-[#D90429] text-white text-xs sm:text-sm font-extrabold border border-[#FF4D6D]/40 transition flex items-center gap-2 cursor-pointer">
+          <span>→ بازگشت به صفحه اصلی یلدای کوانتومی</span>
+        </a>
+      </div>
+
+      <!-- ردیف اصلی: مینی‌بورد تعاملی شطرنج نوری (راست) + فرم ثبت‌نام در مسابقه (چپ) -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+
+        <!-- ستون راست (۷ ستون): مینی‌بورد تعاملی شطرنج نوری 6×6 با ۲ مرحله -->
+        <div class="lg:col-span-7 bg-[#001D3D] rounded-3xl border-2 border-[#10B981]/50 p-5 sm:p-7 shadow-2xl space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-base sm:text-lg font-extrabold text-[#10B981]">مینی‌بورد تعاملی شطرنج نوری</h2>
+              <p class="text-xs text-slate-300 mt-0.5">روی آینه‌های زرد رنگ کلیک کنید تا زاویه آن‌ها بچرخد و پرتو لیزر سبز به هدف یاقوتی برسد</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <div class="bg-[#000814] p-1 rounded-xl border border-[#003566] flex items-center gap-1">
+                <button id="puzzle-btn-1" class="px-3 py-1.5 rounded-lg text-xs font-extrabold bg-[#10B981] text-[#000814] cursor-pointer">مرحله ۱</button>
+                <button id="puzzle-btn-2" class="px-3 py-1.5 rounded-lg text-xs font-bold text-slate-300 hover:bg-[#003566] cursor-pointer">مرحله ۲</button>
+              </div>
+              <button id="puzzle-reset" class="px-3.5 py-2 rounded-xl bg-[#003566] hover:bg-[#003566]/80 text-xs font-bold text-slate-200 cursor-pointer">
+                بازنشانی
+              </button>
+            </div>
+          </div>
+
+          <!-- وضعیت رسیدن لیزر به هدف -->
+          <div id="laser-puzzle-status" role="status" class="p-3.5 rounded-2xl bg-[#000814] border border-[#003566] text-xs font-extrabold text-[#FFD60A] flex items-center justify-between">
+            <span>وضعیت پرتو: در جستجوی مسیر رسیدن به آشکارساز هدف...</span>
+            <span class="mono-tag text-[11px] text-slate-400">6×6 Grid</span>
+          </div>
+
+          <!-- شبکه تعاملی 6×6 شطرنج نوری -->
+          <div class="max-w-[380px] mx-auto aspect-square rounded-2xl bg-[#000814] border-2 border-[#003566] p-3 relative">
+            <div id="optical-board-grid" dir="ltr" class="w-full h-full grid grid-cols-6 grid-rows-6 gap-1.5 relative z-10"></div>
+            <svg id="optical-laser-overlay" viewBox="0 0 600 600" class="pointer-events-none absolute inset-3 w-[calc(100%-24px)] h-[calc(100%-24px)] z-20"></svg>
+          </div>
+
+          <div class="grid grid-cols-4 gap-2 text-[10px] sm:text-[11px] text-center pt-1">
+            <div class="p-2 rounded-xl bg-[#000814] border border-[#003566] text-[#10B981] font-bold">● منبع لیزر</div>
+            <div class="p-2 rounded-xl bg-[#000814] border border-[#003566] text-[#FFD60A] font-bold">╱╲ آینه چرخان</div>
+            <div class="p-2 rounded-xl bg-[#000814] border border-[#003566] text-slate-400 font-bold">■ مانع جاذب</div>
+            <div class="p-2 rounded-xl bg-[#000814] border border-[#003566] text-[#FF4D6D] font-bold">◎ هدف کوانتومی</div>
+          </div>
+        </div>
+
+        <!-- ستون چپ (۵ ستون): فرم ثبت‌نام مستقیم در مسابقه شطرنج نوری -->
+        <div class="lg:col-span-5 bg-[#001D3D] rounded-3xl border border-[#003566] p-5 sm:p-7 shadow-xl space-y-5">
+          <div>
+            <span class="inline-block px-3 py-1 rounded-full bg-[#D90429]/20 border border-[#FF4D6D]/50 text-[#FF4D6D] text-[11px] font-extrabold mb-2">
+              ثبت‌نام بازیکن
+            </span>
+            <h2 class="text-lg sm:text-xl font-extrabold text-white">ثبت‌نام در جدول مسابقات شطرنج نوری</h2>
+            <p class="text-xs text-slate-300 mt-1 leading-relaxed">
+              مسابقات به‌صورت تک‌حذفی (۱۰ دقیقه برای هر بازیکن) در شب یلدای کوانتومی برگزار می‌شود.
+            </p>
+          </div>
+
+          {% if registered %}
+          <p class="font-bold text-[#10B981]">ثبت‌نام شما در مسابقه انجام شده است.</p>
+          {% elif not section.submissions_open %}
+          <p>مهلت ثبت‌نام به پایان رسیده است.</p>
+          {% elif can_participate %}
+          <form method="post" action="{% url 'content:yalda_chess' %}" class="space-y-4">
+            {% csrf_token %}
+            <div>
+              <label for="chess-player-name" class="block text-xs font-bold text-slate-200 mb-1.5">نام و نام‌خانوادگی بازیکن</label>
+              <input type="text" required placeholder="مثال: کیانوش نادری" id="chess-player-name" name="name" maxlength="150" class="w-full h-11 px-4 rounded-xl bg-[#003566] border border-[#003566] focus:border-[#10B981] focus:outline-none text-xs sm:text-sm text-white placeholder-slate-400" />
+            </div>
+
+            <div>
+              <label for="chess-player-org" class="block text-xs font-bold text-slate-200 mb-1.5">دانشگاه و رشته تحصیلی</label>
+              <input type="text" required placeholder="مثال: فیزیک — دانشگاه تهران" id="chess-player-org" name="university" maxlength="150" class="w-full h-11 px-4 rounded-xl bg-[#003566] border border-[#003566] focus:border-[#10B981] focus:outline-none text-xs sm:text-sm text-white placeholder-slate-400" />
+            </div>
+
+            <div>
+              <label for="chess-player-contact" class="block text-xs font-bold text-slate-200 mb-1.5">شماره تماس یا ایمیل</label>
+              <input type="text" required placeholder="09120000000" dir="ltr" id="chess-player-contact" name="contact" maxlength="254" class="w-full h-11 px-4 rounded-xl bg-[#003566] border border-[#003566] focus:border-[#10B981] focus:outline-none text-xs sm:text-sm text-white placeholder-slate-400" />
+            </div>
+
+            <div>
+              <label for="chess-player-level" class="block text-xs font-bold text-slate-200 mb-1.5">سطح آشنایی با بازی</label>
+              <select id="chess-player-level" name="level" class="w-full h-11 px-4 rounded-xl bg-[#003566] border border-[#003566] focus:border-[#10B981] text-xs sm:text-sm text-white focus:outline-none">
+                <option value="beginner">مقدماتی (آشنایی اولیه با قوانین اپتیک)</option>
+                <option value="intermediate">متوسط (تجربه بازی‌های استراتژیک)</option>
+                <option value="advanced">پیشرفته (تسلط کامل بر شطرنج نوری)</option>
+              </select>
+            </div>
+
+            <button type="submit" class="w-full py-3.5 rounded-xl bg-[#D90429] hover:bg-[#FF4D6D] text-white text-xs sm:text-sm font-extrabold shadow-lg transition cursor-pointer crimson-glow">
+              تکمیل ثبت‌نام در مسابقه شطرنج نوری
+            </button>
+          </form>
+          {% else %}
+          <p>برای ثبت‌نام وارد حساب کاربری خود شوید.</p>
+          {% include 'content/yalda_login.html' %}
+          {% endif %}
+        </div>
+
+      </div>
+
+      <!-- قوانین بازی و رنکینگ ۳ نفر برتر در صفحه شطرنج نوری -->
+      <div class="bg-[#001D3D]/80 rounded-3xl border border-[#003566] p-5 sm:p-7">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-6">
+          <div>
+            <h3 class="text-base sm:text-lg font-extrabold text-[#10B981]">۳ پروفایل برتر رنکینگ شطرنج نوری</h3>
+            <p class="text-xs text-slate-300 mt-0.5">برترین بازیکنان جدول امتیازات تا این لحظه</p>
+          </div>
+          <span class="px-3 py-1 rounded-full bg-[#000814] border border-[#10B981]/40 text-[11px] font-bold text-[#10B981]">Top 3 Players</span>
+        </div>
+        <div id="chess-page-top3-grid" class="grid grid-cols-1 md:grid-cols-3 gap-5">{% include 'content/yalda_leaders.html' %}</div>
+      </div>
+
+    </div>
+  </section>
+{% include 'content/yalda_overlays.html' %}
+{% else %}
+  <section class="py-20 text-center">
+    <h1 class="text-3xl font-bold text-[#FFD60A]">یلدای کوانتومی</h1>
+    <p class="mt-4">اطلاعات این رویداد هنوز منتشر نشده است.</p>
+  </section>
+{% endif %}
+</div>
+{% endblock %}

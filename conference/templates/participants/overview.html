@@ -4,6 +4,7 @@
     <section>
         <h2><a href="{% url 'student_admin:participants' %}">مدیریت حساب‌ها</a></h2>
         <a href="{% url 'student_admin:registration' %}">تنظیمات ثبت‌نام دانشجویان و اساتید</a>
+        <p><a href="{% url 'student_admin:content_yaldasignup_changelist' %}">ثبت‌نام‌های شطرنج نوری یلدا</a></p>
         <form class="lookup" action="{% url 'student_admin:participants' %}" method="get" role="search">
             <input name="q" type="search" maxlength="150" aria-label="نام یا نام کاربری" placeholder="نام یا نام کاربری">
             <button type="submit">جست‌وجو</button>

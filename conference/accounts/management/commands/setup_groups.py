@@ -13,11 +13,15 @@ REVIEWER_ADMIN_PERMISSIONS = [
 ]
 
 STUDENT_ADMIN_PERMISSIONS = [
+    ('content', 'yaldasignup', ('view',)),
     ("accounts", "user", ("add", "change", "delete", "view")),
     ("audit", "auditlog", ("view",)),
 ]
 
 CREATOR_ADMIN_PERMISSIONS = [
+    ('content', 'yaldasection', ('change', 'view')),
+    ('content', 'yaldawinner', ('add', 'change', 'delete', 'view')),
+    ('content', 'yaldaentry', ('change', 'view')),
     ("content", "sitesettings", ("change", "view")),
     ("content", "programblock", ("change", "view")),
     ("content", "importantdate", ("add", "change", "delete", "view")),

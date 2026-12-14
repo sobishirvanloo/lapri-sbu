@@ -8,7 +8,7 @@ from django.shortcuts import get_object_or_404
 from django.urls import path, reverse
 from django.utils.html import format_html
 
-from admin_sites import creator_admin_site
+from admin_sites import creator_admin_site, student_admin_site
 from audit.admin_mixins import AuditAdminMixin, CsvExportMixin
 from content.models import (
     ImportantDate,
@@ -17,6 +17,10 @@ from content.models import (
     SiteFile,
     SiteSettings,
     Topic,
+    YaldaEntry,
+    YaldaSection,
+    YaldaSignup,
+    YaldaWinner,
 )
 
 
@@ -25,6 +29,68 @@ class ProgramBlockAdmin(AuditAdminMixin, admin.ModelAdmin):
     list_display = ('slot', 'title', 'is_published')
     readonly_fields = ('slot',)
     list_editable = ('is_published',)
+
+    def get_exclude(self, request, obj=None):
+        return () if obj and obj.slot == 'yalda' else ('yalda_mobile',)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(YaldaEntry, site=creator_admin_site)
+class YaldaEntryAdmin(AuditAdminMixin, admin.ModelAdmin):
+    list_display = ('title', 'section', 'created_at', 'is_visible')
+    list_filter = ('section', 'is_visible')
+    fields = ('title', 'section', 'preview', 'is_visible')
+    readonly_fields = ('title', 'section', 'preview')
+
+    @admin.display(description='تصویر')
+    def preview(self, obj):
+        return format_html('<img src="{}" width="280" alt="">', obj.image.url)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(YaldaSignup, site=student_admin_site)
+class YaldaSignupAdmin(admin.ModelAdmin):
+    list_display = ('name', 'university', 'level', 'contact', 'created_at')
+    fields = list_display
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+class YaldaWinnerInline(admin.StackedInline):
+    model = YaldaWinner
+    extra = 0
+    max_num = 3
+
+
+@admin.register(YaldaSection, site=creator_admin_site)
+class YaldaSectionAdmin(AuditAdminMixin, admin.ModelAdmin):
+    list_display = ('key', 'title', 'is_published')
+    readonly_fields = ('key',)
+    inlines = (YaldaWinnerInline,)
+
+    def get_exclude(self, request, obj=None):
+        if obj and obj.key == 'innovation':
+            return ('poster', 'submissions_open', 'voting_open')
+        if obj and obj.key == 'chess':
+            return ('poster', 'voting_open')
+        return ()
 
     def has_add_permission(self, request):
         return False

@@ -1,38 +1,5 @@
-<!doctype html>
-<html lang="fa" dir="rtl">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="{{ site_settings.meta_description }}">
-    <meta name="theme-color" content="#001d3d">
-    <title>{{ site_settings.site_title }}</title>
-    <link rel="icon" href="/assets/img/favicon.svg">
-    <link rel="stylesheet" href="/assets/css/conference.css?v=4">
-    <script defer src="/assets/js/conference.js?v=3"></script>
-</head>
-<body id="top">
-<a class="skip" href="#main">پرش به محتوای اصلی</a>
-<header>
-    <div class="wrap bar">
-        <a class="brand" href="#top">{{ site_settings.short_title }}</a>
-        <nav aria-label="منوی اصلی">
-            {% include 'content/_menu.html' %}
-            <details class="navigation">
-                <summary><span class="wide">بیشتر</span><span class="compact">☰ منو</span></summary>
-                <div class="dropdown">
-                    <div class="compact mobile-program">{% include 'content/_menu.html' %}</div>
-                    <a href="#dates">تاریخ‌های مهم</a>
-                    {% if people_pages %}<a href="#people">افراد</a>{% endif %}
-                    <a href="#about">دربارهٔ کنفرانس</a>
-                    <a href="#topics">محورهای علمی</a>
-                    {% for item in nav_pages %}<a href="{{ item.get_absolute_url }}">{{ item.menu_label }}</a>{% endfor %}
-                    <a href="#contact">ارتباط با ما</a>
-                </div>
-            </details>
-        </nav>
-        {% include 'content/_portals.html' %}
-    </div>
-</header>
+{% extends 'content/base_public.html' %}
+{% block banner %}
 <div class="banner">
     <picture>
         <source media="(max-width: 700px) and (orientation: portrait)" srcset="/assets/img/final_banner_mobile.jpeg" width="1344" height="2986">
@@ -40,7 +7,8 @@
     </picture>
     <a class="gold" href="#main">ورود به صفحه همایش <span aria-hidden="true">↓</span></a>
 </div>
-<main id="main">
+{% endblock %}
+{% block content %}
     <section class="wrap split intro illustrated">
         {% include 'content/_backdrop.html' with item=site_settings %}
         <div>
@@ -100,12 +68,4 @@
             {% if not site_settings.contact_email and not site_settings.contact_phone %}<p>راه‌های تماس هنوز منتشر نشده‌اند.</p>{% endif %}
         </div>
     </section>
-</main>
-<footer><div class="wrap">
-    <a class="link" href="#top">بازگشت به بالا ↑</a>
-    <a class="link" href="#portals">ورود به پنل‌ها</a>
-    <p>{{ site_settings.footer_note }}</p>
-</div></footer>
-
-</body>
-</html>
+{% endblock %}

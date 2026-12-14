@@ -52,6 +52,8 @@ class ProgramBlock(Illustrated):
     title = models.CharField('عنوان', max_length=200, blank=True)
     subtitle = models.CharField('زیرعنوان، تاریخ یا مکان', max_length=240, blank=True)
     body = models.TextField('متن', blank=True, help_text='هر برنامه یا نام را در یک خط بنویسید.')
+    yalda_mobile = models.ImageField('بنر موبایل یلدا', blank=True, upload_to=background_path,
+                                     validators=[validate_background])
     is_published = models.BooleanField('منتشر شود', default=False)
 
     class Meta:
@@ -61,6 +63,48 @@ class ProgramBlock(Illustrated):
 
     def __str__(self):
         return self.get_slot_display()
+
+
+class YaldaSection(Illustrated):
+    key = models.CharField('بخش', max_length=16, unique=True, choices=(
+        ('golden', 'فوتون طلایی'), ('yalda', 'فوتون یلدایی'),
+        ('chess', 'شطرنج نوری'), ('innovation', 'چالش نوآوری'),
+    ))
+    eyebrow = models.CharField('برچسب بخش', max_length=160, blank=True)
+    title = models.CharField('عنوان', max_length=200)
+    description = models.TextField('معرفی', blank=True)
+    poster = models.ImageField('پوستر مسابقه', blank=True, upload_to=background_path,
+                               validators=[validate_background])
+    is_published = models.BooleanField('منتشر شود', default=True)
+    submissions_open = models.BooleanField('ارسال اثر یا ثبت‌نام شطرنج باز است', default=True)
+    voting_open = models.BooleanField('رأی‌گیری باز است', default=True)
+
+    class Meta:
+        ordering = ('pk',)
+        verbose_name = 'بخش یلدای کوانتومی'
+        verbose_name_plural = 'بخش‌ها و برترین‌های یلدای کوانتومی'
+
+    def __str__(self):
+        return self.title
+
+
+class YaldaWinner(Illustrated):
+    section = models.ForeignKey(YaldaSection, related_name='winners', on_delete=models.CASCADE)
+    rank = models.PositiveSmallIntegerField('رتبه', choices=((1, 'اول'), (2, 'دوم'), (3, 'سوم')))
+    name = models.CharField('نام فرد یا تیم', max_length=160)
+    detail = models.CharField('توضیح یا امتیاز', max_length=200, blank=True)
+
+    class Meta:
+        ordering = ('rank',)
+        verbose_name = 'برگزیده'
+        verbose_name_plural = 'برگزیدگان دستی (در مسابقات عکس جایگزین رتبه‌بندی خودکار می‌شوند)'
+        constraints = (
+            models.UniqueConstraint(fields=('section', 'rank'), name='yalda_unique_rank'),
+            models.CheckConstraint(condition=models.Q(rank__range=(1, 3)), name='yalda_first_three'),
+        )
+
+    def __str__(self):
+        return self.name
 
 
 class SiteSettings(Illustrated):
@@ -310,3 +354,6 @@ class SiteFile(Illustrated):
     @property
     def filename(self):
         return self.file.name.rsplit("/", 1)[-1]
+
+
+from .yalda_models import YaldaEntry, YaldaSignup, YaldaVote  # noqa: F401

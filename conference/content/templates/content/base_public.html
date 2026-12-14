@@ -3,39 +3,45 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#001d3d">
     <meta name="description" content="{{ page.meta_description|default:site_settings.meta_description }}">
+    <meta name="theme-color" content="#001d3d">
     <title>{% block title %}{{ site_settings.site_title }}{% endblock %}</title>
     <link rel="icon" href="/assets/img/favicon.svg">
     <link rel="stylesheet" href="/assets/css/conference.css?v=4">
     <script defer src="/assets/js/conference.js?v=3"></script>
+    {% block extra_head %}{% endblock %}
 </head>
 <body id="top">
+{% if request.resolver_match.url_name != 'home' %}{% url 'content:home' as prefix %}{% endif %}
 <a class="skip" href="#main">پرش به محتوای اصلی</a>
-<header><div class="wrap bar">
-    <a class="brand" href="/">{{ site_settings.short_title }}</a>
-    <nav aria-label="منوی اصلی">
-        {% include 'content/_menu.html' with prefix='/' %}
-        <details class="navigation">
-            <summary>منو</summary>
-            <div class="dropdown">
-                <a href="/">صفحه اصلی</a>
-                <div class="compact mobile-program">{% include 'content/_menu.html' with prefix='/' %}</div>
-                <a href="/#dates">تاریخ‌های مهم</a>
-                <a href="/#about">دربارهٔ کنفرانس</a>
-                <a href="/#topics">محورهای علمی</a>
-                {% for item in nav_pages %}<a href="{{ item.get_absolute_url }}">{{ item.menu_label }}</a>{% endfor %}
-                <a href="/#contact">ارتباط با ما</a>
-            </div>
-        </details>
-    </nav>
-    {% include 'content/_portals.html' %}
-</div></header>
+<header>
+    <div class="wrap bar">
+        <a class="brand" href="{{ prefix }}#top">{{ site_settings.short_title }}</a>
+        <nav aria-label="منوی اصلی">
+            {% include 'content/_menu.html' %}
+            <details class="navigation">
+                <summary><span class="wide">بیشتر</span><span class="compact">☰ منو</span></summary>
+                <div class="dropdown">
+                    <div class="compact mobile-program">{% include 'content/_menu.html' %}</div>
+                    <a href="{{ prefix }}#dates">تاریخ‌های مهم</a>
+                    {% if people_pages %}<a href="{{ prefix }}#people">افراد</a>{% endif %}
+                    <a href="{{ prefix }}#about">دربارهٔ کنفرانس</a>
+                    <a href="{{ prefix }}#topics">محورهای علمی</a>
+                    {% for item in nav_pages %}<a href="{{ item.get_absolute_url }}">{{ item.menu_label }}</a>{% endfor %}
+                    <a href="{{ prefix }}#contact">ارتباط با ما</a>
+                </div>
+            </details>
+        </nav>
+        {% include 'content/_portals.html' %}
+    </div>
+</header>
+{% block banner %}{% endblock %}
 <main id="main">{% block content %}{% endblock %}</main>
 <footer><div class="wrap">
-    <a class="link" href="/">صفحهٔ اصلی</a>
-    <a class="link" href="/#contact">{{ site_settings.footer_text }}</a>
+    <a class="link" href="#top">بازگشت به بالا ↑</a>
+    <a class="link" href="#portals">ورود به پنل‌ها</a>
     <p>{{ site_settings.footer_note }}</p>
 </div></footer>
+
 </body>
 </html>

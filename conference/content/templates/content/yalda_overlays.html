@@ -1,0 +1,21 @@
+<div role="status" id="toast-notification" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 translate-y-4 transition-all duration-250 w-[90%] max-w-md">
+    <div class="px-5 py-3.5 rounded-2xl bg-[#001D3D] border-2 border-[#FF4D6D] text-white shadow-2xl flex items-center justify-center gap-3 text-xs sm:text-sm font-extrabold ruby-glow">
+      <span class="w-2.5 h-2.5 rounded-full bg-[#10B981] animate-ping shrink-0"></span>
+      <span id="toast-message">{% for message in messages %}{{ message|force_escape }}{% if not forloop.last %} • {% endif %}{% endfor %}</span>
+    </div>
+  </div>
+  <dialog id="lightbox-modal" aria-labelledby="lightbox-title" class="rounded-3xl w-full max-w-2xl">
+    <div class="w-full max-w-2xl bg-[#001D3D] border-2 border-[#003566] rounded-3xl overflow-hidden shadow-2xl">
+      <div class="px-5 py-3.5 bg-[#000814] border-b border-[#003566] flex items-center justify-between">
+        <h3 id="lightbox-title" class="text-sm font-extrabold text-[#FFD60A] truncate"></h3>
+        <button type="button" aria-label="بستن" class="w-8 h-8 rounded-xl bg-[#003566] hover:bg-[#D90429] text-white flex items-center justify-center text-xs font-bold cursor-pointer">✕</button>
+      </div>
+      <div class="bg-[#000814] flex items-center justify-center max-h-[65vh] overflow-hidden">
+        <img id="lightbox-img" alt="پیش‌نمایش بزرگ" class="max-h-[65vh] w-auto object-contain" />
+      </div>
+      <div class="p-4 flex items-center justify-between text-xs text-slate-300">
+        <span id="lightbox-author" class="font-bold text-white"></span>
+        <span id="lightbox-votes" class="font-extrabold text-[#10B981]"></span>
+      </div>
+    </div>
+  </dialog>

@@ -9,11 +9,7 @@
             {% include 'content/_block.html' with block=group %}
             {% if not group %}<p>اعضای این کمیته هنوز معرفی نشده‌اند.</p>{% endif %}
         </section>
-    {% empty %}
-        <div class="illustrated special">
-            {% include 'content/_block.html' with block=yalda_event %}
-            {% if not yalda_event %}<p>جزئیات این رویداد هنوز منتشر نشده است.</p>{% endif %}
-        </div>
+
     {% endfor %}
     <a class="link" href="/">بازگشت به صفحهٔ اصلی ←</a>
 </section>

@@ -9,7 +9,7 @@ from django.contrib.auth.views import (
     PasswordResetView,
 )
 from django.http import HttpResponseRedirect
-from django.urls import reverse, reverse_lazy
+from django.urls import Resolver404, resolve, reverse, reverse_lazy
 from django.views.generic import TemplateView
 
 from accounts.access import RoleRequiredMixin
@@ -55,9 +55,16 @@ class AreaLoginView(LoginView):
         return super().get(request, *args, **kwargs)
 
     def get_success_url(self):
-        # Django validates the host and scheme; keep redirects in this portal.
+        # Django validates the host and scheme. Only allow public Yalda pages outside the portal.
         target = self.get_redirect_url()
         dashboard = reverse(f"{self.request.resolver_match.namespace}:dashboard")
+        if self.request.resolver_match.namespace in ('student', 'professor') and target.startswith('/quantum-yalda/'):
+            try:
+                match = resolve(target.partition('?')[0])
+            except Resolver404:
+                return dashboard
+            if match.view_name in {'content:yalda', 'content:yalda_chess', 'content:yalda_gallery', 'content:yalda_work'}:
+                return target
         if target.startswith(dashboard) and target.split("?", 1)[0] != self.request.path:
             return target
         return dashboard

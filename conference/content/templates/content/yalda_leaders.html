@@ -1,0 +1,20 @@
+{% for winner in section.leaders|slice:":3" %}
+<div data-rank="{{ winner.rank }}" class="p-4 rounded-2xl bg-[#000814] border-2 rank-border flex items-center gap-3.5 shadow-lg">
+  <div class="relative shrink-0">
+    <div class="w-14 h-14 rounded-full bg-[#003566] border-2 rank-border flex items-center justify-center text-white font-extrabold text-sm">
+      {% if winner.background %}<img class="w-full h-full rounded-full object-cover" src="{{ winner.background.url }}" alt="">{% else %}{{ winner.name|first|default:"—" }}{% endif %}
+    </div>
+    <span class="absolute -bottom-1 -right-1 w-6 h-6 rounded-full rank-ring text-[11px] font-extrabold flex items-center justify-center shadow">
+      {{ winner.rank }}
+    </span>
+  </div>
+
+  <div class="min-w-0 flex-1">
+    <div class="flex items-center justify-between gap-1 mb-0.5">
+      <span class="text-[10px] font-extrabold rank-text">{% if winner.rank == 1 %}نفر اول{% elif winner.rank == 2 %}نفر دوم{% else %}نفر سوم{% endif %}</span>
+    </div>
+    <h4 class="text-xs sm:text-sm font-extrabold text-white truncate">{{ winner.name|default:"هنوز اعلام نشده" }}</h4>
+    <div class="text-[10px] text-slate-300 truncate mt-0.5">{{ winner.detail }}</div>
+  </div>
+</div>
+{% endfor %}

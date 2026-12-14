@@ -1,4 +1,4 @@
-from django.urls import path
+from django.urls import include, path
 
 from accounts.registration import register
 from content import views
@@ -8,7 +8,7 @@ app_name = "content"
 urlpatterns = [
     path("", views.home, name="home"),
     path('committee/', views.committee, name='committee'),
-    path('quantum-yalda/', views.yalda, name='yalda'),
+    path('quantum-yalda/', include('content.yalda_urls')),
     path("register/", register, name="register"),
     # <str:...> instead of <slug:...>: the built-in slug converter is ASCII-only
     # and would reject Persian page slugs.

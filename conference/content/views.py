@@ -1,5 +1,6 @@
 """Public site rendered from the editable content models."""
 from django.conf import settings
+from django.db.models import Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404, render
 from django.views.static import serve as static_serve
@@ -14,6 +15,8 @@ from content.models import (
     SiteFile,
     SiteSettings,
     Topic,
+    YaldaSection,
+    YaldaWinner,
 )
 
 
@@ -21,22 +24,28 @@ def _nav_pages():
     return Page.objects.filter(is_published=True, show_in_nav=True)
 
 
+def public_context():
+    pages = list(_nav_pages())
+    people_slugs = {'speakers', 'committee', 'reviewers', 'سخنرانان', 'کمیته-علمی', 'داوران'}
+    return {
+        'site_settings': SiteSettings.load(),
+        'people_pages': [page for page in pages if page.slug in people_slugs],
+        'nav_pages': [page for page in pages if page.slug not in people_slugs],
+    }
+
+
 def home(request):
     blocks = {b.slot: b for b in ProgramBlock.objects.filter(is_published=True)}
     events = {'dates': [], **{key: [] for key, _ in SESSIONS}}
     for event in ImportantDate.objects.filter(is_published=True):
         events[event.category].append(event)
-    pages = list(_nav_pages())
-    people_slugs = {"speakers", "committee", "reviewers", "سخنرانان", "کمیته-علمی", "داوران"}
     context = {
-        "site_settings": SiteSettings.load(),
+        **public_context(),
         "topics": Topic.objects.filter(is_published=True),
         'important_dates': events['dates'],
         'days': [(name, blocks.get(key)) for key, name in DAYS],
         'slides': [(key, name, blocks.get(key), events[key]) for key, name in SESSIONS],
         'featured_files': SiteFile.objects.filter(is_public=True).exclude(background=''),
-        "people_pages": [page for page in pages if page.slug in people_slugs],
-        "nav_pages": [page for page in pages if page.slug not in people_slugs],
     }
     return render(request, "content/home.html", context)
 
@@ -44,23 +53,15 @@ def home(request):
 def committee(request):
     blocks = {b.slot: b for b in ProgramBlock.objects.filter(is_published=True)}
     return render(request, 'content/special.html', {
-        'site_settings': SiteSettings.load(), 'title': 'کمیته', 'nav_pages': _nav_pages(),
+        **public_context(), 'title': 'کمیته',
         'groups': [(name, blocks.get(key)) for key, name in COMMITTEES],
-    })
-
-
-def yalda(request):
-    return render(request, 'content/special.html', {
-        'site_settings': SiteSettings.load(), 'title': 'یلدای کوانتومی', 'nav_pages': _nav_pages(),
-        'yalda_event': ProgramBlock.objects.filter(slot='yalda', is_published=True).first(),
     })
 
 
 def page_detail(request, slug):
     page = get_object_or_404(Page, slug=slug, is_published=True)
     context = {
-        "site_settings": SiteSettings.load(),
-        "nav_pages": _nav_pages(),
+        **public_context(),
         "page": page,
     }
     return render(request, "content/page.html", context)
@@ -77,8 +78,19 @@ def media_file(request, path):
             'topic': Topic.objects.filter(is_published=True),
             'page': Page.objects.filter(is_published=True),
         }
-        source = sources.get(path.split('/')[1])
-        if source is None or not source.filter(background=path).exists():
+        kind = path.split('/')[1]
+        condition = Q(background=path)
+        if kind in ('yaldasection', 'yaldawinner'):
+            if not sources['programblock'].filter(slot='yalda').exists():
+                raise Http404
+            sources['yaldasection'] = YaldaSection.objects.filter(is_published=True)
+            sources['yaldawinner'] = YaldaWinner.objects.filter(section__is_published=True)
+            if kind == 'yaldasection':
+                condition |= Q(poster=path)
+        elif kind == 'programblock':
+            condition |= Q(slot='yalda', yalda_mobile=path)
+        source = sources.get(kind)
+        if source is None or not source.filter(condition).exists():
             raise Http404
     elif not SiteFile.objects.filter(file=path, is_public=True).exists():
         raise Http404("فایل در دسترس نیست.")
