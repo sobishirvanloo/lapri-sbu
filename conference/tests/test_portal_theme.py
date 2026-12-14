@@ -23,11 +23,24 @@ class PortalThemeTests(TestCase):
                 self.assertContains(self.client.get(f'/reviewer/oral/{item.pk}/'), 'portal.css')
                 self.assertContains(self.client.get('/professor/'), 'portal.css')
 
+    def test_admin_login_uses_conference_entry(self):
+        for area in ('student', 'reviewer', 'creator'):
+            path = f'/{area}/admin/login/'
+            destination = f'/{area}/admin/'
+            response = self.client.get(path, {'next': destination})
+            self.assertTemplateUsed(response, 'auth/entry.html')
+            self.assertContains(response, 'portal.css')
+            self.assertContains(response, 'name="csrfmiddlewaretoken"')
+            self.assertContains(response, f'name="next" value="{destination}"')
+            self.assertNotContains(response, '/register/')
+            self.assertNotContains(response, 'href=""')
+            self.assertContains(self.client.post(path, {}), 'field-error')
+
     def test_management_keeps_existing_styles(self):
         root = User.objects.create_superuser(username='root')
         for area in ('student', 'reviewer', 'creator'):
             self.client.logout()
-            self.assertNotContains(self.client.get(f'/{area}/admin/login/'), 'portal.css')
+
             manager = make_staff_admin(area, f'{area}_admin', f'{area}_admins')
             for actor in (manager, root):
                 self.client.force_login(actor)

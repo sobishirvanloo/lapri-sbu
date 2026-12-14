@@ -6,7 +6,7 @@
     <title>{% block title %}{{ CONFERENCE_SHORT_TITLE }}{% endblock %}</title>
     <meta name="referrer" content="same-origin">
     <link rel="stylesheet" href="{% static 'css/app.css' %}">
-    {% if public_auth or not user.is_staff and not user.is_superuser %}
+    {% if public_auth or request.resolver_match.url_name == 'login' or not user.is_staff and not user.is_superuser %}
         <meta name="theme-color" content="#001d3d">
         <link rel="stylesheet" href="{% static 'css/portal.css' %}?v=2" media="screen">
     {% endif %}

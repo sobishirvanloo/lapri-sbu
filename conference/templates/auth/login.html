@@ -1,14 +1,15 @@
 {% extends "auth/entry.html" %}
-{% block title %}{{ page_title }} | {{ CONFERENCE_SHORT_TITLE }}{% endblock %}
+{% block title %}{% if site_header %}ورود به {{ site_header }}{% else %}{{ page_title }}{% endif %} | {{ CONFERENCE_SHORT_TITLE }}{% endblock %}
 
-{% block heading %}{% if area == 'student' %}پنل دانشجویان{% elif area == 'professor' %}پنل اساتید{% else %}{{ page_title }}{% endif %}{% endblock %}
+{% block heading %}{% if site_header %}ورود به {{ site_header }}{% elif area == 'student' %}پنل دانشجویان{% elif area == 'professor' %}پنل اساتید{% else %}{{ page_title }}{% endif %}{% endblock %}
 {% block fields %}
-    {% if area == 'professor' %}
+    {% if site_header and user.is_authenticated %}
+        <p class="form-errors" role="alert">حساب فعلی به این بخش دسترسی ندارد. با حساب مدیریتی مربوط به این بخش وارد شوید.</p>
+    {% elif area == 'professor' %}
         <p class="muted small">اگر داور هستید، با همان حساب داوری وارد شوید.</p>
-
     {% endif %}
 
-    <form method="post" action="{{ login_action }}" class="form" novalidate>
+    <form method="post" action="{% firstof login_action app_path %}" class="form" novalidate>
         {% csrf_token %}
         {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
 
@@ -33,10 +34,12 @@
         <button type="submit" class="btn btn-primary btn-block">ورود به پنل</button>
     </form>
 
+    {% if reset_url %}
     <p class="muted small">
         رمز عبور خود را فراموش کرده‌اید؟
         <a href="{{ reset_url }}">بازیابی رمز عبور</a>
     </p>
+    {% endif %}
     {% if can_register == False %}
         <p class="muted small">ثبت‌نام این گروه در حال حاضر بسته است.</p>
     {% endif %}

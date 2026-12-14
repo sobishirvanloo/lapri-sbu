@@ -12,6 +12,7 @@ from django.urls import path
 
 
 class RoleAdminSite(AdminSite):
+    login_template = "auth/login.html"
     required_group = ""
     required_roles = ()
     area = "system"
