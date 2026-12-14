@@ -46,6 +46,27 @@ class RegistrationTests(TestCase):
         self.assertEqual(self.client.post(self.url, dict(self.data, role='professor')).status_code, 403)
         self.assertFalse(User.objects.filter(username='person').exists())
 
+    def test_optional_email_and_institution(self):
+        self.toggle(student='on', professor='on')
+        for role in ('student', 'professor'):
+            client = Client()
+            url = f'{self.url}?role={role}'
+            page = client.get(url)
+            self.assertContains(page, '(اختیاری)', count=2)
+            payload = dict(self.data, role=role, username=f'new_{role}')
+            for key in ('email', 'institution'):
+                payload.pop(key)
+            self.assertRedirects(client.post(url, payload), f'/{role}/')
+            person = User.objects.get(username=payload['username'])
+            self.assertEqual((person.email, person.institution), ('', ''))
+
+    def test_required_fields_and_invalid_email(self):
+        self.toggle(student='on')
+        for field in ('first_name', 'last_name', 'username', 'password1', 'password2', 'email'):
+            value = 'invalid' if field == 'email' else ''
+            response = self.client.post(self.url, {**self.data, field: value})
+            self.assertIn(field, response.context['registration_form'].errors)
+
     def test_signup_from_each_portal(self):
         self.toggle(student='on', professor='on')
         self.assertNotContains(self.client.get('/'), '/register/')

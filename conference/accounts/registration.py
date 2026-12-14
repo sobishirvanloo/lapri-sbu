@@ -30,15 +30,18 @@ class SignupForm(UserCreationForm):
             self.initial['role'] = roles[0]
         elif self.initial.get('role') not in roles:
             self.initial['role'] = ''
-        for field in self.fields.values():
-            field.required = True
+        for name, field in self.fields.items():
+            field.required = name not in ('email', 'institution')
+            if not field.required:
+                field.label = f'{field.label} (اختیاری)'
+        self.fields['email'].help_text = 'برای بازیابی رمز عبور از طریق ایمیل، این قسمت را تکمیل کنید.'
         self.fields['email'].widget.attrs['dir'] = 'ltr'
         self.fields['username'].help_text = 'برای ورودهای بعدی از این نام کاربری استفاده کنید.'
         self.fields['password1'].help_text = 'حداقل ۱۰ نویسه؛ از رمزهای رایج یا فقط عددی استفاده نکنید.'
 
     def clean_email(self):
         email = self.cleaned_data['email']
-        if User.objects.filter(email__iexact=email).exists():
+        if email and User.objects.filter(email__iexact=email).exists():
             raise forms.ValidationError('این ایمیل قابل استفاده نیست. اگر حساب دارید وارد شوید.')
         return email
 
@@ -70,7 +73,7 @@ def register(request):
                 with transaction.atomic():
                     if role not in RegistrationPolicy.current(for_update=True).open_roles():
                         raise PermissionDenied
-                    if User.objects.filter(email__iexact=user.email).exists():
+                    if user.email and User.objects.filter(email__iexact=user.email).exists():
                         form.add_error('email', 'این ایمیل قابل استفاده نیست.')
                     elif User.objects.filter(username__iexact=user.username).exists():
                         form.add_error('username', 'این نام کاربری قابل استفاده نیست.')
