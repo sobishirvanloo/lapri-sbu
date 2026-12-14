@@ -8,7 +8,7 @@
     <title>{{ site_settings.site_title }}</title>
     <link rel="icon" href="/assets/img/favicon.svg">
     <link rel="stylesheet" href="/assets/css/conference.css">
-    <script defer src="/assets/js/conference.js"></script>
+    <script defer src="/assets/js/conference.js?v=2"></script>
 </head>
 <body id="top">
 <a class="skip" href="#main">پرش به محتوای اصلی</a>
@@ -52,7 +52,7 @@
         <div>
             <strong>زمان برگزاری</strong><p>{{ site_settings.event_date_text }}</p>
             <strong>محل برگزاری</strong><p>{{ site_settings.venue }}</p>
-            {% if registration_form %}<a class="gold" href="{% url 'content:register' %}" data-register>ثبت‌نام کنفرانس</a>{% endif %}
+
         </div>
     </section>
     <section id="dates"><div class="wrap">
@@ -98,10 +98,6 @@
     <a class="link" href="#portals">ورود به پنل‌ها</a>
     <p>{{ site_settings.footer_note }}</p>
 </div></footer>
-<dialog id="registration" aria-labelledby="registration-title">
-    <button class="close" type="button" aria-label="بستن فرم">×</button>
-    <h2 id="registration-title">ثبت‌نام کنفرانس</h2>
-    {% include 'content/_registration.html' %}
-</dialog>
+
 </body>
 </html>

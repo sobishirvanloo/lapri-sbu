@@ -1,13 +1,9 @@
-{% extends 'base.html' %}
-{% block title %}ثبت‌نام کنفرانس{% endblock %}
-{% block nav %}
-<a class="nav-link" href="{% url 'content:home' %}">خانه</a>
-<a class="nav-link" href="{% url 'student:login' %}">ورود دانشجویان</a>
-<a class="nav-link" href="{% url 'professor:login' %}">ورود اساتید</a>
-{% endblock %}
-{% block content %}
-<div class="auth-card signup">
-    <h1 class="page-title">ثبت‌نام کنفرانس</h1>
+{% extends 'auth/entry.html' %}
+{% block title %}ثبت‌نام | {{ CONFERENCE_SHORT_TITLE }}{% endblock %}
+{% block heading %}ثبت‌نام {% if area == 'student' %}دانشجویان{% elif area == 'professor' %}اساتید{% else %}شرکت‌کنندگان{% endif %}{% endblock %}
+{% block fields %}
     {% include 'content/_registration.html' %}
-</div>
+    {% if not area or not registration_form %}
+        <p><a href="{% url 'student:login' %}">ورود دانشجویان</a> · <a href="{% url 'professor:login' %}">ورود اساتید</a></p>
+    {% endif %}
 {% endblock %}

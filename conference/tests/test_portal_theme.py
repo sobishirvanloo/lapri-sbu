@@ -31,5 +31,6 @@ class PortalThemeTests(TestCase):
             manager = make_staff_admin(area, f'{area}_admin', f'{area}_admins')
             for actor in (manager, root):
                 self.client.force_login(actor)
+                self.assertContains(self.client.get('/student/login/'), 'portal.css')
                 for suffix in ('', 'admin/'):
                     self.assertNotContains(self.client.get(f'/{area}/{suffix}'), 'portal.css')

@@ -1,8 +1,6 @@
 'use strict';
 const portals = document.querySelector('#portals');
 const menus = document.querySelectorAll('header details');
-const dialog = document.querySelector('#registration');
-const form = dialog.querySelector('form');
 
 
 function closeMenus(except) {
@@ -14,32 +12,12 @@ document.addEventListener('click', event => {
     closeMenus(event.target.closest('a,button') ? null : event.target.closest('details'));
 });
 document.addEventListener('keydown', event => {
-    if (event.key !== 'Escape' || dialog.open) return;
+    if (event.key !== 'Escape') return;
     document.querySelector('header details[open] summary')?.focus();
     closeMenus();
 });
-function openRegistration(role = '') {
-    closeMenus();
-    const select = form?.elements.namedItem('role');
-    if (select && role && Array.from(select.options).some(option => option.value === role)) select.value = role;
-    dialog.showModal();
-}
-for (const button of document.querySelectorAll('[data-register]')) {
-    button.addEventListener('click', event => {
-        event.preventDefault();
-        openRegistration();
-    });
-}
-dialog.querySelector('.close').addEventListener('click', () => dialog.close());
-dialog.addEventListener('close', () => {
-    form?.reset();
-    if (location.hash.startsWith('#registration')) history.replaceState(null, '', location.pathname + location.search);
-});
-
 function followLink() {
-    const match = location.hash.match(/^#registration(?:-(student|professor))?$/);
-    if (match) openRegistration(match[1]);
-    if (location.hash === '#portals') portals.open = true;
+    if (location.hash === '#portals' || location.hash.startsWith('#registration')) portals.open = true;
 }
 window.addEventListener('hashchange', followLink);
 followLink();

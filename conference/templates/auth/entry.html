@@ -1,0 +1,28 @@
+{% extends 'base.html' %}
+{% block nav %}
+    <a class="nav-link" href="{% url 'content:home' %}">صفحهٔ اصلی</a>
+    {% if area == 'student' %}
+        <a class="nav-link" href="{% url 'professor:login' %}">پنل اساتید</a>
+    {% elif area == 'professor' %}
+        <a class="nav-link" href="{% url 'student:login' %}">پنل دانشجویان</a>
+    {% endif %}
+    <a class="nav-link" href="{% url 'content:home' %}#portals">همهٔ پنل‌ها</a>
+{% endblock %}
+{% block content %}
+<section class="entry{% if registration_form %} entry-wide{% endif %}" aria-labelledby="entry-title">
+    <div class="auth-card{% if registration_form %} signup{% endif %}">
+        <h1 class="page-title" id="entry-title">{% block heading %}{% endblock %}</h1>
+        {% if can_register or registration_form and area %}
+        <nav class="entry-switch" aria-label="حساب کاربری">
+            <a href="{% if area == 'student' %}{% url 'student:login' %}{% else %}{% url 'professor:login' %}{% endif %}" {% if can_register %}aria-current="page"{% endif %}>ورود</a>
+            <a href="{% url 'content:register' %}?role={{ area }}" {% if registration_form %}aria-current="page"{% endif %}>ثبت‌نام</a>
+        </nav>
+        {% endif %}
+        {% block fields %}{% endblock %}
+    </div>
+    <div class="entry-campus" aria-hidden="true">
+        <span lang="en" dir="ltr">ICOP <b>2026</b></span>
+        <strong>{{ CONFERENCE_SHORT_TITLE }}</strong>
+    </div>
+</section>
+{% endblock %}

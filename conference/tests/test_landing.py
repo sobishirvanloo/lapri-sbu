@@ -14,8 +14,8 @@ class LandingTests(TestCase):
             self.assertContains(page, f'href="{reverse(area + ":login")}"')
         for area in ('student', 'reviewer', 'creator'):
             self.assertContains(page, f'href="{reverse(area + "_admin:login")}"')
-        self.assertContains(page, 'id="registration"')
-        self.assertContains(page, 'ثبت‌نام در حال حاضر بسته است')
+        self.assertNotContains(page, 'id="registration"')
+        self.assertNotContains(page, '/register/')
         self.assertNotContains(page, 'method="dialog"')
         self.assertNotContains(page, 'type="password"')
         self.assertNotContains(page, 'cdn.tailwindcss.com')

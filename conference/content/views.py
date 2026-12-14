@@ -4,7 +4,6 @@ from django.http import Http404
 from django.shortcuts import get_object_or_404, render
 from django.views.static import serve as static_serve
 
-from accounts.registration import public_form
 from content.models import ImportantDate, Page, SiteFile, SiteSettings, Topic
 
 
@@ -16,7 +15,6 @@ def home(request):
     pages = list(_nav_pages())
     people_slugs = {"speakers", "committee", "reviewers", "سخنرانان", "کمیته-علمی", "داوران"}
     context = {
-        "registration_form": public_form(request),
         "site_settings": SiteSettings.load(),
         "topics": Topic.objects.filter(is_published=True),
         "important_dates": ImportantDate.objects.filter(is_published=True),

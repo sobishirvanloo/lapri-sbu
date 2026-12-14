@@ -4,11 +4,7 @@
         <strong>شرکت‌کنندگان</strong>
         <a href="{% if user.is_student or user.is_superuser %}{% url 'student:dashboard' %}{% else %}{% url 'student:login' %}{% endif %}">پنل دانشجویان</a>
         <a href="{% if user.role == 'professor' or user.is_reviewer or user.is_superuser %}{% url 'professor:dashboard' %}{% else %}{% url 'professor:login' %}{% endif %}">پنل اساتید</a>
-        {% if registration_form %}
-            <a href="{% url 'content:register' %}" data-register>ثبت‌نام کنفرانس</a>
-        {% elif not user.is_authenticated %}
-            <small>ثبت‌نام در حال حاضر بسته است.</small>
-        {% endif %}
+
         <strong>داوری علمی</strong>
         <a href="{% if user.is_reviewer or user.is_superuser %}{% url 'reviewer:dashboard' %}{% else %}{% url 'reviewer:login' %}{% endif %}">پنل داوران</a>
         <small>داوران با همین حساب به پنل اساتید هم دسترسی دارند.</small>

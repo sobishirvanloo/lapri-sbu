@@ -39,12 +39,24 @@ class RegistrationTests(TestCase):
         self.assertEqual(self.client.post(self.url, self.data).status_code, 403)
         self.toggle(professor='on')
         self.assertEqual(self.client.post(self.url, self.data).status_code, 403)
-        self.assertContains(self.client.get('/'), 'name="password1"')
+        self.assertNotContains(self.client.get('/'), 'name="password1"')
         self.assertContains(self.client.get('/professor/login/'), '/register/?role=professor')
         self.assertNotContains(self.client.get('/student/login/'), '/register/?role=student')
         self.toggle()
         self.assertEqual(self.client.post(self.url, dict(self.data, role='professor')).status_code, 403)
         self.assertFalse(User.objects.filter(username='person').exists())
+
+    def test_signup_from_each_portal(self):
+        self.toggle(student='on', professor='on')
+        self.assertNotContains(self.client.get('/'), '/register/')
+        for role in ('student', 'professor'):
+            url = f'/register/?role={role}'
+            self.assertContains(self.client.get(f'/{role}/login/'), url)
+            self.assertContains(self.client.get(url), f'type="hidden" name="role" value="{role}"')
+            self.assertEqual(self.client.post(url, self.data).status_code, 302 if role == 'student' else 403)
+            self.client.logout()
+        self.toggle(student='on')
+        self.assertNotContains(self.client.get('/register/?role=professor'), 'name="password1"')
 
     def test_registration_hash_session_and_existing_login(self):
         self.toggle(student='on', professor='on')

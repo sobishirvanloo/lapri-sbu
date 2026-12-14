@@ -43,28 +43,25 @@ class SignupForm(UserCreationForm):
         return email
 
 
-def public_form(request):
-    if request.user.is_authenticated:
-        return None
-    roles = RegistrationPolicy.current().open_roles()
-    if not roles:
-        return None
-    return SignupForm(roles, initial={'role': request.GET.get('role')})
-
-
 @sensitive_post_parameters('password1', 'password2')
 @never_cache
 @require_http_methods(['GET', 'POST'])
 def register(request):
-    if request.method == 'GET':
-        form = public_form(request)
-    else:
-        if request.user.is_authenticated:
+    area = request.GET.get('role')
+    context = {'area': area if area in ('student', 'professor') else None, 'public_auth': True}
+    if request.user.is_authenticated:
+        if request.method == 'POST':
             raise PermissionDenied
-        roles = RegistrationPolicy.current().open_roles()
+        return render(request, 'auth/register.html', context)
+    roles = RegistrationPolicy.current().open_roles()
+    if area is not None:
+        roles = [r for r in roles if r == area]
+    if request.method == 'GET':
+        form = SignupForm(roles) if roles else None
+    else:
         role = request.POST.get('role')
         if role not in roles:
-            return render(request, 'auth/register.html', {'closed': True}, status=403)
+            return render(request, 'auth/register.html', {**context, 'closed': True}, status=403)
         form = SignupForm(roles, request.POST)
         if form.is_valid():
             # Hash before locking so other signups and policy updates need not wait for Argon2.
@@ -86,7 +83,9 @@ def register(request):
             if not form.errors:
                 login(request, user, backend='django.contrib.auth.backends.ModelBackend')
                 return redirect(f'{role}:dashboard')
-    return render(request, 'auth/register.html', {'registration_form': form})
+    if area and form is not None:
+        form.fields['role'].widget = forms.HiddenInput()
+    return render(request, 'auth/register.html', {**context, 'registration_form': form})
 
 
 @require_http_methods(['GET', 'POST'])

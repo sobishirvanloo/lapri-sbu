@@ -1,8 +1,9 @@
 {% if registration_form %}
-    <form class="form" method="post" action="{% url 'content:register' %}">
+    <form class="form" method="post" action="{% url 'content:register' %}{% if area %}?role={{ area }}{% endif %}">
         {% csrf_token %}
         {{ registration_form.non_field_errors }}
-        {% for field in registration_form %}
+        {% for field in registration_form.hidden_fields %}{{ field }}{% endfor %}
+        {% for field in registration_form.visible_fields %}
             <div class="field">
                 {{ field.label_tag }}{{ field }}
                 {% if field.help_text %}<small id="{{ field.auto_id }}_helptext">{{ field.help_text }}</small>{% endif %}
@@ -12,7 +13,7 @@
         <button class="gold btn btn-primary" type="submit">ثبت‌نام و ورود به پنل</button>
     </form>
 {% elif closed %}
-    <p>ثبت‌نام برای گروه انتخاب‌شده مجاز نیست. <a href="{% url 'content:register' %}">بررسی گروه‌های باز</a></p>
+    <p role="alert">ثبت‌نام برای گروه انتخاب‌شده مجاز نیست.</p>
 {% elif user.is_authenticated %}
     <p>شما وارد حساب خود شده‌اید. <a href="/#portals">مشاهدهٔ پنل‌ها</a></p>
 {% else %}

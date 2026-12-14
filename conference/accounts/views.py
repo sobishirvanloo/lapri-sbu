@@ -39,6 +39,7 @@ class AreaLoginView(LoginView):
 
         context = super().get_context_data(**kwargs)
         area = self.request.resolver_match.namespace
+        context['public_auth'] = True
         if area in ('student', 'professor') and not self.request.user.is_authenticated:
             context['can_register'] = area in RegistrationPolicy.current().open_roles()
         return context
