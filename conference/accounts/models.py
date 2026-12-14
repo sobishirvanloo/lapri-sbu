@@ -1,7 +1,10 @@
 """Custom user model with an explicit role."""
 from django.contrib.auth.models import AbstractUser
 from django.contrib.auth.models import UserManager as DjangoUserManager
-from django.db import models
+from django.core.exceptions import ValidationError
+from django.db import models, transaction
+
+from accounts.phones import normalize_phone
 
 
 class UserManager(DjangoUserManager):
@@ -34,11 +37,49 @@ class User(AbstractUser):
     )
 
     institution = models.CharField("دانشگاه یا مؤسسه", max_length=150, blank=True)
+    # Existing and staff-provisioned accounts may not have a phone.
+    phone = models.CharField('شماره تلفن', max_length=11, unique=True, null=True, blank=True)
+    # Distinct legacy usernames can normalize to the same number.
+    username_phone = models.CharField(max_length=11, null=True, editable=False, db_index=True)
     objects = UserManager()
 
     class Meta:
         verbose_name = "کاربر"
         verbose_name_plural = "کاربران"
+
+    def _check_phone_aliases(self, alias, phone):
+        others = User.objects.exclude(pk=self.pk)
+        if (
+            alias
+            and not User.objects.filter(pk=self.pk, username=self.username).exists()
+            and others.filter(models.Q(phone=alias) | models.Q(username_phone=alias)).exists()
+        ):
+            raise ValidationError({'username': 'این شماره تلفن قبلاً ثبت شده است.'})
+        if phone and others.filter(username_phone=phone).exists():
+            raise ValidationError({'phone': 'این شماره قبلاً به عنوان نام کاربری استفاده شده است.'})
+
+    def clean(self):
+        super().clean()
+        self._check_phone_aliases(normalize_phone(self.username or ''), normalize_phone(self.phone or ''))
+
+    def save(self, *args, **kwargs):
+        fields = kwargs.get('update_fields')
+        alias = phone = None
+        if fields is None or 'username' in fields:
+            alias = self.username_phone = normalize_phone(self.username or '')
+            if fields is not None:
+                kwargs['update_fields'] = {*fields, 'username_phone'}
+        if fields is None or 'phone' in fields:
+            phone = normalize_phone(self.phone or '')
+            if phone:
+                self.phone = phone
+        if not (alias or phone):
+            return super().save(*args, **kwargs)
+        # Serialize cross-column claims with signup, including non-form writes.
+        with transaction.atomic():
+            RegistrationPolicy.current(for_update=True)
+            self._check_phone_aliases(alias, phone)
+            return super().save(*args, **kwargs)
 
     @property
     def display_name(self):

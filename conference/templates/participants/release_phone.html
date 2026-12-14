@@ -1,0 +1,23 @@
+{% extends 'admin/base_site.html' %}
+{% load static %}
+{% block extrastyle %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/participants.css' %}">{% endblock %}
+{% block content %}
+<div class="participants profile">
+    <form method="post">
+        {% csrf_token %}
+        {% if person %}
+            <p>شمارهٔ <bdi dir="ltr">{{ person.phone }}</bdi> در حساب {{ person.display_name }} با نام کاربری <bdi>{{ person.username }}</bdi> ثبت شده است.</p>
+            <p>آزادسازی فقط شماره را از حساب جدا می‌کند. حساب، رمز عبور و دسترسی‌های آن تغییر نمی‌کنند.</p>
+            <input type="hidden" name="account" value="{{ person.pk|stringformat:'d' }}">
+            <input type="hidden" name="phone" value="{{ person.phone }}">
+            <label class="person-row"><input type="checkbox" name="verified" required>هویت درخواست‌کننده و مالکیت شماره را به‌صورت دستی بررسی و تأیید کردم.</label>
+            <button type="submit">تأیید و آزادسازی شماره</button>
+        {% else %}
+            <label for="phone">شماره تلفن شرکت‌کننده</label>
+            <input id="phone" type="tel" name="phone" dir="ltr" maxlength="32" required autocomplete="off">
+            <button type="submit">بررسی حساب مرتبط</button>
+        {% endif %}
+    </form>
+    <a href="{% url 'student_admin:registration' %}">بازگشت به تنظیمات ثبت‌نام</a>
+</div>
+{% endblock %}

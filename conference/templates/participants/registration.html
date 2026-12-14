@@ -8,6 +8,7 @@
         <p role="status"><strong>ثبت‌نام همهٔ گروه‌ها با قفل مدیر کل بسته است.</strong> پس از رفع قفل، انتخاب‌های قبلی دوباره اعمال می‌شوند.</p>
     {% endif %}
     {% if user.is_superuser %}
+        <p><a href="{% url 'student_admin:release_phone' %}">آزادسازی شماره تلفن پس از احراز هویت دستی</a></p>
         <form method="post">
             {% csrf_token %}
             <input type="hidden" name="action" value="lock">

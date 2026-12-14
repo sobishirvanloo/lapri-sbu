@@ -12,6 +12,7 @@ from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_GET, require_http_methods
 
 from accounts.models import User
+from accounts.phones import normalize_phone
 from admin_sites import student_admin_site
 from audit.models import AuditLog
 from audit.utils import log_event
@@ -49,6 +50,35 @@ def participant_stats(request):
 def admin_page(request, template, **context):
     request.current_app = student_admin_site.name
     return TemplateResponse(request, template, {**student_admin_site.each_context(request), **context})
+
+
+@require_http_methods(['GET', 'POST'])
+@transaction.atomic
+def release_phone(request):
+    if not request.user.is_superuser:
+        raise PermissionDenied
+    person = None
+    if request.method == 'POST':
+        phone = normalize_phone(request.POST.get('phone', '')[:33])
+        if phone and len(request.POST['phone']) <= 32:
+            person = participants().select_for_update().filter(phone=phone).first()
+        if person is None:
+            messages.error(request, 'شرکت‌کننده‌ای با این شماره پیدا نشد.')
+        elif 'account' in request.POST:
+            if request.POST['account'] != str(person.pk):
+                messages.error(request, 'حساب مرتبط تغییر کرده است. دوباره جست‌وجو کنید.')
+                person = None
+            elif request.POST.get('verified') != 'on':
+                messages.error(request, 'ابتدا احراز هویت و مالکیت شماره را تأیید کنید.')
+            else:
+                person.phone = None
+                person.save(update_fields=['phone'])
+                log_event(event=AuditLog.Event.ADMIN_CHANGE, area='student', user=request.user,
+                          request=request, object_repr='آزادسازی شماره تلفن پس از احراز هویت دستی',
+                          details={'action': 'release_phone', 'account': person.pk})
+                messages.success(request, 'شماره آزاد شد. ورود با نام کاربری همچنان امکان‌پذیر است.')
+                return redirect('student_admin:registration')
+    return admin_page(request, 'participants/release_phone.html', person=person, title='آزادسازی شماره تلفن')
 
 
 @require_GET

@@ -57,7 +57,7 @@ body { display: flex; flex-direction: column; min-height: 100vh; min-height: 100
 .auth-card .small, .help, .field small { color: var(--muted); font-size: 13px; }
 .auth-card .form { margin-top: 20px; }
 .auth-card .btn-primary { width: 100%; min-height: 48px; font-size: 16px; }
-input[type="text"], input[type="password"], input[type="email"], input[type="number"], select, textarea {
+input[type="text"], input[type="password"], input[type="email"], input[type="tel"], input[type="number"], select, textarea {
     min-height: 44px;
     background: var(--bg);
     border-color: #527da4;

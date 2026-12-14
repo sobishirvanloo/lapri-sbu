@@ -2,9 +2,9 @@
 {% block nav %}
     <a class="nav-link" href="{% url 'content:home' %}">صفحهٔ اصلی</a>
     {% if area == 'student' %}
-        <a class="nav-link" href="{% url 'professor:login' %}">پنل اساتید</a>
+        <a class="nav-link" href="{% url 'professor:login' %}">ورود اساتید</a>
     {% elif area == 'professor' %}
-        <a class="nav-link" href="{% url 'student:login' %}">پنل دانشجویان</a>
+        <a class="nav-link" href="{% url 'student:login' %}">ورود دانشجویان</a>
     {% endif %}
     <a class="nav-link" href="{% url 'content:home' %}#portals">همهٔ پنل‌ها</a>
 {% endblock %}

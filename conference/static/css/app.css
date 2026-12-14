@@ -176,7 +176,7 @@ a:hover { text-decoration: underline; }
 .form .field, .review-form .field { margin-bottom: 14px; }
 .field label, .field .label { display: block; margin-bottom: 6px; font-weight: 600; }
 
-input[type="text"], input[type="password"], input[type="email"], input[type="number"],
+input[type="text"], input[type="password"], input[type="email"], input[type="tel"], input[type="number"],
 select, textarea {
     width: 100%;
     padding: 9px 10px;

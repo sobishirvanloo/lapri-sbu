@@ -1,4 +1,6 @@
 """Authentication forms with role gates and Persian messages."""
+from typing import ClassVar
+
 from django import forms
 from django.contrib.auth.forms import (
     AdminPasswordChangeForm,
@@ -10,8 +12,9 @@ from django.contrib.auth.forms import (
 from django.core.exceptions import PermissionDenied
 
 from accounts.models import User
+from accounts.phones import normalize_phone
 
-GENERIC_LOGIN_ERROR = "نام کاربری یا رمز عبور نادرست است."
+GENERIC_LOGIN_ERROR = "شناسهٔ ورود یا رمز عبور نادرست است."
 LOCKED_OUT_ERROR = (
     "به دلیل تلاش‌های ناموفق متعدد، ورود به‌طور موقت مسدود شده است. "
     "لطفاً ۱۵ دقیقه دیگر دوباره تلاش کنید."
@@ -27,13 +30,13 @@ class AreaAuthenticationForm(AuthenticationForm):
     """
 
     allowed_roles = ()
-    error_messages = {
+    error_messages: ClassVar = {
         "invalid_login": GENERIC_LOGIN_ERROR,
         "inactive": GENERIC_LOGIN_ERROR,
     }
 
     username = forms.CharField(
-        label="نام کاربری",
+        label="نام کاربری یا شماره تلفن",
         widget=forms.TextInput(attrs={"autocomplete": "username", "autofocus": True}),
     )
     password = forms.CharField(
@@ -41,6 +44,14 @@ class AreaAuthenticationForm(AuthenticationForm):
         strip=False,
         widget=forms.PasswordInput(attrs={"autocomplete": "current-password"}),
     )
+
+    def clean_username(self):
+        identifier = self.cleaned_data['username']
+        phone = normalize_phone(identifier)
+        if not phone or User.objects.filter(username=identifier).exists():
+            return identifier
+        # Pass the same username to authentication, lockout and audit for both logins.
+        return User.objects.filter(phone=phone).values_list('username', flat=True).first() or identifier
 
     def confirm_login_allowed(self, user):
         if not user.is_active:

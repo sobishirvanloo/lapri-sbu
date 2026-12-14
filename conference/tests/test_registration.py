@@ -24,9 +24,10 @@ class RegistrationTests(TestCase):
         self.staff = Client()
         self.staff.force_login(self.manager)
         self.secret = secrets.token_urlsafe(28)
+        self.numbers = {'student': '09120000001', 'professor': '09120000002'}
         self.data = {
             'username': 'person', 'role': 'student', 'first_name': 'رضا', 'last_name': 'علمی',
-            'institution': 'دانشگاه', 'email': 'person@example.test',
+            'institution': 'دانشگاه', 'email': 'person@example.test', 'phone': '09120000001',
             'password1': self.secret, 'password2': self.secret,
         }
 
@@ -53,7 +54,7 @@ class RegistrationTests(TestCase):
             url = f'{self.url}?role={role}'
             page = client.get(url)
             self.assertContains(page, '(اختیاری)', count=2)
-            payload = dict(self.data, role=role, username=f'new_{role}')
+            payload = dict(self.data, role=role, username=f'new_{role}', phone=self.numbers[role])
             for key in ('email', 'institution'):
                 payload.pop(key)
             self.assertRedirects(client.post(url, payload), f'/{role}/')
@@ -62,10 +63,60 @@ class RegistrationTests(TestCase):
 
     def test_required_fields_and_invalid_email(self):
         self.toggle(student='on')
-        for field in ('first_name', 'last_name', 'username', 'password1', 'password2', 'email'):
+        for field in ('first_name', 'last_name', 'phone', 'username', 'password1', 'password2', 'email'):
             value = 'invalid' if field == 'email' else ''
             response = self.client.post(self.url, {**self.data, field: value})
             self.assertIn(field, response.context['registration_form'].errors)
+
+    def test_manual_phone_release(self):
+        url = '/student/admin/registration/release-phone/'
+        user = User.objects.create_user(username='original', phone=self.data['phone'], password=self.secret)
+        data = {'phone': '+989120000001', 'account': user.pk, 'verified': 'on'}
+        self.assertNotContains(self.staff.get(self.controls), url)
+        self.assertEqual(self.staff.post(url, data).status_code, 403)
+        self.client.force_login(self.root)
+        self.assertContains(self.client.get(self.controls), url)
+        self.assertContains(self.client.post(url, {'phone': data['phone']}), 'original')
+        self.client.post(url, dict(data, verified=''))
+        user.refresh_from_db()
+        self.assertEqual(user.phone, self.data['phone'])
+        self.assertRedirects(self.client.post(url, data), self.controls)
+        user.refresh_from_db()
+        self.assertIsNone(user.phone)
+        self.assertTrue(user.check_password(self.secret))
+        self.assertTrue(AuditLog.objects.filter(details__action='release_phone').exists())
+        self.toggle(student='on')
+        self.assertRedirects(Client().post(self.url, self.data), '/student/')
+        self.client.post(url, data)
+        self.assertEqual(User.objects.get(username='person').phone, self.data['phone'])
+
+    def test_phone_unique_across_roles(self):
+        self.toggle(student='on', professor='on')
+        self.assertRedirects(self.client.post(self.url, dict(self.data, phone='۰۹۱۲ ۰۰۰ ۰۰۰۱')), '/student/')
+        self.assertEqual(User.objects.get(username='person').phone, self.numbers['student'])
+        for number in ('+98-912-000-0001', '00989120000001', '٠٩١٢٠٠٠٠٠٠١', '123', 'invalid'):
+            data = dict(self.data, username='other', role='professor', email='', phone=number)
+            self.assertIn('phone', Client().post(self.url, data).context['registration_form'].errors)
+        for name in ('Person', '09120000001'):
+            data = dict(self.data, username=name, email='', phone=self.numbers['professor'])
+            self.assertIn('username', Client().post(self.url, data).context['registration_form'].errors)
+
+    def test_login_by_phone_and_username(self):
+        self.toggle(student='on', professor='on')
+        home = self.client.get('/')
+        for role, number in self.numbers.items():
+            label = 'ورود دانشجویان' if role == 'student' else 'ورود اساتید'
+            self.assertContains(home, f' href="/{role}/login/">{label}</a>')
+            url = f'/{role}/login/'
+            self.assertContains(self.client.get(url), 'نام کاربری یا شماره تلفن')
+            payload = dict(self.data, username=role, role=role, phone=number, email='')
+            self.assertRedirects(Client().post(self.url, payload), f'/{role}/')
+            for identifier in (role, number, '+98' + number[1:]):
+                response = Client().post(url, {'username': identifier, 'password': self.secret})
+                self.assertRedirects(response, f'/{role}/')
+        for path, password in (('/student/login/', 'wrong'), ('/professor/login/', self.secret)):
+            self.client.post(path, {'username': '۰۹۱۲۰۰۰۰۰۰۱', 'password': password})
+            self.assertNotIn('_auth_user_id', self.client.session)
 
     def test_signup_from_each_portal(self):
         self.toggle(student='on', professor='on')
@@ -84,7 +135,7 @@ class RegistrationTests(TestCase):
         for role in ('student', 'professor'):
             c = Client()
             payload = dict(self.data, role=role, username=role, email=f'{role}@example.test',
-                           is_superuser='on', is_staff='on', groups='1')
+                           phone=self.numbers[role], is_superuser='on', is_staff='on', groups='1')
             self.assertRedirects(c.post(self.url, payload), f'/{role}/')
             person = User.objects.get(username=role)
             self.assertEqual(person.role, role)

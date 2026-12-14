@@ -3,7 +3,7 @@ from django import forms
 from django.contrib import messages
 from django.contrib.auth import login
 from django.contrib.auth.forms import UserCreationForm
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
 from django.shortcuts import redirect, render
 from django.views.decorators.cache import never_cache
@@ -12,16 +12,23 @@ from django.views.decorators.http import require_http_methods
 
 from accounts.models import RegistrationPolicy, User
 from accounts.participants import admin_page
+from accounts.phones import normalize_phone
 from audit.models import AuditLog
 from audit.utils import log_event
 
 
 class SignupForm(UserCreationForm):
     role = forms.ChoiceField(label='نوع شرکت‌کننده')
+    phone = forms.CharField(
+        label='شماره تلفن', max_length=32,
+        widget=forms.TextInput(attrs={'type': 'tel', 'autocomplete': 'tel', 'dir': 'ltr'}),
+        help_text='شماره تلفن ایران را با صفر اول یا ‎+98 وارد کنید.',
+        error_messages={'unique': 'این شماره تلفن قبلاً ثبت شده است.'},
+    )
 
     class Meta(UserCreationForm.Meta):
         model = User
-        fields = ('role', 'first_name', 'last_name', 'institution', 'email', 'username')
+        fields = ('role', 'first_name', 'last_name', 'phone', 'institution', 'email', 'username')
 
     def __init__(self, roles, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -36,8 +43,20 @@ class SignupForm(UserCreationForm):
                 field.label = f'{field.label} (اختیاری)'
         self.fields['email'].help_text = 'برای بازیابی رمز عبور از طریق ایمیل، این قسمت را تکمیل کنید.'
         self.fields['email'].widget.attrs['dir'] = 'ltr'
-        self.fields['username'].help_text = 'برای ورودهای بعدی از این نام کاربری استفاده کنید.'
+        self.fields['username'].help_text = 'برای ورود می‌توانید از نام کاربری یا شماره تلفن استفاده کنید.'
         self.fields['password1'].help_text = 'حداقل ۱۰ نویسه؛ از رمزهای رایج یا فقط عددی استفاده نکنید.'
+
+    def clean_username(self):
+        username = super().clean_username()
+        if username and normalize_phone(username):
+            raise forms.ValidationError('نام کاربری نباید به شکل شماره تلفن باشد.')
+        return username
+
+    def clean_phone(self):
+        phone = normalize_phone(self.cleaned_data['phone'])
+        if not phone:
+            raise forms.ValidationError('شماره تلفن را با کد شهر یا پیش‌شمارهٔ همراه وارد کنید.')
+        return phone
 
     def clean_email(self):
         email = self.cleaned_data['email']
@@ -77,12 +96,19 @@ def register(request):
                         form.add_error('email', 'این ایمیل قابل استفاده نیست.')
                     elif User.objects.filter(username__iexact=user.username).exists():
                         form.add_error('username', 'این نام کاربری قابل استفاده نیست.')
+                    elif User.objects.filter(phone=user.phone).exists():
+                        form.add_error('phone', form.fields['phone'].error_messages['unique'])
                     else:
                         user.save(force_insert=True)
+            except ValidationError as exc:
+                form.add_error(None, exc)
             except IntegrityError:
-                if not User.objects.filter(username__iexact=user.username).exists():
+                if User.objects.filter(phone=user.phone).exists():
+                    form.add_error('phone', form.fields['phone'].error_messages['unique'])
+                elif User.objects.filter(username__iexact=user.username).exists():
+                    form.add_error('username', 'این نام کاربری قابل استفاده نیست.')
+                else:
                     raise
-                form.add_error('username', 'این نام کاربری قابل استفاده نیست.')
             if not form.errors:
                 login(request, user, backend='django.contrib.auth.backends.ModelBackend')
                 return redirect(f'{role}:dashboard')

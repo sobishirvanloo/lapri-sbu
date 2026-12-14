@@ -87,13 +87,11 @@ class Command(BaseCommand):
         created = user is None
         if created:
             user = User(username=username)
-        elif user.is_superuser and role != User.Roles.SUPERADMIN:
-            if not User.objects.filter(
-                is_superuser=True, is_active=True
-            ).exclude(pk=user.pk).exists():
-                raise CommandError(
-                    "این حساب آخرین superadmin فعال است و نمی‌توان نقشش را تغییر داد."
-                )
+        elif (
+            user.is_superuser and role != User.Roles.SUPERADMIN
+            and not User.objects.filter(is_superuser=True, is_active=True).exclude(pk=user.pk).exists()
+        ):
+            raise CommandError("این حساب آخرین superadmin فعال است و نمی‌توان نقشش را تغییر داد.")
 
         other_active_superusers = User.objects.filter(
             is_superuser=True, is_active=True
@@ -141,7 +139,10 @@ class Command(BaseCommand):
         if created and password is None:
             user.set_unusable_password()
 
-        user.save()
+        try:
+            user.save()
+        except ValidationError as exc:
+            raise CommandError('; '.join(exc.messages)) from exc
 
         group_name = ROLE_GROUPS.get(role)
         if group_name:
