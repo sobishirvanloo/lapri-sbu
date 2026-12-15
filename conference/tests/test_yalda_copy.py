@@ -93,6 +93,10 @@ class CreatorAdminFullEditTests(TestCase):
         changelist = self.client.get('/creator/admin/content/textgroup/')
         self.assertEqual(changelist.status_code, 200)
         festival = TextGroup.objects.get(area='festival')
+        change_page = self.client.get(f'/creator/admin/content/textgroup/{festival.pk}/change/')
+        self.assertEqual(change_page.status_code, 200)
+        self.assertContains(change_page, 'name="copy_title"')
+        self.assertContains(change_page, 'name="copy_cta"')
         resp = self.client.post(f'/creator/admin/content/textgroup/{festival.pk}/change/', {
             'copy_page_title': 'یلدای جدید',
             'copy_subtitle': '',

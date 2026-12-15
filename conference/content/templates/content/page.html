@@ -6,15 +6,17 @@
         {% include 'content/_backdrop.html' with item=page %}
         <div class="container">
             <div class="section-head">
-                <p class="section-kicker">صفحهٔ سایت</p>
+                {% if site_copy.public_chrome.page_kicker %}<p class="section-kicker">{{ site_copy.public_chrome.page_kicker }}</p>{% endif %}
                 <h1>{{ page.title }}</h1>
             </div>
             <div class="prose">
                 {{ page.body|safe }}
             </div>
+            {% if site_copy.public_chrome.page_back %}
             <p class="muted small">
-                <a href="{% url 'content:home' %}">← بازگشت به صفحهٔ اصلی</a>
+                <a href="{% url 'content:home' %}">{{ site_copy.public_chrome.page_back }}</a>
             </p>
+            {% endif %}
         </div>
     </section>
 {% endblock %}

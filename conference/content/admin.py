@@ -383,43 +383,53 @@ class TextGroupAdmin(AuditAdminMixin, admin.ModelAdmin):
 
         entries = ALL_COPY[obj.area][1]
         area = obj.area
+        current = obj.overrides or {}
 
-        class DynamicTextGroupForm(forms.ModelForm):
-            class Meta:
-                model = TextGroup
-                fields = ()
+        class Meta:
+            model = TextGroup
+            fields = ()
 
-            def __init__(self, *args, **form_kwargs):
-                super().__init__(*args, **form_kwargs)
-                current = self.instance.overrides or {}
-                for key, (label, default) in entries.items():
-                    required = (area, key) in REQUIRED_COPY
-                    initial = current.get(key, default) if key in current else default
-                    use_textarea = len(default) > 80 or '\n' in default or len(str(initial)) > 80
-                    help_text = f'پیش‌فرض: {default}'
-                    if not required:
-                        help_text += ' — برای حذف این نوشته از صفحه، فیلد را خالی بگذارید.'
-                    self.fields[f'copy_{key}'] = forms.CharField(
-                        label=label,
-                        required=required,
-                        initial=initial,
-                        help_text=help_text,
-                        widget=forms.Textarea(attrs={'rows': 2, 'class': 'vLargeTextField'}) if use_textarea else forms.TextInput(attrs={'class': 'vTextField'}),
-                    )
+        def __init__(self, *args, **form_kwargs):
+            super(self.__class__, self).__init__(*args, **form_kwargs)
+            inst_overrides = self.instance.overrides or {}
+            for key, (_label, default) in entries.items():
+                self.initial[f'copy_{key}'] = (
+                    inst_overrides.get(key, default) if key in inst_overrides else default
+                )
 
-            def save(self, commit=True):
-                instance = super().save(commit=False)
-                overrides = {}
-                for key, (_label, default) in entries.items():
-                    value = self.cleaned_data.get(f'copy_{key}', '')
-                    if value != default:
-                        overrides[key] = value
-                instance.overrides = overrides
-                if commit:
-                    instance.save()
-                return instance
+        def save(self, commit=True):
+            instance = super(self.__class__, self).save(commit=False)
+            overrides = {}
+            for key, (_label, default) in entries.items():
+                value = self.cleaned_data.get(f'copy_{key}', '')
+                if value != default:
+                    overrides[key] = value
+            instance.overrides = overrides
+            if commit:
+                instance.save()
+            return instance
 
-        return DynamicTextGroupForm
+        attrs = {'Meta': Meta, '__init__': __init__, 'save': save}
+        for key, (label, default) in entries.items():
+            required = (area, key) in REQUIRED_COPY
+            initial = current.get(key, default) if key in current else default
+            use_textarea = len(default) > 80 or '\n' in default or len(str(initial)) > 80
+            help_text = f'پیش‌فرض: {default}'
+            if not required:
+                help_text += ' — برای حذف این نوشته از صفحه، فیلد را خالی بگذارید.'
+            attrs[f'copy_{key}'] = forms.CharField(
+                label=label,
+                required=required,
+                initial=initial,
+                help_text=help_text,
+                widget=(
+                    forms.Textarea(attrs={'rows': 2, 'class': 'vLargeTextField'})
+                    if use_textarea
+                    else forms.TextInput(attrs={'class': 'vTextField'})
+                ),
+            )
+
+        return type('DynamicTextGroupForm', (forms.ModelForm,), attrs)
 
     @admin.action(description='بازنشانی متن‌های انتخاب‌شده به پیش‌فرض')
     def reset_to_defaults(self, request, queryset):
