@@ -41,3 +41,19 @@ for (const schedule of document.querySelectorAll('.schedule')) {
     new ResizeObserver(update).observe(schedule);
     update();
 }
+
+const banner = document.querySelector('.banner');
+if (banner && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const picture = banner.querySelector('picture');
+    const fade = () => {
+        const progress = Math.min(scrollY / Math.max(banner.offsetHeight, 1), 1);
+        banner.style.opacity = String(1 - progress);
+        if (picture) picture.style.transform = `scale(${1 + progress * 0.08})`;
+    };
+    addEventListener('scroll', fade, {passive: true});
+    fade();
+    banner.querySelector('a')?.addEventListener('click', event => {
+        event.preventDefault();
+        document.getElementById('main')?.scrollIntoView({behavior: 'smooth'});
+    });
+}
