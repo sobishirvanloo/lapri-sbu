@@ -50,6 +50,10 @@
 <p class="muted">
     {{ request.user.display_name }} گرامی، مقالات تخصیص‌یافته به شما در دو بخش زیر آمده است.
 </p>
+<p class="actions" style="margin-bottom: 12px;">
+    <a class="btn btn-secondary" href="?export=csv">خروجی CSV داوری‌های من</a>
+    <a class="btn btn-secondary" href="?export=pdf">خروجی PDF داوری‌های من</a>
+</p>
 <section class="panel">
     <h2 class="panel-title">ارائه‌های شفاهی <span class="count">{{ oral_assignments|length }}</span></h2>
     {% include "reviewer/_assignment_table.html" with assignments=oral_assignments kind="oral" empty_text="ارائه‌ی شفاهی به شما تخصیص نیافته است." %}

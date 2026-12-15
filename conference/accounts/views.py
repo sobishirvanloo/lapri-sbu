@@ -346,6 +346,15 @@ class ReviewerDashboardView(RoleRequiredMixin, TemplateView):
     allow_superuser = True
     login_url = "/reviewer/login/"
 
+    def get(self, request, *args, **kwargs):
+        export_fmt = request.GET.get("export")
+        if export_fmt in ("csv", "pdf") and not request.user.is_reviewer_admin:
+            from reviews.services import export_reviewer_assignments, reviewer_assignments
+
+            assignments = reviewer_assignments(request.user)
+            return export_reviewer_assignments(request, assignments, export_fmt)
+        return super().get(request, *args, **kwargs)
+
     def get_context_data(self, **kwargs):
         from reviews.services import reviewer_assignments
 

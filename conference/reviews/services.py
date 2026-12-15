@@ -98,6 +98,67 @@ def reviewer_assignments(reviewer, *, kind=None):
     return qs.order_by("paper__kind", "paper__code")
 
 
+def export_reviewer_assignments(request, assignments, export_fmt, *, kind=None):
+    """Build a CSV or PDF export for a single reviewer's own assignments."""
+    from accounts.templatetags.fa import jdate
+    from audit.exports import csv_response, pdf_response
+    from audit.models import AuditLog
+    from audit.utils import log_event
+
+    headers = [
+        "کد مقاله",
+        "عنوان مقاله",
+        "نوع ارائه",
+        "حوزه",
+        "ارائه‌دهنده",
+        "وضعیت داوری",
+        "امتیاز سخنران",
+        "امتیاز قابلیت انتشار",
+        "امتیاز کل",
+        "قابلیت انتشار",
+        "ارزیابی نهایی",
+        "زمان ثبت نهایی",
+    ]
+    rows = []
+    for assignment in assignments:
+        paper = assignment.paper
+        review = getattr(assignment, "review", None)
+        totals = review.totals() if review else {"speaker": "", "publishability": "", "total": ""}
+        status_label = review.get_status_display() if review else "شروع نشده"
+        rows.append([
+            paper.code,
+            paper.title,
+            paper.get_kind_display(),
+            paper.field,
+            paper.presenter_name,
+            status_label,
+            totals["speaker"] if totals["speaker"] is not None else "—",
+            totals["publishability"] if totals["publishability"] is not None else "—",
+            totals["total"] if totals["total"] != "" else "—",
+            review.get_publishability_display() if review and review.publishability else "—",
+            review.get_standing_display() if review and review.standing else "—",
+            jdate(review.finalized_at, "%Y/%m/%d") if review and review.finalized_at else "—",
+        ])
+
+    log_event(
+        event=AuditLog.Event.EXPORT,
+        area="reviewer",
+        user=request.user,
+        request=request,
+        object_repr=f"reviewer own reviews ({kind or 'all'})",
+        details={"format": export_fmt, "rows": len(rows)},
+    )
+    suffix = kind or "all"
+    if export_fmt == "pdf":
+        title = "خروجی داوری‌های من"
+        if kind == "oral":
+            title += " — ارائه‌های شفاهی"
+        elif kind == "poster":
+            title += " — پوسترها"
+        return pdf_response(f"my-reviews-{suffix}.pdf", headers, rows, title=title)
+    return csv_response(f"my-reviews-{suffix}.csv", headers, rows)
+
+
 def lock_reviewer_access(reviewer_id, paper_field=None):
     """Serialize a review write with access changes, inside its transaction."""
     from accounts.models import User

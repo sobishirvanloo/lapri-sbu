@@ -14,5 +14,9 @@
 
 {% block content %}
 <h1 class="page-title">{{ kind_label }}</h1>
+<p class="actions" style="margin-bottom: 12px;">
+    <a class="btn btn-secondary" href="?export=csv">خروجی CSV</a>
+    <a class="btn btn-secondary" href="?export=pdf">خروجی PDF</a>
+</p>
 {% include "reviewer/_assignment_table.html" with assignments=assignments kind=kind empty_text="موردی برای نمایش وجود ندارد." %}
 {% endblock %}

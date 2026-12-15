@@ -9,7 +9,7 @@ from django.urls import path
 from accounts.models import User
 from admin_sites import reviewer_admin_site
 from audit.admin_mixins import AuditAdminMixin, CsvExportMixin
-from audit.exports import csv_response, xlsx_response
+from audit.exports import csv_response, pdf_response, xlsx_response
 from audit.models import AuditLog
 from audit.utils import log_event
 from reviews.models import Assignment, Criterion, Paper, Review, Score
@@ -404,7 +404,7 @@ class ReviewAdmin(AuditAdminMixin, CsvExportMixin, admin.ModelAdmin):
         data = paper_results(kind, field=field or None, hall=hall or None)
 
         export = request.GET.get("export")
-        if export in {"csv", "xlsx"}:
+        if export in {"csv", "xlsx", "pdf"}:
             headers = [
                 "رتبه",
                 "کد مقاله",
@@ -450,6 +450,9 @@ class ReviewAdmin(AuditAdminMixin, CsvExportMixin, admin.ModelAdmin):
             filename = f"results-{kind}.{export}"
             if export == "csv":
                 return csv_response(filename, headers, rows)
+            if export == "pdf":
+                title = "نتایج داوری — ارائه‌های شفاهی" if kind == "oral" else "نتایج داوری — پوسترها"
+                return pdf_response(filename, headers, rows, title=title)
             return xlsx_response(filename, headers, rows, sheet_title=f"results-{kind}")
 
         context = {

@@ -259,3 +259,62 @@ class RoleScopedUserPdfCsvExportTests(TestCase):
         self.client.force_login(self.creator_admin)
         self.assertEqual(self.client.get("/creator/admin/accounts/user/").status_code, 403)
         self.assertNotEqual(self.client.get("/student/admin/accounts/user/").status_code, 200)
+
+
+class ReviewExportScopeTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        seed()
+        cls.superadmin = User.objects.create_superuser(
+            username="root-rev-exp", password="StrongPass!123", email="root-rev@example.com"
+        )
+        cls.reviewer_admin = make_staff_admin("rev-admin-exp", User.Roles.REVIEWER_ADMIN, "reviewer_admins")
+        cls.rev_a = make_reviewer("rev-scope-a")
+        cls.rev_a.review_field = "لیزر"
+        cls.rev_a.save(update_fields=["review_field"])
+        cls.rev_b = make_reviewer("rev-scope-b")
+        cls.rev_b.review_field = "کوانتومی"
+        cls.rev_b.save(update_fields=["review_field"])
+        cls.p_laser = make_paper("EXP-LAS", kind="oral", field="لیزر")
+        cls.p_quantum = make_paper("EXP-QUA", kind="oral", field="کوانتومی")
+        cls.a_laser = Assignment.objects.create(reviewer=cls.rev_a, paper=cls.p_laser)
+        cls.a_quantum = Assignment.objects.create(reviewer=cls.rev_b, paper=cls.p_quantum)
+        cls.r_laser = Review.objects.create(assignment=cls.a_laser, status=Review.Status.FINAL)
+        cls.r_quantum = Review.objects.create(assignment=cls.a_quantum, status=Review.Status.FINAL)
+
+    def test_reviewer_exports_only_own_reviews_as_csv_and_pdf(self):
+        self.client.force_login(self.rev_a)
+        csv_resp = self.client.get("/reviewer/oral/", {"export": "csv"})
+        self.assertEqual(csv_resp.status_code, 200)
+        text = csv_resp.content.decode("utf-8-sig")
+        self.assertIn("EXP-LAS", text)
+        self.assertNotIn("EXP-QUA", text)
+
+        pdf_resp = self.client.get("/reviewer/", {"export": "pdf"})
+        self.assertEqual(pdf_resp.status_code, 200)
+        self.assertEqual(pdf_resp["Content-Type"], "application/pdf")
+        self.assertTrue(pdf_resp.content.startswith(b"%PDF-"))
+
+    def test_reviewer_admin_and_superadmin_export_all_reviews_as_csv_and_pdf(self):
+        ids = [str(self.r_laser.pk), str(self.r_quantum.pk)]
+        for actor in (self.reviewer_admin, self.superadmin):
+            self.client.force_login(actor)
+            csv_resp = self.client.post(
+                "/reviewer/admin/reviews/review/",
+                {"action": "export_csv", "_selected_action": ids},
+            )
+            self.assertEqual(csv_resp.status_code, 200)
+            text = csv_resp.content.decode("utf-8-sig")
+            self.assertIn("EXP-LAS", text)
+            self.assertIn("EXP-QUA", text)
+
+            pdf_resp = self.client.post(
+                "/reviewer/admin/reviews/review/",
+                {"action": "export_pdf", "_selected_action": ids},
+            )
+            self.assertEqual(pdf_resp.status_code, 200)
+            self.assertTrue(pdf_resp.content.startswith(b"%PDF-"))
+
+            results_pdf = self.client.get("/reviewer/admin/reviews/review/results/", {"kind": "oral", "export": "pdf"})
+            self.assertEqual(results_pdf.status_code, 200)
+            self.assertTrue(results_pdf.content.startswith(b"%PDF-"))

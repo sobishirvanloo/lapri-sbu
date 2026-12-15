@@ -11,7 +11,7 @@ from audit.models import AuditLog
 from audit.utils import log_event
 from reviews.forms import build_review_form
 from reviews.models import Assignment, Review
-from reviews.services import criteria_limits, reviewer_assignments
+from reviews.services import criteria_limits, export_reviewer_assignments, reviewer_assignments
 
 
 class ReviewerAreaMixin(RoleRequiredMixin):
@@ -34,6 +34,13 @@ def _assignment_for(request, pk, kind):
 class ReviewListView(ReviewerAreaMixin, TemplateView):
     template_name = "reviewer/review_list.html"
     kind = "oral"
+
+    def get(self, request, *args, **kwargs):
+        export_fmt = request.GET.get("export")
+        if export_fmt in ("csv", "pdf"):
+            assignments = reviewer_assignments(request.user, kind=self.kind)
+            return export_reviewer_assignments(request, assignments, export_fmt, kind=self.kind)
+        return super().get(request, *args, **kwargs)
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
