@@ -1,18 +1,18 @@
 <section id="program" class="wrap">
-    <h2>برنامه کلی کنفرانس</h2>
+    {% if site_copy.home_page.program_heading %}<h2>{{ site_copy.home_page.program_heading }}</h2>{% endif %}
     <div class="days">
         {% for name, block in days %}
         <article class="day-poster illustrated">
             <strong>{{ name }}</strong>
             {% include 'content/_block.html' %}
-            {% if not block %}<p>برنامهٔ این روز هنوز منتشر نشده است.</p>{% endif %}
+            {% if not block and site_copy.home_page.program_empty %}<p>{{ site_copy.home_page.program_empty }}</p>{% endif %}
         </article>
         {% endfor %}
     </div>
 </section>
 <section id="schedule" class="wrap">
     <div class="controls" hidden><button aria-label="اسلاید قبلی">→</button><button aria-label="اسلاید بعدی">←</button></div>
-    <h2>جدول زمان‌بندی</h2>
+    {% if site_copy.home_page.schedule_heading %}<h2>{{ site_copy.home_page.schedule_heading }}</h2>{% endif %}
     <div class="schedule" tabindex="0" role="region" aria-label="زمان‌بندی ارائه‌ها">
         {% for key, name, block, events in slides %}
         <article class="session-slide illustrated" data-category="{{ key }}">
@@ -26,7 +26,7 @@
                     {% if event.label %}<small>{{ event.label }}</small>{% endif %}
                 </div>
             {% empty %}
-                {% if not block %}<p>زمان ارائه‌ها هنوز اعلام نشده است.</p>{% endif %}
+                {% if not block and site_copy.home_page.schedule_empty %}<p>{{ site_copy.home_page.schedule_empty }}</p>{% endif %}
             {% endfor %}
         </article>
         {% endfor %}

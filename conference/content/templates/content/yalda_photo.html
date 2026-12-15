@@ -2,17 +2,21 @@
   {% include 'content/_backdrop.html' with item=section %}
   <div class="max-w-7xl mx-auto px-4 sm:px-8 space-y-10">
 
-    <!-- سربرگ بخش {{ award }} -->
+    <!-- سربرگ بخش عکاسی -->
     <div class="flex flex-wrap items-center justify-between gap-4 border-b border-[#003566] pb-6">
+      {% if section.eyebrow or section.title or section.description %}
       <div>
+        {% if section.eyebrow %}
         <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full award-badge border award-border-50 text-award text-xs font-extrabold mb-2">
           <span>{{ section.eyebrow }}</span>
         </div>
-        <h2 class="text-2xl sm:text-3xl font-extrabold text-award">{{ section.title }}</h2>
-        <p class="text-xs sm:text-sm text-slate-300 mt-1.5">{{ section.description }}</p>
+        {% endif %}
+        {% if section.title %}<h2 class="text-2xl sm:text-3xl font-extrabold text-award">{{ section.title }}</h2>{% endif %}
+        {% if section.description %}<p class="text-xs sm:text-sm text-slate-300 mt-1.5">{{ section.description }}</p>{% endif %}
       </div>
+      {% endif %}
       <div class="px-4 py-2.5 rounded-2xl bg-[#001D3D] border border-[#003566] text-xs font-bold text-slate-200">
-        مجموع آراء ثبت‌شده: <span id="{{ section.key }}-total-votes" class="text-award font-extrabold text-sm mx-1">{{ section.total_votes|default:0 }}</span> رأی
+        {{ section.words.total_label }} <span id="{{ section.key }}-total-votes" class="text-award font-extrabold text-sm mx-1">{{ section.total_votes|default:0 }}</span> {{ section.words.vote_unit }}
       </div>
     </div>
 
@@ -22,9 +26,11 @@
       <!-- ستون راست (۵ ستون): جایگاه پوستر آماده شده مسابقه -->
       <div class="lg:col-span-5 bg-[#001D3D] rounded-3xl border-2 award-border-50 p-5 sm:p-6 flex flex-col justify-between shadow-xl">
         <div>
+          {% if section.words.poster_title %}
           <div class="flex items-center justify-between mb-3">
-            <span class="text-xs font-extrabold text-award">پوستر رسمی مسابقه {{ award }}</span>
+            <span class="text-xs font-extrabold text-award">{{ section.words.poster_title }}</span>
           </div>
+          {% endif %}
 
           <!-- قاب نمایش پوستر آماده (با امکان بارگذاری فایل پوستر آماده در سایت) -->
           <div id="{{ section.key }}-poster-frame" class="relative w-full aspect-[3/4] rounded-2xl poster-placeholder-pattern border-2 border-dashed award-border-60 overflow-hidden flex flex-col items-center justify-between p-6 text-center group">
@@ -33,10 +39,12 @@
               <img id="{{ section.key }}-poster-img" loading="lazy" src="{{ section.poster.url }}" alt="{{ section.title }}" class="w-full h-full object-contain">
             </button>
             {% else %}
+            {% if section.words.poster_badge or section.words.poster_call %}
             <div class="relative z-0 w-full flex justify-between items-center text-[10px] text-award font-bold">
-              <span>ویژه یلدای کوانتومی</span>
-              <span>فراخوان عکاسی</span>
+              {% if section.words.poster_badge %}<span>{{ section.words.poster_badge }}</span>{% endif %}
+              {% if section.words.poster_call %}<span>{{ section.words.poster_call }}</span>{% endif %}
             </div>
+            {% endif %}
 
             <div class="relative z-0 my-auto flex flex-col items-center">
     <svg class="w-20 h-20 sm:w-24 sm:h-24 mb-2" viewBox="0 0 120 120" fill="none">
@@ -48,9 +56,9 @@
       <circle cx="24" cy="48" r="3.5" fill="#10B981" />
       <circle cx="96" cy="80" r="3.5" fill="#FFD60A" />
     </svg>
-              <h3 class="text-lg font-extrabold text-award mb-1">{{ section.title }}</h3>
+              {% if section.title %}<h3 class="text-lg font-extrabold text-award mb-1">{{ section.title }}</h3>{% endif %}
             </div>
-            <span class="text-xs text-slate-300">جشنواره یلدای کوانتومی</span>
+            {% if section.words.poster_footer %}<span class="text-xs text-slate-300">{{ section.words.poster_footer }}</span>{% endif %}
             {% endif %}
           </div>
         </div>
@@ -59,80 +67,52 @@
       <!-- ستون چپ (۷ ستون): فرم آپلود عکس توسط کاربر -->
       <div class="lg:col-span-7 bg-[#001D3D] rounded-3xl border border-[#003566] p-5 sm:p-7 flex flex-col justify-between shadow-xl">
         <div>
+          {% if section.words.upload_title or section.submissions_open and not section.mine and section.words.instant %}
           <div class="flex flex-wrap gap-2 items-center justify-between mb-2">
-            <h3 class="text-lg sm:text-xl font-extrabold text-white">ارسال و آپلود عکس در بخش {{ award }}</h3>
-            {% if section.submissions_open and not section.mine %}
-            <span class="text-[#10B981] text-[11px] font-bold">انتشار آنی در نظرسنجی</span>
+            {% if section.words.upload_title %}<h3 class="text-lg sm:text-xl font-extrabold text-white">{{ section.words.upload_title }}</h3>{% endif %}
+            {% if section.submissions_open and not section.mine and section.words.instant %}
+            <span class="text-[#10B981] text-[11px] font-bold">{{ section.words.instant }}</span>
             {% endif %}
           </div>
+          {% endif %}
           {% if section.mine %}
           {% with entry=section.mine %}
           <div class="space-y-4 mt-5">
-            <h4 class="font-bold">اثر شما: {{ entry.title }}</h4>
+            <h4 class="font-bold">{{ section.words.mine }} {{ entry.title }}</h4>
             {% if entry.is_visible %}
             <button type="button" data-zoom class="w-full cursor-zoom-in">
               <img class="w-full max-h-80 object-contain rounded-2xl" src="{% url 'content:yalda_image' entry.pk %}" alt="{{ entry.title }}">
             </button>
-            {% include 'content/yalda_share.html' %}{% else %}<p>این اثر در گالری عمومی نمایش داده نمی‌شود.</p>{% endif %}
+            {% include 'content/yalda_share.html' %}
+            {% elif section.words.hidden_work %}
+            <p>{{ section.words.hidden_work }}</p>
+            {% endif %}
             {% if section.submissions_open and can_participate %}
-            <p class="text-sm">برای ارسال اثر جدید، ابتدا عکس فعلی را حذف کنید.</p>
-            <form method="post" data-delete action="{% url 'content:yalda_delete' section.key entry.pk %}">
+            {% if section.words.replace_hint %}<p class="text-sm">{{ section.words.replace_hint }}</p>{% endif %}
+            <form method="post" data-delete data-confirm="{{ section.words.delete_confirm }}" action="{% url 'content:yalda_delete' section.key entry.pk %}">
               {% csrf_token %}
-              <button class="px-5 rounded-xl bg-[#D90429] font-bold">حذف اثر</button>
+              <button class="px-5 rounded-xl bg-[#D90429] font-bold">{{ section.words.delete }}</button>
             </form>
             {% endif %}
           </div>
           {% endwith %}
           {% elif not section.submissions_open %}
-          <p>مهلت ارسال آثار به پایان رسیده است.</p>
+          {% if section.words.closed %}<p>{{ section.words.closed }}</p>{% endif %}
           {% else %}
-          <p class="text-xs sm:text-sm text-slate-300 my-5">در این بخش یک عکس تا ۴ مگابایت بفرستید. نام عکاس و اطلاعات اثر همراه عکس در گالری عمومی نمایش داده می‌شود.</p>
+          {% if section.words.instructions %}<p class="text-xs sm:text-sm text-slate-300 my-5">{{ section.words.instructions }}</p>{% endif %}
           <form method="post" action="{% url 'content:yalda_upload' section.key %}" enctype="multipart/form-data">
             {% csrf_token %}
-            <fieldset{% if not can_participate %} disabled{% endif %} class="space-y-4" aria-label="ارسال اثر {{ award }}">
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label for="{{ section.key }}-author-input" class="block text-xs font-bold text-slate-200 mb-1.5">نام و نام‌خانوادگی عکاس</label>
-                <input id="{{ section.key }}-author-input" readonly value="{% if can_participate %}{{ request.user.get_full_name|default:'شرکت‌کننده' }}{% endif %}" placeholder="نام ثبت‌شده در حساب کاربری" class="w-full h-11 px-4 rounded-xl bg-[#003566] text-xs sm:text-sm text-white placeholder-slate-400">
-              </div>
-              <div>
-                <label for="{{ section.key }}-org-input" class="block text-xs font-bold text-slate-200 mb-1.5">دانشگاه یا {% if section.key == 'golden' %}تیم پژوهشی{% else %}رشته تحصیلی{% endif %}</label>
-                <input id="{{ section.key }}-org-input" name="organization" maxlength="150" placeholder="{% if section.key == 'golden' %}مثال: دانشکده فیزیک{% else %}مثال: مهندسی فوتونیک{% endif %}" class="w-full h-11 px-4 rounded-xl bg-[#003566] border border-[#003566] text-xs sm:text-sm text-white placeholder-slate-400">
-              </div>
-            </div>
-            <div>
-              <label for="{{ section.key }}-title-input" class="block text-xs font-bold text-slate-200 mb-1.5">عنوان اثر عکاسی</label>
-              <input name="title" maxlength="160" id="{{ section.key }}-title-input" type="text" required placeholder="{% if section.key == 'golden' %}مثال: تداخل پرتو لیزر در منشور کوارتز{% else %}مثال: انار درخشان در طیف سرخ ۶۵۰ نانومتر{% endif %}" class="w-full h-11 px-4 rounded-xl bg-[#003566] border border-[#003566] focus:border-highlight focus:outline-none text-xs sm:text-sm text-white placeholder-slate-400" />
-            </div>
-            <div>
-              <label for="{{ section.key }}-desc-input" class="block text-xs font-bold text-slate-200 mb-1.5">توضیح کوتاه {% if section.key == 'golden' %}علمی {% endif %}درباره عکس</label>
-              <textarea id="{{ section.key }}-desc-input" name="description" rows="2" maxlength="500" placeholder="{% if section.key == 'golden' %}شرح کوتاهی از پدیده ثبت‌شده یا شرایط عکاسی بنویسید…{% else %}ایده و داستان پشت این عکس یلدایی را بنویسید…{% endif %}" class="w-full p-3.5 rounded-xl bg-[#003566] border border-[#003566] text-xs sm:text-sm text-white placeholder-slate-400"></textarea>
-            </div>
-            <!-- ناحیه انتخاب و پیش‌نمایش زنده فایل تصویر کاربر -->
-            <div>
-              <label for="{{ section.key }}-file-input" class="block text-xs font-bold text-slate-200 mb-1.5">انتخاب فایل تصویر (JPG / PNG / WebP)</label>
-              <label for="{{ section.key }}-file-input" class="relative flex flex-col items-center justify-center w-full h-40 rounded-2xl bg-[#000814] border-2 border-dashed award-border-60 hover:border-highlight cursor-pointer overflow-hidden transition">
-                <img id="{{ section.key }}-upload-preview" alt="پیش‌نمایش عکس" class="hidden absolute inset-0 w-full h-full object-contain" />
-                <div id="{{ section.key }}-upload-placeholder" class="flex flex-col items-center text-center p-4">
-                  <svg class="w-8 h-8 text-award mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
-                  </svg>
-                  <span class="text-xs font-extrabold text-white">برای انتخاب عکس کلیک کنید</span>
-                  <span class="text-[11px] text-slate-400 mt-1">پس از انتخاب، پیش‌نمایش تصویر نمایش داده می‌شود</span>
-                </div>
-                <input id="{{ section.key }}-file-input" name="image" type="file" accept="image/jpeg,image/png,image/webp" required class="sr-only">
-              </label>
-            </div>
-
+            <fieldset{% if not can_participate %} disabled{% endif %} class="space-y-4" data-image-error="{{ section.words.invalid_image }}" aria-label="{{ section.words.form_label }}">
+              {% include 'content/yalda_inputs.html' %}
             {% if can_participate %}
             <button type="submit" class="w-full py-3.5 rounded-xl award-button text-xs sm:text-sm font-extrabold shadow-lg transition cursor-pointer">
-              ثبت و انتشار عکس در نظرسنجی {{ award }}
+              {{ section.words.submit }}
             </button>
             {% endif %}
             </fieldset>
           </form>
           {% if not can_participate %}
-          <p class="my-5 text-sm">برای ارسال عکس وارد حساب کاربری خود شوید.</p>
+          {% if section.words.login_prompt %}<p class="my-5 text-sm">{{ section.words.login_prompt }}</p>{% endif %}
           {% include 'content/yalda_login.html' %}
           {% endif %}
           {% endif %}
@@ -141,27 +121,35 @@
 
     </div>
 
-    <!-- ردیف دوم: نمایش ۳ پروفایل برتر جایزه {{ award }} -->
+    <!-- ردیف دوم: نمایش برترین‌ها -->
     <div class="bg-[#001D3D]/60 rounded-3xl border border-[#003566] p-5 sm:p-7">
+      {% if section.words.leaders_title or section.words.leaders_badge %}
       <div class="flex flex-wrap items-center justify-between gap-2 mb-6">
+        {% if section.words.leaders_title %}
         <div>
-          <h3 class="text-base sm:text-lg font-extrabold text-award">۳ پروفایل برتر بخش جایزه {{ award }}</h3>
+          <h3 class="text-base sm:text-lg font-extrabold text-award">{{ section.words.leaders_title }}</h3>
         </div>
-        <span class="px-3 py-1 rounded-full bg-[#000814] border award-border-40 text-[11px] font-bold text-award">Top 3 Leaderboard</span>
+        {% endif %}
+        {% if section.words.leaders_badge %}<span class="px-3 py-1 rounded-full bg-[#000814] border award-border-40 text-[11px] font-bold text-award">{{ section.words.leaders_badge }}</span>{% endif %}
       </div>
+      {% endif %}
       <div id="{{ section.key }}-top3-grid" class="grid grid-cols-1 md:grid-cols-3 gap-5">{% include 'content/yalda_leaders.html' %}</div>
     </div>
 
-    <!-- دکمه انتقال به صفحه مجزای گالری و نظرسنجی مردمی ({{ award }}) -->
+    <!-- انتقال به گالری و نظرسنجی مردمی -->
     <div class="rounded-3xl bg-gradient-to-l from-[#001D3D] award-gradient to-[#001D3D] border-2 award-border-50 p-6 sm:p-8 flex flex-col md:flex-row items-center justify-between gap-6 shadow-2xl">
+      {% if section.words.gallery_title or section.words.gallery_hint %}
       <div class="text-center md:text-right">
-        <h3 class="text-lg sm:text-xl font-extrabold text-award">گالری آثار و نظرسنجی مردمی جایزه {{ award }}</h3>
+        {% if section.words.gallery_title %}<h3 class="text-lg sm:text-xl font-extrabold text-award">{{ section.words.gallery_title }}</h3>{% endif %}
+        {% if section.words.gallery_hint %}
         <p class="text-xs sm:text-sm text-slate-300 mt-1.5">
-          تمام عکس‌های ارسالی شرکت‌کنندگان را در صفحه اختصاصی گالری مشاهده کنید و به آثار برگزیده خود رأی دهید.
+          {{ section.words.gallery_hint }}
         </p>
+        {% endif %}
       </div>
+      {% endif %}
       <a href="{% url 'content:yalda_gallery' section.key %}" class="w-full md:w-auto shrink-0 px-7 py-4 rounded-2xl award-button text-xs sm:text-sm font-extrabold shadow-xl transition flex items-center justify-center gap-3 cursor-pointer ">
-        <span>ورود به صفحه گالری و نظرسنجی {{ award }}</span>
+        <span>{{ section.words.gallery_link }}</span>
         <span class="text-base">←</span>
       </a>
     </div>

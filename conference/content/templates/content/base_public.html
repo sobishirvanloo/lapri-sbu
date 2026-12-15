@@ -20,15 +20,15 @@
         <nav aria-label="منوی اصلی">
             {% include 'content/_menu.html' %}
             <details class="navigation">
-                <summary><span class="wide">بیشتر</span><span class="compact">☰ منو</span></summary>
+                <summary><span class="wide">{{ site_copy.public_chrome.nav_more }}</span><span class="compact">{{ site_copy.public_chrome.nav_menu }}</span></summary>
                 <div class="dropdown">
                     <div class="compact mobile-program">{% include 'content/_menu.html' %}</div>
-                    <a href="{{ prefix }}#dates">تاریخ‌های مهم</a>
-                    {% if people_pages %}<a href="{{ prefix }}#people">افراد</a>{% endif %}
-                    <a href="{{ prefix }}#about">دربارهٔ کنفرانس</a>
-                    <a href="{{ prefix }}#topics">محورهای علمی</a>
+                    {% if site_copy.public_chrome.nav_dates %}<a href="{{ prefix }}#dates">{{ site_copy.public_chrome.nav_dates }}</a>{% endif %}
+                    {% if people_pages and site_copy.public_chrome.nav_people %}<a href="{{ prefix }}#people">{{ site_copy.public_chrome.nav_people }}</a>{% endif %}
+                    {% if site_copy.public_chrome.nav_about %}<a href="{{ prefix }}#about">{{ site_copy.public_chrome.nav_about }}</a>{% endif %}
+                    {% if site_copy.public_chrome.nav_topics %}<a href="{{ prefix }}#topics">{{ site_copy.public_chrome.nav_topics }}</a>{% endif %}
                     {% for item in nav_pages %}<a href="{{ item.get_absolute_url }}">{{ item.menu_label }}</a>{% endfor %}
-                    <a href="{{ prefix }}#contact">ارتباط با ما</a>
+                    {% if site_copy.public_chrome.nav_contact %}<a href="{{ prefix }}#contact">{{ site_copy.public_chrome.nav_contact }}</a>{% endif %}
                 </div>
             </details>
         </nav>
@@ -38,8 +38,8 @@
 {% block banner %}{% endblock %}
 <main id="main">{% block content %}{% endblock %}</main>
 <footer><div class="wrap">
-    <a class="link" href="#top">بازگشت به بالا ↑</a>
-    <a class="link" href="#portals">ورود به پنل‌ها</a>
+    {% if site_copy.public_chrome.footer_top %}<a class="link" href="#top">{{ site_copy.public_chrome.footer_top }}</a>{% endif %}
+    {% if site_copy.public_chrome.footer_portals %}<a class="link" href="#portals">{{ site_copy.public_chrome.footer_portals }}</a>{% endif %}
     <p>{{ site_settings.footer_note }}</p>
 </div></footer>
 

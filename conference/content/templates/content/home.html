@@ -5,7 +5,7 @@
         <source media="(max-width: 700px) and (orientation: portrait)" srcset="/assets/img/final_banner_mobile.jpeg" width="1344" height="2986">
         <img src="/assets/img/final_banner_desktop.jpeg" width="2720" height="1530" fetchpriority="high" alt="ICOP 2026 · دانشگاه شهید بهشتی">
     </picture>
-    <a class="gold" href="#main">ورود به صفحه همایش <span aria-hidden="true">↓</span></a>
+    {% if site_copy.home_page.banner_cta %}<a class="gold" href="#main">{{ site_copy.home_page.banner_cta }} <span aria-hidden="true">↓</span></a>{% endif %}
 </div>
 {% endblock %}
 {% block content %}
@@ -18,8 +18,8 @@
             <p>{{ site_settings.hero_lead }}</p>
         </div>
         <div>
-            <strong>زمان برگزاری</strong><p>{{ site_settings.event_date_text }}</p>
-            <strong>محل برگزاری</strong><p>{{ site_settings.venue }}</p>
+            {% if site_copy.home_page.event_date_label %}<strong>{{ site_copy.home_page.event_date_label }}</strong>{% endif %}<p>{{ site_settings.event_date_text }}</p>
+            {% if site_copy.home_page.venue_label %}<strong>{{ site_copy.home_page.venue_label }}</strong>{% endif %}<p>{{ site_settings.venue }}</p>
 
         </div>
     </section>
@@ -38,7 +38,7 @@
     </div></section>
     {% if people_pages %}
         <section id="people" class="wrap">
-            <h2>افراد و ارکان علمی</h2>
+            {% if site_copy.home_page.people_heading %}<h2>{{ site_copy.home_page.people_heading }}</h2>{% endif %}
             {% for item in people_pages %}<a class="link" href="{{ item.get_absolute_url }}">{{ item.menu_label }} ←</a>{% endfor %}
         </section>
     {% endif %}
@@ -54,18 +54,18 @@
         {% endfor %}
     </div></section>
     {% if featured_files %}
-    <section class="wrap"><h2>فایل‌های کنفرانس</h2><div class="days">
+    <section class="wrap">{% if site_copy.home_page.files_heading %}<h2>{{ site_copy.home_page.files_heading }}</h2>{% endif %}<div class="days">
         {% for item in featured_files %}
         <article class="illustrated">{% include 'content/_backdrop.html' %}<a class="link" href="{{ item.file.url }}">{{ item.title }} ←</a><p>{{ item.description }}</p></article>
         {% endfor %}
     </div></section>
     {% endif %}
     <section id="contact" class="wrap split">
-        <div><strong>ارتباط با ما</strong><h2>{{ site_settings.footer_text }}</h2></div>
+        <div>{% if site_copy.home_page.contact_kicker %}<strong>{{ site_copy.home_page.contact_kicker }}</strong>{% endif %}<h2>{{ site_settings.footer_text }}</h2></div>
         <div>
             {% if site_settings.contact_email %}<a class="link" dir="ltr" href="mailto:{{ site_settings.contact_email }}">{{ site_settings.contact_email }}</a>{% endif %}
             {% if site_settings.contact_phone %}<a class="link" dir="ltr" href="tel:{{ site_settings.contact_phone }}">{{ site_settings.contact_phone }}</a>{% endif %}
-            {% if not site_settings.contact_email and not site_settings.contact_phone %}<p>راه‌های تماس هنوز منتشر نشده‌اند.</p>{% endif %}
+            {% if not site_settings.contact_email and not site_settings.contact_phone and site_copy.home_page.contact_empty %}<p>{{ site_copy.home_page.contact_empty }}</p>{% endif %}
         </div>
     </section>
 {% endblock %}

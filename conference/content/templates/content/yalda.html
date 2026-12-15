@@ -1,9 +1,9 @@
 {% extends 'content/base_public.html' %}
-{% block title %}{{ yalda_event.title|default:'یلدای کوانتومی' }} | {{ site_settings.short_title }}{% endblock %}
+{% block title %}{% if yalda_event.title or copy.festival.page_title %}{{ yalda_event.title|default:copy.festival.page_title }} | {% endif %}{{ site_settings.short_title }}{% endblock %}
 {% block extra_head %}
 <link rel="stylesheet" href="/assets/css/yalda-utilities.css">
 <link rel="stylesheet" href="/assets/css/yalda.css?v=2">
-<script defer src="/assets/js/yalda.js"></script>
+<script defer src="/assets/js/yalda.js?v=2"></script>
 {% endblock %}
 {% block content %}
 <div id="yalda" dir="rtl">
@@ -21,20 +21,26 @@
     </div>
 
     <div class="hero-heading relative z-10 w-full max-w-4xl mx-auto flex flex-col items-center text-center px-3">
+      {% if yalda_event.subtitle or copy.festival.subtitle %}
       <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#001D3D]/90 border border-[#003566] text-xs font-extrabold text-[#FF4D6D] shadow-lg">
         <span class="w-2 h-2 rounded-full bg-[#D90429] animate-pulse"></span>
-        <span>{{ yalda_event.subtitle|default:"انجمن علمی فیزیک و فناوری‌های کوانتومی" }}</span>
+        <span>{{ yalda_event.subtitle|default:copy.festival.subtitle }}</span>
       </div>
+      {% endif %}
+      {% if yalda_event.title or copy.festival.title %}
       <h1 class="text-3xl sm:text-5xl lg:text-6xl font-extrabold text-transparent bg-clip-text bg-gradient-to-l from-[#FFD60A] via-[#FF4D6D] to-[#D90429] leading-tight mt-3">
-        {{ yalda_event.title|default:'جشنواره علمی یلدای کوانتومی' }}
+        {{ yalda_event.title|default:copy.festival.title }}
       </h1>
+      {% endif %}
+      {% if yalda_event.body or copy.festival.body %}
       <p class="text-xs sm:text-base text-slate-200 max-w-2xl leading-relaxed mb-2">
-        {{ yalda_event.body|default:'رقابت‌های عکاسی علمی (فوتون طلایی و فوتون یلدایی)، مسابقات هیجان‌انگیز شطرنج نوری و چالش نوآوری در بلندترین شب سال'|linebreaksbr }}
+        {{ yalda_event.body|default:copy.festival.body|linebreaksbr }}
       </p>
+      {% endif %}
     </div>
     <div class="relative z-10 pb-2 flex flex-col items-center gap-2">
       <a href="#view-home" class="group px-6 sm:px-8 py-3 sm:py-3.5 rounded-2xl bg-[#D90429] hover:bg-[#FF4D6D] text-white text-xs sm:text-sm font-extrabold shadow-2xl transition-all flex items-center gap-3 cursor-pointer crimson-glow">
-        <span>ورود به مسابقات و رأی‌گیری</span>
+        <span>{{ copy.festival.cta }}</span>
         <span class="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-[#000814]/40 text-white flex items-center justify-center font-extrabold animate-scroll-hint">↓</span>
       </a>
     </div>
@@ -42,10 +48,8 @@
   </section>
   <div id="view-home" class="relative bg-[#000814] border-t border-[#003566] shadow-[0_-24px_60px_rgba(0,8,20,0.95)]">
     {% for section in sections %}
-    {% if section.key == 'golden' %}
-      {% include 'content/yalda_photo.html' with award='فوتون طلایی' %}
-    {% elif section.key == 'yalda' %}
-      {% include 'content/yalda_photo.html' with award='فوتون یلدایی' %}
+    {% if section.key == 'golden' or section.key == 'yalda' %}
+      {% include 'content/yalda_photo.html' %}
     {% elif section.key == 'chess' %}
     <section id="optical-chess-section" class="py-14 sm:py-20 border-b-2 border-[#003566] bg-[#000814]">
       {% include 'content/_backdrop.html' with item=section %}
@@ -55,38 +59,52 @@
 
           <!-- توضیحات و دکمه ورود به صفحه مجزای شطرنج نوری -->
           <div class="lg:col-span-7 space-y-5">
+            {% if section.eyebrow %}
             <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#10B981]/15 border border-[#10B981]/50 text-[#10B981] text-xs font-extrabold">
               <span>{{ section.eyebrow }}</span>
             </div>
+            {% endif %}
 
+            {% if section.title %}
             <h2 class="text-2xl sm:text-3xl font-extrabold text-white">
               {% if section.title == 'مسابقه شطرنج نوری (Optical Chess)' %}
-              مسابقه <span class="text-[#10B981]">شطرنج نوری</span> (Optical Chess)
+              {% with words=section.title.split %}{{ words.0 }} <span class="text-[#10B981]">{{ words|slice:"1:3"|join:" " }}</span> {{ words|slice:"3:"|join:" " }}{% endwith %}
               {% else %}{{ section.title }}{% endif %}
             </h2>
+            {% endif %}
 
+            {% if section.description %}
             <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
               {{ section.description }}
             </p>
+            {% endif %}
 
+            {% if section.words.round_title or section.words.round_text or section.words.tools_title or section.words.tools_text or section.words.final_title or section.words.final_text %}
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5 pt-1">
+              {% if section.words.round_title or section.words.round_text %}
               <div class="p-4 rounded-2xl bg-[#001D3D] border border-[#003566]">
-                <div class="text-xs font-extrabold text-[#10B981] mb-1">مرحله مقدماتی</div>
-                <div class="text-[11px] text-slate-300">رقابت حذفی سریع با زمان ۱۰ دقیقه برای هر بازیکن</div>
+                {% if section.words.round_title %}<div class="text-xs font-extrabold text-[#10B981] mb-1">{{ section.words.round_title }}</div>{% endif %}
+                {% if section.words.round_text %}<div class="text-[11px] text-slate-300">{{ section.words.round_text }}</div>{% endif %}
               </div>
+              {% endif %}
+              {% if section.words.tools_title or section.words.tools_text %}
               <div class="p-4 rounded-2xl bg-[#001D3D] border border-[#003566]">
-                <div class="text-xs font-extrabold text-[#FFD60A] mb-1">ابزارهای نوری</div>
-                <div class="text-[11px] text-slate-300">آینه تخت، آینه نیمه‌شفاف و سپر جاذب فوتون</div>
+                {% if section.words.tools_title %}<div class="text-xs font-extrabold text-[#FFD60A] mb-1">{{ section.words.tools_title }}</div>{% endif %}
+                {% if section.words.tools_text %}<div class="text-[11px] text-slate-300">{{ section.words.tools_text }}</div>{% endif %}
               </div>
+              {% endif %}
+              {% if section.words.final_title or section.words.final_text %}
               <div class="p-4 rounded-2xl bg-[#001D3D] border border-[#003566]">
-                <div class="text-xs font-extrabold text-[#FF4D6D] mb-1">فینال شب یلدا</div>
-                <div class="text-[11px] text-slate-300">برگزاری زنده روی نمایشگر اصلی تالار همایش</div>
+                {% if section.words.final_title %}<div class="text-xs font-extrabold text-[#FF4D6D] mb-1">{{ section.words.final_title }}</div>{% endif %}
+                {% if section.words.final_text %}<div class="text-[11px] text-slate-300">{{ section.words.final_text }}</div>{% endif %}
               </div>
+              {% endif %}
             </div>
+            {% endif %}
 
             <div class="pt-2">
               <a href="{% url 'content:yalda_chess' %}" target="_blank" rel="noopener" class="px-8 py-4 rounded-2xl bg-[#10B981] hover:bg-emerald-400 text-[#000814] text-xs sm:text-sm font-extrabold shadow-xl transition inline-flex items-center gap-3 cursor-pointer">
-                <span>ورود به صفحه اختصاصی مسابقه شطرنج نوری</span>
+                <span>{{ section.words.cta }}</span>
                 <span class="text-base">←</span>
               </a>
             </div>
@@ -94,10 +112,12 @@
 
           <!-- شماتیک بصری صفحه بازی شطرنج نوری -->
           <div class="lg:col-span-5 bg-[#001D3D] rounded-3xl border border-[#003566] p-5 sm:p-6 shadow-xl">
+            {% if section.words.diagram_title or section.words.diagram_tag %}
             <div class="flex items-center justify-between mb-3">
-              <span class="text-xs font-extrabold text-[#10B981]">شماتیک مسیر پرتو لیزر در صفحه بازی</span>
-              <span class="mono-tag text-[10px] text-slate-400">6×6 Optical Grid</span>
+              {% if section.words.diagram_title %}<span class="text-xs font-extrabold text-[#10B981]">{{ section.words.diagram_title }}</span>{% endif %}
+              {% if section.words.diagram_tag %}<span class="mono-tag text-[10px] text-slate-400">{{ section.words.diagram_tag }}</span>{% endif %}
             </div>
+            {% endif %}
 
             <!-- صفحه شطرنجی شماتیک با پرتو لیزر سبز و سرخ -->
             <div class="aspect-square max-w-[300px] mx-auto rounded-2xl bg-[#000814] border-2 border-[#003566] p-3 relative overflow-hidden">
@@ -129,13 +149,17 @@
 
         <!-- نمایش ۳ پروفایل برتر بازی شطرنج نوری -->
         <div class="bg-[#001D3D]/75 rounded-3xl border border-[#003566] p-5 sm:p-7">
+          {% if section.words.leaders_title or section.words.leaders_hint or section.words.leaders_badge %}
           <div class="flex flex-wrap items-center justify-between gap-2 mb-6">
+            {% if section.words.leaders_title or section.words.leaders_hint %}
             <div>
-              <h3 class="text-base sm:text-lg font-extrabold text-[#10B981]">۳ پروفایل برتر رنکینگ شطرنج نوری</h3>
-              <p class="text-xs text-slate-300 mt-0.5">برترین بازیکنان جدول امتیازات مسابقات شطرنج نوری</p>
+              {% if section.words.leaders_title %}<h3 class="text-base sm:text-lg font-extrabold text-[#10B981]">{{ section.words.leaders_title }}</h3>{% endif %}
+              {% if section.words.leaders_hint %}<p class="text-xs text-slate-300 mt-0.5">{{ section.words.leaders_hint }}</p>{% endif %}
             </div>
-            <span class="px-3 py-1 rounded-full bg-[#000814] border border-[#10B981]/40 text-[11px] font-bold text-[#10B981]">Optical Chess Top 3</span>
+            {% endif %}
+            {% if section.words.leaders_badge %}<span class="px-3 py-1 rounded-full bg-[#000814] border border-[#10B981]/40 text-[11px] font-bold text-[#10B981]">{{ section.words.leaders_badge }}</span>{% endif %}
           </div>
+          {% endif %}
           <div id="chess-top3-grid" class="grid grid-cols-1 md:grid-cols-3 gap-5">{% include 'content/yalda_leaders.html' %}</div>
         </div>
 
@@ -146,32 +170,46 @@
       {% include 'content/_backdrop.html' with item=section %}
       <div class="max-w-7xl mx-auto px-4 sm:px-8 space-y-8">
 
+        {% if section.eyebrow or section.title or section.description or section.words.ceremony %}
         <div class="flex flex-wrap items-center justify-between gap-4 border-b border-[#003566] pb-6">
+          {% if section.eyebrow or section.title or section.description %}
           <div>
+            {% if section.eyebrow %}
             <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#D90429]/20 border border-[#FF4D6D]/50 text-[#FF4D6D] text-xs font-extrabold mb-2">
               <span class="w-2 h-2 rounded-full bg-[#FF4D6D]"></span>
               <span>{{ section.eyebrow }}</span>
             </div>
-            <h2 class="text-2xl sm:text-3xl font-extrabold text-[#FF4D6D]">{{ section.title }}</h2>
+            {% endif %}
+            {% if section.title %}<h2 class="text-2xl sm:text-3xl font-extrabold text-[#FF4D6D]">{{ section.title }}</h2>{% endif %}
+            {% if section.description %}
             <p class="text-xs sm:text-sm text-slate-300 mt-1.5">
               {{ section.description }}
             </p>
+            {% endif %}
           </div>
+          {% endif %}
 
+          {% if section.words.ceremony %}
           <div class="px-4 py-2.5 rounded-2xl bg-[#001D3D] border border-[#FF4D6D]/40 text-xs font-extrabold text-[#FFD60A]">
-            تقدیر در مراسم شب یلدای کوانتومی
+            {{ section.words.ceremony }}
           </div>
+          {% endif %}
         </div>
+        {% endif %}
 
         <!-- نمایش ۳ پروفایل برتر چالش نوآوری -->
         <div class="bg-[#001D3D]/85 rounded-3xl border-2 border-[#003566] p-5 sm:p-7 shadow-xl">
+          {% if section.words.leaders_title or section.words.leaders_hint or section.words.leaders_badge %}
           <div class="flex flex-wrap items-center justify-between gap-2 mb-6">
+            {% if section.words.leaders_title or section.words.leaders_hint %}
             <div>
-              <h3 class="text-base sm:text-lg font-extrabold text-[#FF4D6D]">۳ برگزیده برتر چالش نوآوری</h3>
-              <p class="text-xs text-slate-300 mt-0.5">رتبه‌های اول تا سوم بر اساس ارزیابی نهایی کمیته علمی و داوران</p>
+              {% if section.words.leaders_title %}<h3 class="text-base sm:text-lg font-extrabold text-[#FF4D6D]">{{ section.words.leaders_title }}</h3>{% endif %}
+              {% if section.words.leaders_hint %}<p class="text-xs text-slate-300 mt-0.5">{{ section.words.leaders_hint }}</p>{% endif %}
             </div>
-            <span class="px-3 py-1 rounded-full bg-[#000814] border border-[#FF4D6D]/40 text-[11px] font-bold text-[#FF4D6D]">Final Top 3 Winners</span>
+            {% endif %}
+            {% if section.words.leaders_badge %}<span class="px-3 py-1 rounded-full bg-[#000814] border border-[#FF4D6D]/40 text-[11px] font-bold text-[#FF4D6D]">{{ section.words.leaders_badge }}</span>{% endif %}
           </div>
+          {% endif %}
           <div id="innovation-top3-grid" class="grid grid-cols-1 md:grid-cols-3 gap-5">{% include 'content/yalda_leaders.html' %}</div>
         </div>
 
@@ -182,10 +220,12 @@
   </div>
 {% include 'content/yalda_overlays.html' %}
 {% else %}
+  {% if copy.festival.unpublished_title or copy.festival.unpublished %}
   <section class="py-20 text-center">
-    <h1 class="text-3xl font-bold text-[#FFD60A]">یلدای کوانتومی</h1>
-    <p class="mt-4">اطلاعات این رویداد هنوز منتشر نشده است.</p>
+    {% if copy.festival.unpublished_title %}<h1 class="text-3xl font-bold text-[#FFD60A]">{{ copy.festival.unpublished_title }}</h1>{% endif %}
+    {% if copy.festival.unpublished %}<p class="mt-4">{{ copy.festival.unpublished }}</p>{% endif %}
   </section>
+  {% endif %}
 {% endif %}
 </div>
 {% endblock %}

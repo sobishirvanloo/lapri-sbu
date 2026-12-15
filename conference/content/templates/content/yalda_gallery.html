@@ -1,9 +1,9 @@
 {% extends 'content/base_public.html' %}
-{% block title %}گالری | {{ yalda_event.title|default:'یلدای کوانتومی' }} | {{ site_settings.short_title }}{% endblock %}
+{% block title %}{% if copy.gallery.page_title %}{{ copy.gallery.page_title }} | {% endif %}{% if yalda_event.title or copy.festival.page_title %}{{ yalda_event.title|default:copy.festival.page_title }} | {% endif %}{{ site_settings.short_title }}{% endblock %}
 {% block extra_head %}
 <link rel="stylesheet" href="/assets/css/yalda-utilities.css">
 <link rel="stylesheet" href="/assets/css/yalda.css?v=2">
-<script defer src="/assets/js/yalda.js"></script>
+<script defer src="/assets/js/yalda.js?v=2"></script>
 {% endblock %}
 {% block content %}
 <div id="yalda" dir="rtl">
@@ -14,45 +14,54 @@
 
       <!-- نوار بالای صفحه گالری و دکمه بازگشت به صفحه اصلی -->
       <div class="flex flex-wrap items-center justify-between gap-4 bg-[#001D3D] p-5 sm:p-6 rounded-3xl border border-[#003566] shadow-xl">
+        {% if copy.gallery.badge or copy.gallery.title or copy.gallery.intro %}
         <div>
+          {% if copy.gallery.badge %}
           <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#D90429]/20 border border-[#FF4D6D]/40 text-[#FF4D6D] text-[11px] font-extrabold mb-2">
-            <span>صفحه اختصاصی گالری و نظرسنجی مردمی</span>
+            <span>{{ copy.gallery.badge }}</span>
           </div>
-          <h1 class="text-xl sm:text-3xl font-extrabold text-white">گالری آثار عکاسی و ثبت رأی</h1>
-          <p class="text-xs sm:text-sm text-slate-300 mt-1">بخش مورد نظر خود را انتخاب کنید، عکس‌ها را ببینید و رأی خود را ثبت نمایید</p>
+          {% endif %}
+          {% if copy.gallery.title %}<h1 class="text-xl sm:text-3xl font-extrabold text-white">{{ copy.gallery.title }}</h1>{% endif %}
+          {% if copy.gallery.intro %}<p class="text-xs sm:text-sm text-slate-300 mt-1">{{ copy.gallery.intro }}</p>{% endif %}
         </div>
+        {% endif %}
 
         <a href="{% url 'content:yalda' %}#view-home" class="px-5 py-3 rounded-2xl bg-[#003566] hover:bg-[#D90429] text-white text-xs sm:text-sm font-extrabold border border-[#FF4D6D]/40 transition flex items-center gap-2 cursor-pointer">
-          <span>→ بازگشت به صفحه اصلی یلدای کوانتومی</span>
+          <span>{{ copy.shared.back }}</span>
         </a>
       </div>
 
-      <!-- کنترل‌های انتخاب بخش مسابقه (همه آثار / فوتون طلایی / فوتون یلدایی) و مرتب‌سازی -->
+      <!-- انتخاب بخش و مرتب‌سازی -->
       <div class="flex flex-wrap items-center justify-between gap-4">
-        <div class="gallery-tabs flex flex-wrap items-center gap-2" role="navigation" aria-label="بخش گالری">
-          <a id="gallery-tab-all" class="px-4 py-3 rounded-xl text-xs font-bold bg-[#001D3D]" href="{% url 'content:yalda_gallery' %}" {% if not section %}aria-current="page"{% endif %}>همه آثار</a>
+        <div class="gallery-tabs flex flex-wrap items-center gap-2" role="navigation" aria-label="{{ copy.gallery.tabs_label }}">
+          <a id="gallery-tab-all" class="px-4 py-3 rounded-xl text-xs font-bold bg-[#001D3D]" href="{% url 'content:yalda_gallery' %}" {% if not section %}aria-current="page"{% endif %}>{{ copy.gallery.all_tab }}</a>
           {% for tab in tabs %}
-          <a id="gallery-tab-{{ tab.key }}" class="px-4 py-3 rounded-xl text-xs font-bold bg-[#001D3D]" href="{% url 'content:yalda_gallery' tab.key %}" {% if tab.key == section.key %}aria-current="page"{% endif %}>{{ tab.get_key_display }}</a>
+          <a id="gallery-tab-{{ tab.key }}" class="px-4 py-3 rounded-xl text-xs font-bold bg-[#001D3D]" href="{% url 'content:yalda_gallery' tab.key %}" {% if tab.key == section.key %}aria-current="page"{% endif %}>{{ tab.words.tab }}</a>
           {% endfor %}
         </div>
         <div class="flex flex-wrap items-center gap-3 w-full lg:w-auto justify-between lg:justify-end">
           <div class="px-4 py-2.5 rounded-xl bg-[#001D3D] border border-[#003566] text-xs font-bold text-slate-200">
-            مجموع آراء{% if section %} این بخش{% endif %}: <span id="gallery-active-votes" class="text-[#10B981] font-extrabold text-sm mx-1">{{ total_votes }}</span> رأی
+            {% if section %}{{ section.words.gallery_total }}{% else %}{{ copy.gallery.total_label }}{% endif %} <span id="gallery-active-votes" class="text-[#10B981] font-extrabold text-sm mx-1">{{ total_votes }}</span> {{ copy.gallery.vote_unit }}
           </div>
-          {% if section.voting_open and can_participate %}<span class="text-xs">رأی باقی‌مانده: {{ section.remaining }} از ۲</span>{% endif %}
+          {% if section.voting_open and can_participate %}<span class="text-xs">{{ section.words.remaining }} {{ section.remaining }} {{ section.words.limit }}</span>{% endif %}
         </div>
       </div>
       <form method="get" action="{{ gallery_url }}" class="flex flex-wrap gap-3 items-center">
-        <input name="q" value="{{ q }}" type="search" placeholder="جستجوی آثار" aria-label="جستجوی آثار" class="min-w-0 flex-1 rounded-xl h-11 bg-[#001D3D] px-4 text-sm">
-          <select name="sort" aria-label="مرتب‌سازی" id="gallery-sort-select" class="h-10 px-3.5 rounded-xl bg-[#003566] border border-[#003566] focus:border-[#FF4D6D] text-xs font-bold text-white focus:outline-none cursor-pointer">
-            <option value="popular">مرتب‌سازی: بیشترین رأی</option>
-            <option value="newest" {% if sort == "newest" %}selected{% endif %}>مرتب‌سازی: جدیدترین آثار</option>
+        <input name="q" value="{{ q }}" type="search" {% if copy.gallery.search_hint %}placeholder="{{ copy.gallery.search_hint }}" {% endif %}aria-label="{{ copy.gallery.search_label }}" class="min-w-0 flex-1 rounded-xl h-11 bg-[#001D3D] px-4 text-sm">
+          <select name="sort" aria-label="{{ copy.gallery.sort_label }}" id="gallery-sort-select" class="h-10 px-3.5 rounded-xl bg-[#003566] border border-[#003566] focus:border-[#FF4D6D] text-xs font-bold text-white focus:outline-none cursor-pointer">
+            <option value="popular">{{ copy.gallery.popular }}</option>
+            <option value="newest" {% if sort == "newest" %}selected{% endif %}>{{ copy.gallery.newest }}</option>
           </select>
-        <button class="px-5 award-button rounded-xl font-bold text-xs">جستجو</button>
+        <button class="px-5 award-button rounded-xl font-bold text-xs">{{ copy.gallery.search }}</button>
       </form>
-      {% if not voting_open %}<p>رأی‌گیری بسته است.</p>
-      {% elif not can_participate %}<p>برای ثبت رأی وارد حساب کاربری خود شوید.</p>{% include 'content/yalda_login.html' %}
-      {% else %}<p class="text-xs text-slate-300">در هر بخش به دو اثر متفاوت می‌توانید رأی دهید. رأی ثبت‌شده قابل تغییر نیست.</p>{% endif %}
+      {% if not voting_open %}
+        {% if copy.gallery.closed %}<p>{{ copy.gallery.closed }}</p>{% endif %}
+      {% elif not can_participate %}
+        {% if copy.gallery.login_prompt %}<p>{{ copy.gallery.login_prompt }}</p>{% endif %}
+        {% include 'content/yalda_login.html' %}
+      {% elif copy.gallery.instructions %}
+        <p class="text-xs text-slate-300">{{ copy.gallery.instructions }}</p>
+      {% endif %}
       <div id="gallery-page-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
         {% for entry in entries %}
           {% if entry.is_visible %}
@@ -61,12 +70,16 @@
             <div>
               <button type="button" data-zoom class="block w-full relative h-56 bg-[#000814] overflow-hidden cursor-zoom-in group">
                 <img loading="lazy" src="{% url 'content:yalda_image' entry.pk %}" alt="{{ entry.title }}" class="w-full h-full object-cover group-hover:scale-105 transition duration-300">
+                {% if section.title %}
                 <span class="absolute top-3 right-3 px-2.5 py-1 rounded-full border backdrop-blur-xs text-[10px] font-extrabold text-award bg-[#000814]/90">
                   {{ section.title }}
                 </span>
+                {% endif %}
+                {% if copy.gallery.zoom %}
                 <span class="absolute bottom-2.5 left-2.5 px-2.5 py-1 rounded-lg bg-[#000814]/80 text-[10px] text-white opacity-85 group-hover:opacity-100">
-                  بزرگ‌نمایی 🔍
+                  {{ copy.gallery.zoom }}
                 </span>
+                {% endif %}
               </button>
               <div class="p-5">
                 <span class="text-xs text-award" data-author>{{ entry.display_name }}</span>
@@ -79,46 +92,51 @@
             <div class="px-5 pb-5 pt-3 border-t border-[#003566] space-y-3">
               <div>
                 <div class="flex items-center justify-between text-xs font-bold mb-1.5">
-                  <span data-score class="text-slate-300">میزان آراء: <strong class="text-white">{{ entry.score }}</strong> رأی</span>
+                  <span data-score class="text-slate-300">{{ copy.gallery.score_label }} <strong class="text-white">{{ entry.score }}</strong> {{ copy.gallery.score_unit }}</span>
                   <span class="text-[#10B981] font-extrabold">{% widthratio entry.score section.total_votes 100 %}٪</span>
                 </div>
                 <div class="w-full h-2.5 rounded-full bg-[#000814] overflow-hidden border border-[#003566]">
-                  <progress class="block w-full h-full" value="{{ entry.score }}" max="{{ section.total_votes|default:1 }}" aria-label="سهم آراء"></progress>
+                  <progress class="block w-full h-full" value="{{ entry.score }}" max="{{ section.total_votes|default:1 }}" aria-label="{{ copy.gallery.progress_label }}"></progress>
                 </div>
               </div>
               {% include 'content/yalda_share.html' %}
               {% if entry.voted %}
-                <p class="text-center text-[#10B981] text-sm font-bold">✓ رأی شما ثبت شد</p>
-              {% elif not section.voting_open %}<p class="text-xs">رأی‌گیری این بخش بسته است.</p>
+                {% if section.words.voted %}<p class="text-center text-[#10B981] text-sm font-bold">{{ section.words.voted }}</p>{% endif %}
+              {% elif not section.voting_open %}
+                {% if section.words.voting_closed %}<p class="text-xs">{{ section.words.voting_closed }}</p>{% endif %}
               {% elif can_participate %}
                 {% if section.remaining %}
                 <form method="post" action="{% url 'content:yalda_vote' section.key entry.pk %}">
                   {% csrf_token %}
-                  <button class="vote-button w-full rounded-xl bg-[#003566] border award-border-50 text-xs font-bold">♥ ثبت رأی برای این عکس</button>
+                  <button class="vote-button w-full rounded-xl bg-[#003566] border award-border-50 text-xs font-bold">{{ section.words.vote }}</button>
                 </form>
-                {% else %}<p class="text-xs">هر دو رأی شما ثبت شده است.</p>{% endif %}
+                {% elif section.words.spent %}<p class="text-xs">{{ section.words.spent }}</p>{% endif %}
               {% endif %}
             </div>
           </article>
           {% endwith %}
           {% endif %}
-        {% empty %}<p>اثری برای نمایش وجود ندارد.</p>{% endfor %}
+        {% empty %}
+          {% if copy.gallery.empty %}<p>{{ copy.gallery.empty }}</p>{% endif %}
+        {% endfor %}
       </div>
       {% if entries.has_other_pages %}
       <div class="flex items-center justify-center gap-4 text-sm">
-        {% if entries.has_previous %}<a href="{{ gallery_url }}?page={{ entries.previous_page_number }}&amp;q={{ q|urlencode }}&amp;sort={{ sort|urlencode }}">صفحه قبلی</a>{% endif %}
+        {% if entries.has_previous %}<a href="{{ gallery_url }}?page={{ entries.previous_page_number }}&amp;q={{ q|urlencode }}&amp;sort={{ sort|urlencode }}">{{ copy.gallery.previous }}</a>{% endif %}
         <span>{{ entries.number }} / {{ entries.paginator.num_pages }}</span>
-        {% if entries.has_next %}<a href="{{ gallery_url }}?page={{ entries.next_page_number }}&amp;q={{ q|urlencode }}&amp;sort={{ sort|urlencode }}">صفحه بعدی</a>{% endif %}
+        {% if entries.has_next %}<a href="{{ gallery_url }}?page={{ entries.next_page_number }}&amp;q={{ q|urlencode }}&amp;sort={{ sort|urlencode }}">{{ copy.gallery.next_page }}</a>{% endif %}
       </div>
       {% endif %}
     </div>
   </section>
 {% include 'content/yalda_overlays.html' %}
 {% else %}
+  {% if copy.festival.unpublished_title or copy.festival.unpublished %}
   <section class="py-20 text-center">
-    <h1 class="text-3xl font-bold text-[#FFD60A]">یلدای کوانتومی</h1>
-    <p class="mt-4">اطلاعات این رویداد هنوز منتشر نشده است.</p>
+    {% if copy.festival.unpublished_title %}<h1 class="text-3xl font-bold text-[#FFD60A]">{{ copy.festival.unpublished_title }}</h1>{% endif %}
+    {% if copy.festival.unpublished %}<p class="mt-4">{{ copy.festival.unpublished }}</p>{% endif %}
   </section>
+  {% endif %}
 {% endif %}
 </div>
 {% endblock %}

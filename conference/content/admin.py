@@ -1,7 +1,8 @@
 """Content administration for the ``creator_admin`` panel."""
 from typing import ClassVar
 
-from django.contrib import admin
+from django import forms
+from django.contrib import admin, messages
 from django.core.exceptions import PermissionDenied
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404
@@ -16,12 +17,16 @@ from content.models import (
     ProgramBlock,
     SiteFile,
     SiteSettings,
+    TextGroup,
     Topic,
     YaldaEntry,
+    YaldaField,
     YaldaSection,
     YaldaSignup,
     YaldaWinner,
 )
+from content.yalda_copy import ALL_COPY, AREA_CHOICES, REQUIRED_COPY
+from content.yalda_models import FORM_SECTIONS
 
 
 @admin.register(ProgramBlock, site=creator_admin_site)
@@ -79,11 +84,28 @@ class YaldaWinnerInline(admin.StackedInline):
     max_num = 3
 
 
+class YaldaFieldInline(admin.TabularInline):
+    model = YaldaField
+    extra = 0
+    fields = ('order', 'label', 'kind', 'placeholder', 'help_text', 'choices', 'enabled', 'required')
+
+    def get_readonly_fields(self, request, obj=None):
+        return ()
+
+    def has_delete_permission(self, request, obj=None):
+        return super().has_delete_permission(request, obj)
+
+
 @admin.register(YaldaSection, site=creator_admin_site)
 class YaldaSectionAdmin(AuditAdminMixin, admin.ModelAdmin):
     list_display = ('key', 'title', 'is_published')
     readonly_fields = ('key',)
-    inlines = (YaldaWinnerInline,)
+    inlines = (YaldaWinnerInline, YaldaFieldInline)
+
+    def get_inlines(self, request, obj):
+        if obj and obj.key in FORM_SECTIONS:
+            return (YaldaWinnerInline, YaldaFieldInline)
+        return (YaldaWinnerInline,)
 
     def get_exclude(self, request, obj=None):
         if obj and obj.key == 'innovation':
@@ -293,6 +315,116 @@ class SiteFileAdmin(AuditAdminMixin, CsvExportMixin, admin.ModelAdmin):
             '<a href="{}" target="_blank" rel="noopener">دانلود</a>',
             reverse("creator_admin:content_sitefile_download", args=[obj.pk]),
         )
+
+
+@admin.register(YaldaField, site=creator_admin_site)
+class YaldaFieldAdmin(AuditAdminMixin, admin.ModelAdmin):
+    list_display = ('label', 'section', 'kind', 'order', 'enabled', 'required', 'is_custom')
+    list_filter = ('section', 'kind', 'enabled', 'required')
+    list_editable = ('order', 'enabled', 'required')
+    search_fields = ('label', 'placeholder', 'help_text', 'key')
+    ordering = ('section', 'order', 'pk')
+
+    @admin.display(boolean=True, description='فیلد سفارشی')
+    def is_custom(self, obj):
+        return obj.custom
+
+    def get_readonly_fields(self, request, obj=None):
+        if obj is None:
+            return ('key',)
+        if obj.custom:
+            return ('section', 'key')
+        return ('section', 'key', 'kind')
+
+    def has_delete_permission(self, request, obj=None):
+        if not super().has_delete_permission(request, obj):
+            return False
+        return obj.custom if obj is not None else True
+
+    def delete_queryset(self, request, queryset):
+        protected = queryset.exclude(key__startswith='extra_')
+        if protected.exists():
+            self.message_user(request, 'فیلدهای اصلی فرم قابل حذف نیستند؛ فقط فیلدهای سفارشی حذف شدند.', messages.WARNING)
+        custom = queryset.filter(key__startswith='extra_')
+        if custom.exists():
+            super().delete_queryset(request, custom)
+
+
+@admin.register(TextGroup, site=creator_admin_site)
+class TextGroupAdmin(AuditAdminMixin, admin.ModelAdmin):
+    list_display = ('area_title', 'area', 'override_count')
+    readonly_fields = ('area',)
+    actions = ('reset_to_defaults',)
+
+    @admin.display(description='بخش')
+    def area_title(self, obj):
+        return obj.get_area_display()
+
+    @admin.display(description='تعداد متون ویرایش‌شده')
+    def override_count(self, obj):
+        return len(obj.overrides or {})
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    def changelist_view(self, request, extra_context=None):
+        existing = set(TextGroup.objects.values_list('area', flat=True))
+        missing = [TextGroup(area=area) for area, _ in AREA_CHOICES if area not in existing]
+        if missing:
+            TextGroup.objects.bulk_create(missing)
+        return super().changelist_view(request, extra_context=extra_context)
+
+    def get_form(self, request, obj=None, change=False, **kwargs):
+        if obj is None or obj.area not in ALL_COPY:
+            return super().get_form(request, obj, change=change, **kwargs)
+
+        entries = ALL_COPY[obj.area][1]
+        area = obj.area
+
+        class DynamicTextGroupForm(forms.ModelForm):
+            class Meta:
+                model = TextGroup
+                fields = ()
+
+            def __init__(self, *args, **form_kwargs):
+                super().__init__(*args, **form_kwargs)
+                current = self.instance.overrides or {}
+                for key, (label, default) in entries.items():
+                    required = (area, key) in REQUIRED_COPY
+                    initial = current.get(key, default) if key in current else default
+                    use_textarea = len(default) > 80 or '\n' in default or len(str(initial)) > 80
+                    help_text = f'پیش‌فرض: {default}'
+                    if not required:
+                        help_text += ' — برای حذف این نوشته از صفحه، فیلد را خالی بگذارید.'
+                    self.fields[f'copy_{key}'] = forms.CharField(
+                        label=label,
+                        required=required,
+                        initial=initial,
+                        help_text=help_text,
+                        widget=forms.Textarea(attrs={'rows': 2, 'class': 'vLargeTextField'}) if use_textarea else forms.TextInput(attrs={'class': 'vTextField'}),
+                    )
+
+            def save(self, commit=True):
+                instance = super().save(commit=False)
+                overrides = {}
+                for key, (_label, default) in entries.items():
+                    value = self.cleaned_data.get(f'copy_{key}', '')
+                    if value != default:
+                        overrides[key] = value
+                instance.overrides = overrides
+                if commit:
+                    instance.save()
+                return instance
+
+        return DynamicTextGroupForm
+
+    @admin.action(description='بازنشانی متن‌های انتخاب‌شده به پیش‌فرض')
+    def reset_to_defaults(self, request, queryset):
+        updated = queryset.update(overrides={})
+        self.message_user(request, f'{updated} بخش به متن پیش‌فرض بازنشانی شد.', messages.SUCCESS)
 
 
 # Register the singleton after the class so ``admin.site`` sees it once.

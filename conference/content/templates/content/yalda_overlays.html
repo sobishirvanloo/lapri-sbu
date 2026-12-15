@@ -8,10 +8,10 @@
     <div class="w-full max-w-2xl bg-[#001D3D] border-2 border-[#003566] rounded-3xl overflow-hidden shadow-2xl">
       <div class="px-5 py-3.5 bg-[#000814] border-b border-[#003566] flex items-center justify-between">
         <h3 id="lightbox-title" class="text-sm font-extrabold text-[#FFD60A] truncate"></h3>
-        <button type="button" aria-label="بستن" class="w-8 h-8 rounded-xl bg-[#003566] hover:bg-[#D90429] text-white flex items-center justify-center text-xs font-bold cursor-pointer">✕</button>
+        <button type="button" aria-label="{{ copy.shared.close }}" class="w-8 h-8 rounded-xl bg-[#003566] hover:bg-[#D90429] text-white flex items-center justify-center text-xs font-bold cursor-pointer">✕</button>
       </div>
       <div class="bg-[#000814] flex items-center justify-center max-h-[65vh] overflow-hidden">
-        <img id="lightbox-img" alt="پیش‌نمایش بزرگ" class="max-h-[65vh] w-auto object-contain" />
+        <img id="lightbox-img" alt="{{ copy.shared.preview }}" class="max-h-[65vh] w-auto object-contain" />
       </div>
       <div class="p-4 flex items-center justify-between text-xs text-slate-300">
         <span id="lightbox-author" class="font-bold text-white"></span>

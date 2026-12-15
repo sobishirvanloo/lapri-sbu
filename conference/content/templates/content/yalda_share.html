@@ -1,4 +1,4 @@
 <div class="flex items-center justify-between gap-2 text-xs font-bold">
-  <a class="flex items-center text-slate-300 underline" href="{% url 'content:yalda_work' section.key entry.pk %}#work-{{ entry.pk }}">پیوند اختصاصی اثر</a>
-  <button type="button" data-copy class="rounded-xl px-4 border border-[#003566] hover:bg-[#003566]">کپی لینک</button>
+  <a class="flex items-center text-slate-300 underline" href="{% url 'content:yalda_work' section.key entry.pk %}#work-{{ entry.pk }}">{{ copy.shared.work_link }}</a>
+  <button type="button" data-copy data-copied="{{ copy.shared.copied }}" data-prompt="{{ copy.shared.copy_prompt }}" class="rounded-xl px-4 border border-[#003566] hover:bg-[#003566]">{{ copy.shared.copy_link }}</button>
 </div>

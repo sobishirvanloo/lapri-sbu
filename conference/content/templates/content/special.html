@@ -7,10 +7,10 @@
         <section class="illustrated special">
             <h2>{{ name }}</h2>
             {% include 'content/_block.html' with block=group %}
-            {% if not group %}<p>اعضای این کمیته هنوز معرفی نشده‌اند.</p>{% endif %}
+            {% if not group and site_copy.committee_page.empty %}<p>{{ site_copy.committee_page.empty }}</p>{% endif %}
         </section>
 
     {% endfor %}
-    <a class="link" href="/">بازگشت به صفحهٔ اصلی ←</a>
+    {% if site_copy.committee_page.back %}<a class="link" href="/">{{ site_copy.committee_page.back }}</a>{% endif %}
 </section>
 {% endblock %}

@@ -14,10 +14,12 @@ from content.models import (
     ProgramBlock,
     SiteFile,
     SiteSettings,
+    TextGroup,
     Topic,
     YaldaSection,
     YaldaWinner,
 )
+from content.yalda_copy import SITE_COPY, resolve_copy
 
 
 def _nav_pages():
@@ -29,6 +31,7 @@ def public_context():
     people_slugs = {'speakers', 'committee', 'reviewers', 'سخنرانان', 'کمیته-علمی', 'داوران'}
     return {
         'site_settings': SiteSettings.load(),
+        'site_copy': resolve_copy(TextGroup.overrides_map(SITE_COPY.keys()), SITE_COPY.keys()),
         'people_pages': [page for page in pages if page.slug in people_slugs],
         'nav_pages': [page for page in pages if page.slug not in people_slugs],
     }
@@ -52,8 +55,9 @@ def home(request):
 
 def committee(request):
     blocks = {b.slot: b for b in ProgramBlock.objects.filter(is_published=True)}
+    ctx = public_context()
     return render(request, 'content/special.html', {
-        **public_context(), 'title': 'کمیته',
+        **ctx, 'title': ctx['site_copy']['committee_page']['title'],
         'groups': [(name, blocks.get(key)) for key, name in COMMITTEES],
     })
 

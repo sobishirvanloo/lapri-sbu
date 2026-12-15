@@ -1,4 +1,7 @@
 """Public Quantum Yalda pages and participant-only actions."""
+import hashlib
+import json
+import math
 from io import BytesIO
 from pathlib import Path
 from types import SimpleNamespace
@@ -20,18 +23,40 @@ from PIL import Image, ImageOps
 
 from accounts.models import User
 from accounts.phones import normalize_phone
-from content.models import ProgramBlock, YaldaSection, YaldaWinner
+from content.models import ProgramBlock, TextGroup, YaldaSection, YaldaWinner
 from content.views import (
     public_context,
     published_yalda_event,
     published_yalda_sections,
 )
-from content.yalda_models import YaldaEntry, YaldaSignup
+from content.yalda_copy import YALDA_COPY, resolve_copy
+from content.yalda_models import YaldaEntry, YaldaField, YaldaSignup
 
 PHOTO_KEYS = ('golden', 'yalda')
 MAX_BYTES = 4 * 1024 * 1024
 FORMATS = {'.jpg': 'JPEG', '.jpeg': 'JPEG', '.png': 'PNG', '.webp': 'WEBP'}
 PAGE_SIZE = 12
+PHOTO_INPUT_IDS = {
+    'author': 'author-input',
+    'organization': 'org-input',
+    'title': 'title-input',
+    'description': 'desc-input',
+    'image': 'file-input',
+}
+CHESS_INPUT_IDS = {
+    'name': 'chess-player-name',
+    'university': 'chess-player-org',
+    'contact': 'chess-player-contact',
+    'level': 'chess-player-level',
+}
+MAX_LENGTHS = {
+    'organization': 150,
+    'title': 160,
+    'description': 500,
+    'name': 150,
+    'university': 150,
+    'contact': 254,
+}
 
 
 def _participant(user):
@@ -70,7 +95,51 @@ def _works(sections):
             .annotate(score=Count('votes')).order_by('-score', '-created_at', 'pk'))
 
 
-def _decorate(section, user):
+def _input_version(fields):
+    payload = [
+        (f.pk, f.key, f.kind, f.label, f.placeholder, f.help_text, f.choices, f.order, f.required)
+        for f in fields
+    ]
+    return hashlib.sha256(json.dumps(payload, ensure_ascii=False).encode()).hexdigest()[:16]
+
+
+def _render_field(section_key, field):
+    if section_key == 'chess' and field.key in CHESS_INPUT_IDS:
+        input_id = CHESS_INPUT_IDS[field.key]
+    elif field.key in PHOTO_INPUT_IDS:
+        input_id = f'{section_key}-{PHOTO_INPUT_IDS[field.key]}'
+    else:
+        input_id = f'{section_key}-{field.key}-input'
+    if field.key == 'level':
+        choice_list = YaldaSignup.LEVELS
+    elif field.kind == 'select':
+        choice_list = [(opt, opt) for opt in field.options]
+    else:
+        choice_list = ()
+    return SimpleNamespace(
+        key=field.key,
+        kind=field.kind,
+        label=field.label,
+        placeholder=field.placeholder,
+        help_text=field.help_text,
+        required=field.required,
+        custom=field.custom,
+        is_author=field.key == 'author',
+        input_id=input_id,
+        input_name='' if field.key == 'author' else field.key,
+        maxlength=MAX_LENGTHS.get(field.key, 2000 if field.kind == 'multiline' else 500),
+        choice_list=choice_list,
+    )
+
+
+def _decorate(section, user, copy):
+    section.words = copy[section.key]
+    fields = getattr(section, 'active_fields', None)
+    if fields is None:
+        fields = list(section.form_fields.filter(enabled=True))
+    section.input_version = _input_version(fields)
+    section.rendered_fields = [_render_field(section.key, f) for f in fields]
+    section.has_custom_fields = any(f.custom for f in fields)
     section.mine = None
     section.remaining = 2
     section.total_votes = 0
@@ -98,12 +167,16 @@ def _context(request, section=None):
     if section and not event:
         raise Http404
     allowed = _participant(request.user)
-    context = dict(public_context(), yalda_event=event, can_participate=allowed,
+    copy = resolve_copy(TextGroup.overrides_map(YALDA_COPY.keys()), YALDA_COPY.keys())
+    context = dict(public_context(), yalda_event=event, can_participate=allowed, copy=copy,
                    registered=allowed and YaldaSignup.objects.filter(user=request.user).exists())
     winners = YaldaWinner.objects.filter(section__in=published_yalda_sections())
+    active_fields = YaldaField.objects.filter(enabled=True)
     sections = published_yalda_sections().prefetch_related(
-        Prefetch('winners', queryset=winners, to_attr='published_winners'))
-    context['sections'] = [_decorate(s, request.user) for s in sections] if event else []
+        Prefetch('winners', queryset=winners, to_attr='published_winners'),
+        Prefetch('form_fields', queryset=active_fields, to_attr='active_fields'),
+    )
+    context['sections'] = [_decorate(s, request.user, copy) for s in sections] if event else []
     if section:
         context['section'] = next((s for s in context['sections'] if s.pk == section.pk), None)
         if not context['section']:
@@ -173,15 +246,125 @@ def image(request, pk):
     return response
 
 
-class SignupForm(forms.Form):
-    name = forms.CharField(max_length=150)
-    university = forms.CharField(max_length=150)
-    contact = forms.CharField(max_length=254)
-    level = forms.ChoiceField(choices=YaldaSignup.LEVELS)
+def _clean_finite_number(value):
+    text = (value or '').strip()
+    if not text:
+        return ''
+    try:
+        parsed = float(text)
+    except ValueError as exc:
+        raise ValidationError('عدد معتبر وارد کنید.') from exc
+    if not math.isfinite(parsed):
+        raise ValidationError('عدد معتبر وارد کنید.')
+    return text
 
-    def clean_contact(self):
-        value = self.cleaned_data['contact']
-        return normalize_phone(value) or forms.EmailField().clean(value)
+
+def _clean_contact(value):
+    text = (value or '').strip()
+    if not text:
+        return ''
+    return normalize_phone(text) or forms.EmailField().clean(text)
+
+
+def _clean_photo(upload):
+    if upload is None:
+        return None
+    expected = FORMATS.get(Path(upload.name).suffix.lower())
+    if not expected or upload.size > MAX_BYTES:
+        raise ValidationError('تصویر JPEG، PNG یا WebP تا ۴ مگابایت انتخاب کنید.')
+    data = upload.read(MAX_BYTES + 1)
+    if len(data) > MAX_BYTES:
+        raise ValidationError('حداکثر حجم تصویر ۴ مگابایت است.')
+    try:
+        with Image.open(BytesIO(data), formats=[expected]) as probe:
+            if (probe.format != expected or probe.width * probe.height > 20_000_000
+                    or max(probe.size) > 16383 or getattr(probe, 'is_animated', False)):
+                raise ValidationError('تصویر ثابت تا ۲۰ مگاپیکسل انتخاب کنید.')
+            probe.verify()
+        with Image.open(BytesIO(data), formats=[expected]) as source:
+            source.load()
+            ImageOps.exif_transpose(source, in_place=True)
+            mode = 'RGBA' if source.has_transparency_data else 'RGB'
+            clean = Image.new(mode, source.size)
+            clean.paste(source.convert(mode))
+            output = BytesIO()
+            clean.save(output, 'WEBP', quality=85)
+    except (OSError, ValueError, SyntaxError, OverflowError, IndexError, TypeError,
+            Image.DecompressionBombError) as exc:
+        raise ValidationError('تصویر معتبر نیست.') from exc
+    return ContentFile(output.getvalue(), name='photo.webp')
+
+
+def _build_form(section_key, fields, data=None, files=None):
+    form_fields = {}
+    for field in fields:
+        if field.key == 'author':
+            continue
+        if field.key == 'image':
+            form_fields['image'] = forms.FileField(label=field.label, required=field.required)
+        elif field.key == 'level':
+            choices = YaldaSignup.LEVELS if field.required else [('', ''), *YaldaSignup.LEVELS]
+            form_fields['level'] = forms.ChoiceField(label=field.label, required=field.required, choices=choices)
+        elif field.kind == 'multiline':
+            form_fields[field.key] = forms.CharField(
+                label=field.label, required=field.required,
+                max_length=MAX_LENGTHS.get(field.key, 2000),
+            )
+        elif field.kind == 'number':
+            form_fields[field.key] = forms.CharField(
+                label=field.label, required=field.required, max_length=64,
+                validators=[_clean_finite_number],
+            )
+        elif field.kind == 'select':
+            options = [(o, o) for o in field.options]
+            choices = options if field.required else [('', ''), *options]
+            form_fields[field.key] = forms.ChoiceField(label=field.label, required=field.required, choices=choices)
+        elif field.kind == 'checkbox':
+            form_fields[field.key] = forms.BooleanField(label=field.label, required=field.required)
+        else:
+            form_fields[field.key] = forms.CharField(
+                label=field.label, required=field.required,
+                max_length=MAX_LENGTHS.get(field.key, 500),
+            )
+
+    class DynamicForm(forms.Form):
+        def clean_contact(self):
+            return _clean_contact(self.cleaned_data.get('contact'))
+
+        def clean_image(self):
+            return _clean_photo(self.cleaned_data.get('image'))
+
+    for key, form_field in form_fields.items():
+        DynamicForm.base_fields[key] = form_field
+    DynamicForm.declared_fields = dict(DynamicForm.base_fields)
+    return DynamicForm(data, files)
+
+
+def _extract_submission(fields, cleaned_data):
+    builtin = {}
+    answers = {}
+    for field in fields:
+        if field.key == 'author' or field.key not in cleaned_data:
+            continue
+        value = cleaned_data[field.key]
+        if field.custom:
+            if field.kind == 'checkbox':
+                if value or field.required:
+                    answers[field.key] = {'label': field.label, 'kind': field.kind, 'value': bool(value)}
+            elif value not in ('', None):
+                answers[field.key] = {'label': field.label, 'kind': field.kind, 'value': value.strip() if isinstance(value, str) else value}
+        else:
+            builtin[field.key] = value
+    return builtin, answers
+
+
+def _form_error_message(form):
+    if 'image' in form.errors:
+        return form.errors['image'][0]
+    labels = [form.fields[name].label or name for name in form.errors if name in form.fields]
+    if labels:
+        return f"لطفاً {'، '.join(labels)} را بررسی کنید."
+    return 'اطلاعات واردشده را بررسی کنید.'
 
 
 @require_http_methods(['GET', 'POST'])
@@ -195,52 +378,30 @@ def chess(request):
 @login_required(login_url='student:login')
 def _signup(request, section):
     _authorize(request.user)
-    form = SignupForm(request.POST)
+    fields = list(section.form_fields.filter(enabled=True))
+    expected_version = _input_version(fields)
+    posted_version = request.POST.get('input_version', '')
+    if posted_version and posted_version != expected_version:
+        messages.error(request, 'فیلدهای فرم تغییر کرده‌اند. لطفاً صفحه را تازه کنید.')
+        return redirect('content:yalda_chess')
+    form = _build_form('chess', fields, request.POST)
     if not form.is_valid():
-        messages.error(request, 'نام، دانشگاه، اطلاعات تماس و سطح بازی را بررسی کنید.')
+        messages.error(request, _form_error_message(form))
     else:
+        builtin, answers = _extract_submission(fields, form.cleaned_data)
         with transaction.atomic():
             section = _lock(request.user, section)
-            if not section.submissions_open:
+            locked_fields = list(section.form_fields.filter(enabled=True))
+            if _input_version(locked_fields) != expected_version:
+                messages.error(request, 'فیلدهای فرم تغییر کرده‌اند. لطفاً صفحه را تازه کنید.')
+            elif not section.submissions_open:
                 messages.error(request, 'ثبت‌نام بسته است.')
             else:
-                _, created = YaldaSignup.objects.get_or_create(user=request.user, defaults=form.cleaned_data)
+                _, created = YaldaSignup.objects.get_or_create(
+                    user=request.user, defaults={**builtin, 'answers': answers},
+                )
                 messages.success(request, 'ثبت‌نام انجام شد.' if created else 'قبلاً ثبت‌نام کرده‌اید.')
     return redirect('content:yalda_chess')
-
-
-class UploadForm(forms.Form):
-    title = forms.CharField(max_length=160)
-    organization = forms.CharField(max_length=150, required=False)
-    description = forms.CharField(max_length=500, required=False)
-    image = forms.FileField()
-
-    def clean_image(self):
-        upload = self.cleaned_data['image']
-        expected = FORMATS.get(Path(upload.name).suffix.lower())
-        if not expected or upload.size > MAX_BYTES:
-            raise ValidationError('تصویر JPEG، PNG یا WebP تا ۴ مگابایت انتخاب کنید.')
-        data = upload.read(MAX_BYTES + 1)
-        if len(data) > MAX_BYTES:
-            raise ValidationError('حداکثر حجم تصویر ۴ مگابایت است.')
-        try:
-            with Image.open(BytesIO(data), formats=[expected]) as probe:
-                if (probe.format != expected or probe.width * probe.height > 20_000_000
-                        or max(probe.size) > 16383 or getattr(probe, 'is_animated', False)):
-                    raise ValidationError('تصویر ثابت تا ۲۰ مگاپیکسل انتخاب کنید.')
-                probe.verify()
-            with Image.open(BytesIO(data), formats=[expected]) as source:
-                source.load()
-                ImageOps.exif_transpose(source, in_place=True)
-                mode = 'RGBA' if source.has_transparency_data else 'RGB'
-                clean = Image.new(mode, source.size)
-                clean.paste(source.convert(mode))
-                output = BytesIO()
-                clean.save(output, 'WEBP', quality=85)
-        except (OSError, ValueError, SyntaxError, OverflowError, IndexError, TypeError,
-                Image.DecompressionBombError) as exc:
-            raise ValidationError('تصویر معتبر نیست.') from exc
-        return ContentFile(output.getvalue(), name='photo.webp')
 
 
 @require_POST
@@ -251,15 +412,25 @@ def upload(request, key):
     if not section.submissions_open:
         messages.error(request, 'ارسال اثر بسته است.')
         return redirect('content:yalda')
-    form = UploadForm(request.POST, request.FILES)
-    if not form.is_valid():
-        messages.error(request, form.errors.get('image', ['عنوان، دانشگاه و توضیح عکس را بررسی کنید.'])[0])
+    fields = list(section.form_fields.filter(enabled=True))
+    expected_version = _input_version(fields)
+    posted_version = request.POST.get('input_version', '')
+    if posted_version and posted_version != expected_version:
+        messages.error(request, 'فیلدهای فرم تغییر کرده‌اند. لطفاً صفحه را تازه کنید.')
         return redirect('content:yalda')
-    entry = YaldaEntry(section=section, user=request.user, **form.cleaned_data)
+    form = _build_form(section.key, fields, request.POST, request.FILES)
+    if not form.is_valid():
+        messages.error(request, _form_error_message(form))
+        return redirect('content:yalda')
+    builtin, answers = _extract_submission(fields, form.cleaned_data)
+    entry = YaldaEntry(section=section, user=request.user, answers=answers, **builtin)
     try:
         with transaction.atomic():
             section = _lock(request.user, section)
-            if not section.submissions_open:
+            locked_fields = list(section.form_fields.filter(enabled=True))
+            if _input_version(locked_fields) != expected_version:
+                messages.error(request, 'فیلدهای فرم تغییر کرده‌اند. لطفاً صفحه را تازه کنید.')
+            elif not section.submissions_open:
                 messages.error(request, 'ارسال اثر بسته است.')
             elif section.entries.filter(user=request.user).exists():
                 messages.error(request, 'ابتدا اثر قبلی را حذف کنید.')

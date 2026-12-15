@@ -10,11 +10,14 @@
   </div>
 
   <div class="min-w-0 flex-1">
+    {% cycle section.words.rank_first section.words.rank_second section.words.rank_third as rank_label silent %}
+    {% if rank_label %}
     <div class="flex items-center justify-between gap-1 mb-0.5">
-      <span class="text-[10px] font-extrabold rank-text">{% if winner.rank == 1 %}نفر اول{% elif winner.rank == 2 %}نفر دوم{% else %}نفر سوم{% endif %}</span>
+      <span class="text-[10px] font-extrabold rank-text">{{ rank_label }}</span>
     </div>
-    <h4 class="text-xs sm:text-sm font-extrabold text-white truncate">{{ winner.name|default:"هنوز اعلام نشده" }}</h4>
-    <div class="text-[10px] text-slate-300 truncate mt-0.5">{{ winner.detail }}</div>
+    {% endif %}
+    {% if winner.name or section.words.pending %}<h4 class="text-xs sm:text-sm font-extrabold text-white truncate">{{ winner.name|default:section.words.pending }}</h4>{% endif %}
+    {% if winner.detail %}<div class="text-[10px] text-slate-300 truncate mt-0.5">{{ winner.detail }}</div>{% endif %}
   </div>
 </div>
 {% endfor %}

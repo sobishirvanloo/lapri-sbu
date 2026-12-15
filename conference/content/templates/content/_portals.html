@@ -1,18 +1,18 @@
 <details id="portals">
-    <summary class="gold">ورود و ثبت‌نام</summary>
+    <summary class="gold">{{ site_copy.public_chrome.portals_button }}</summary>
     <div class="dropdown">
-        <strong>شرکت‌کنندگان</strong>
-        <a href="{% if user.is_student or user.is_superuser %}{% url 'student:dashboard' %}{% else %}{% url 'student:login' %}{% endif %}">ورود دانشجویان</a>
-        <a href="{% if user.role == 'professor' or user.is_reviewer or user.is_superuser %}{% url 'professor:dashboard' %}{% else %}{% url 'professor:login' %}{% endif %}">ورود اساتید</a>
+        {% if site_copy.public_chrome.portals_participants %}<strong>{{ site_copy.public_chrome.portals_participants }}</strong>{% endif %}
+        {% if site_copy.public_chrome.portals_student %}<a href="{% if user.is_student or user.is_superuser %}{% url 'student:dashboard' %}{% else %}{% url 'student:login' %}{% endif %}">{{ site_copy.public_chrome.portals_student }}</a>{% endif %}
+        {% if site_copy.public_chrome.portals_professor %}<a href="{% if user.role == 'professor' or user.is_reviewer or user.is_superuser %}{% url 'professor:dashboard' %}{% else %}{% url 'professor:login' %}{% endif %}">{{ site_copy.public_chrome.portals_professor }}</a>{% endif %}
 
-        <strong>داوری علمی</strong>
-        <a href="{% if user.is_reviewer or user.is_superuser %}{% url 'reviewer:dashboard' %}{% else %}{% url 'reviewer:login' %}{% endif %}">پنل داوران</a>
-        <small>داوران با همین حساب به پنل اساتید هم دسترسی دارند.</small>
-        <strong>مدیریت</strong>
-        <a href="{% if user.is_student_admin %}{% url 'student_admin:index' %}{% else %}{% url 'student_admin:login' %}{% endif %}">مدیریت شرکت‌کنندگان</a>
-        <a href="{% if user.is_reviewer_admin %}{% url 'reviewer_admin:index' %}{% else %}{% url 'reviewer_admin:login' %}{% endif %}">مدیریت داوری</a>
-        <a href="{% if user.is_creator_admin %}{% url 'creator:dashboard' %}{% else %}{% url 'creator:login' %}{% endif %}">مدیریت محتوا</a>
-        <a href="{% if user.is_superuser %}{% url 'creator_admin:index' %}{% else %}{% url 'creator_admin:login' %}{% endif %}">مدیر کل</a>
-        <small>مدیر کل از نوار مدیریت به هر سه بخش دسترسی دارد.</small>
+        {% if site_copy.public_chrome.portals_review %}<strong>{{ site_copy.public_chrome.portals_review }}</strong>{% endif %}
+        {% if site_copy.public_chrome.portals_reviewer %}<a href="{% if user.is_reviewer or user.is_superuser %}{% url 'reviewer:dashboard' %}{% else %}{% url 'reviewer:login' %}{% endif %}">{{ site_copy.public_chrome.portals_reviewer }}</a>{% endif %}
+        {% if site_copy.public_chrome.portals_reviewer_note %}<small>{{ site_copy.public_chrome.portals_reviewer_note }}</small>{% endif %}
+        {% if site_copy.public_chrome.portals_management %}<strong>{{ site_copy.public_chrome.portals_management }}</strong>{% endif %}
+        {% if site_copy.public_chrome.portals_student_admin %}<a href="{% if user.is_student_admin %}{% url 'student_admin:index' %}{% else %}{% url 'student_admin:login' %}{% endif %}">{{ site_copy.public_chrome.portals_student_admin }}</a>{% endif %}
+        {% if site_copy.public_chrome.portals_reviewer_admin %}<a href="{% if user.is_reviewer_admin %}{% url 'reviewer_admin:index' %}{% else %}{% url 'reviewer_admin:login' %}{% endif %}">{{ site_copy.public_chrome.portals_reviewer_admin }}</a>{% endif %}
+        {% if site_copy.public_chrome.portals_creator_admin %}<a href="{% if user.is_creator_admin %}{% url 'creator:dashboard' %}{% else %}{% url 'creator:login' %}{% endif %}">{{ site_copy.public_chrome.portals_creator_admin }}</a>{% endif %}
+        {% if site_copy.public_chrome.portals_superadmin %}<a href="{% if user.is_superuser %}{% url 'creator_admin:index' %}{% else %}{% url 'creator_admin:login' %}{% endif %}">{{ site_copy.public_chrome.portals_superadmin }}</a>{% endif %}
+        {% if site_copy.public_chrome.portals_superadmin_note %}<small>{{ site_copy.public_chrome.portals_superadmin_note }}</small>{% endif %}
     </div>
 </details>

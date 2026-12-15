@@ -1,22 +1,125 @@
-"""Participant data; publication and editorial results live in content.models."""
+"""Yalda form definitions and participant data, separate from editorial results."""
 from functools import partial
 from uuid import uuid4
 
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.core.files.storage import FileSystemStorage
 from django.db import models, transaction
-from django.db.models.signals import post_delete
+from django.db.models.signals import post_delete, pre_delete
 from django.dispatch import receiver
 from django.urls import reverse
 
 
-class YaldaSignup(models.Model):
+FORM_SECTIONS = ('golden', 'yalda', 'chess')
+ESSENTIAL = ('title', 'image')
+CUSTOM_KINDS = (('text', 'متن کوتاه'), ('multiline', 'متن چندخطی'), ('number', 'عدد'),
+                ('select', 'انتخاب از فهرست'), ('checkbox', 'تأیید'))
+
+
+class FieldQuerySet(models.QuerySet):
+    def update(self, **kwargs):
+        if {'section', 'section_id', 'key', 'pk', 'id'} & kwargs.keys():
+            raise ValidationError('جابه‌جایی فیلد یا تغییر شناسه امکان‌پذیر نیست.')
+        return super().update(**kwargs)
+
+
+class YaldaField(models.Model):
+    section = models.ForeignKey('content.YaldaSection', on_delete=models.PROTECT, related_name='form_fields',
+                                limit_choices_to={'key__in': FORM_SECTIONS}, verbose_name='بخش')
+    key = models.CharField('شناسه ثابت', max_length=40, editable=False, blank=True)
+    kind = models.CharField('نوع', choices=(*CUSTOM_KINDS, ('file', 'تصویر')), max_length=12, default='text')
+    label = models.CharField('برچسب', max_length=160)
+    placeholder = models.CharField('متن نمونه', max_length=240, blank=True)
+    help_text = models.CharField('راهنما', max_length=500, blank=True)
+    choices = models.TextField('گزینه‌ها', max_length=4000, blank=True,
+                               help_text='فقط برای فهرست سفارشی؛ هر گزینه در یک خط، حداکثر ۵۰ گزینهٔ ۱۰۰ حرفی.')
+    order = models.PositiveSmallIntegerField('ترتیب', default=60)
+    enabled = models.BooleanField('فعال', default=True)
+    required = models.BooleanField('اجباری', default=False)
+    objects = FieldQuerySet.as_manager()
+
+    class Meta:
+        verbose_name = 'فیلد فرم یلدا'
+        verbose_name_plural = 'فیلدهای فرم‌های یلدا'
+        ordering = ('order', 'pk')
+        constraints = (
+            models.UniqueConstraint(fields=('section', 'key'), name='yalda_unique_field'),
+            models.CheckConstraint(condition=~models.Q(key__in=ESSENTIAL) | models.Q(enabled=True, required=True),
+                                   name='yalda_essential_field'),
+        )
+
+    def __str__(self):
+        return self.label
+
+    @property
+    def custom(self):
+        return not self.key or self.key.startswith('extra_')
+
+    @property
+    def options(self):
+        return [line.strip() for line in self.choices.splitlines()]
+
+    def clean(self):
+        if self._state.adding:
+            if self.key or self.pk:
+                raise ValidationError('شناسه فیلد خودکار است.')
+        elif not YaldaField.objects.filter(pk=self.pk, key=self.key, section_id=self.section_id).filter(
+                **({} if self.custom else {'kind': self.kind})).exists():
+            raise ValidationError('شناسه، بخش و نوع فیلدهای اصلی قابل تغییر نیست.')
+        if self.key in ESSENTIAL and not (self.enabled and self.required):
+            raise ValidationError('عنوان و تصویر همیشه فعال و اجباری هستند.')
+        if self.key == 'author' and self.required:
+            raise ValidationError('نام عکاس از حساب کاربری خوانده می‌شود.')
+        if self.custom and self.kind == 'file':
+            raise ValidationError('نوع فیلد مجاز نیست.')
+        if self.custom and self.kind == 'select':
+            options = self.options
+            if (not 1 <= len(options) <= 50 or len(set(options)) != len(options)
+                    or any(not option or len(option) > 100 for option in options)):
+                raise ValidationError({'choices': 'گزینه‌ها باید کوتاه، غیرخالی و غیرتکراری باشند.'})
+            self.choices = '\n'.join(options)
+        elif self.choices:
+            raise ValidationError('گزینه‌ها فقط برای فهرست سفارشی مجازند.')
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        if self._state.adding:
+            self.key = f'extra_{uuid4().hex}'
+        super().save(*args, **kwargs)
+
+
+@receiver(pre_delete, sender=YaldaField)
+def protect_builtin(sender, instance, **kwargs):
+    if not instance.custom:
+        raise ValidationError('فیلد اصلی را نمی‌توان حذف کرد.')
+
+
+class ParticipantAnswers(models.Model):
+    answers = models.JSONField('پاسخ‌های خصوصی', default=dict, editable=False, blank=True)
+
+    class Meta:
+        abstract = True
+
+    @property
+    def answer_summary(self):
+        """Plain text for the participant manager only; never consult today's labels."""
+        lines = []
+        for answer in self.answers.values():
+            value = answer['value']
+            if isinstance(value, bool):
+                value = 'بله' if value else 'خیر'
+            lines.append(f"{answer['label']}: {value}")
+        return '\n'.join(lines)
+
+
+class YaldaSignup(ParticipantAnswers):
     LEVELS = (('beginner', 'مقدماتی'), ('intermediate', 'متوسط'), ('advanced', 'پیشرفته'))
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
-    name = models.CharField('نام و نام خانوادگی', max_length=150)
-    university = models.CharField('دانشگاه یا مؤسسه', max_length=150)
-    contact = models.CharField('شماره تماس یا ایمیل', max_length=254)
-    level = models.CharField('سطح', max_length=12, choices=LEVELS)
+    name = models.CharField('نام و نام خانوادگی', max_length=150, blank=True)
+    university = models.CharField('دانشگاه یا مؤسسه', max_length=150, blank=True)
+    contact = models.CharField('شماره تماس یا ایمیل', max_length=254, blank=True)
+    level = models.CharField('سطح', max_length=12, choices=LEVELS, blank=True)
     created_at = models.DateTimeField('زمان ثبت‌نام', auto_now_add=True)
 
     class Meta:
@@ -24,7 +127,7 @@ class YaldaSignup(models.Model):
         verbose_name_plural = 'ثبت‌نام‌های شطرنج نوری'
 
     def __str__(self):
-        return self.name
+        return self.name or 'شرکت‌کننده'
 
 
 def yalda_path(instance, filename):
@@ -38,7 +141,7 @@ class WorkImage(models.ImageField):
             return reverse('content:yalda_image', args=[self.instance.pk])
 
 
-class YaldaEntry(models.Model):
+class YaldaEntry(ParticipantAnswers):
     id = models.UUIDField(primary_key=True, default=uuid4, editable=False)
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
     section = models.ForeignKey('content.YaldaSection', on_delete=models.PROTECT, related_name='entries')

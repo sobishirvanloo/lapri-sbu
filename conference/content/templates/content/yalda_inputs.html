@@ -1,0 +1,47 @@
+<input type="hidden" name="input_version" value="{{ section.input_version }}">
+{% for field in section.rendered_fields %}
+  <div>
+    {% if field.kind == 'file' %}
+      <label for="{{ field.input_id }}" class="block text-xs font-bold text-slate-200 mb-1.5">{{ field.label }}{% if field.required %} *{% endif %}</label>
+      <label for="{{ field.input_id }}" class="relative flex flex-col items-center justify-center w-full h-40 rounded-2xl bg-[#000814] border-2 border-dashed award-border-60 hover:border-highlight cursor-pointer overflow-hidden transition">
+        <img id="{{ section.key }}-upload-preview" alt="پیش‌نمایش عکس" class="hidden absolute inset-0 w-full h-full object-contain" />
+        <div id="{{ section.key }}-upload-placeholder" class="flex flex-col items-center text-center p-4">
+          <svg class="w-8 h-8 text-award mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+          </svg>
+          {% if field.placeholder %}<span class="text-xs font-bold text-slate-200">{{ field.placeholder }}</span>{% endif %}
+          {% if field.help_text %}<span class="text-[11px] text-slate-400 mt-1">{{ field.help_text }}</span>{% endif %}
+        </div>
+        <input id="{{ field.input_id }}" name="{{ field.input_name }}" type="file" accept="image/jpeg,image/png,image/webp"{% if field.required %} required{% endif %} class="sr-only" />
+      </label>
+    {% elif field.kind == 'checkbox' %}
+      <label for="{{ field.input_id }}" class="flex items-center gap-2.5 text-xs font-bold text-slate-200 cursor-pointer">
+        <input id="{{ field.input_id }}" name="{{ field.input_name }}" type="checkbox"{% if field.required %} required{% endif %} class="w-4 h-4 rounded border-[#003566] bg-[#003566]">
+        <span>{{ field.label }}{% if field.required %} *{% endif %}</span>
+      </label>
+      {% if field.help_text %}<p class="text-[11px] text-slate-400 mt-1">{{ field.help_text }}</p>{% endif %}
+    {% else %}
+      <label for="{{ field.input_id }}" class="block text-xs font-bold text-slate-200 mb-1.5">{{ field.label }}{% if field.required %} *{% endif %}</label>
+      {% if field.is_author %}
+        <input id="{{ field.input_id }}" readonly value="{% if can_participate %}{{ request.user.get_full_name|default:'شرکت‌کننده' }}{% endif %}"{% if field.placeholder %} placeholder="{{ field.placeholder }}"{% endif %} class="w-full h-11 px-4 rounded-xl bg-[#003566] text-xs sm:text-sm text-white placeholder-slate-400" />
+      {% elif field.kind == 'multiline' %}
+        <textarea id="{{ field.input_id }}" name="{{ field.input_name }}" rows="3" maxlength="{{ field.maxlength }}"{% if field.placeholder %} placeholder="{{ field.placeholder }}"{% endif %}{% if field.required %} required{% endif %} class="w-full p-3.5 rounded-xl bg-[#003566] border border-[#003566] text-xs sm:text-sm text-white placeholder-slate-400"></textarea>
+      {% elif field.kind == 'select' %}
+        <select id="{{ field.input_id }}" name="{{ field.input_name }}"{% if field.required %} required{% endif %} class="w-full h-11 px-4 rounded-xl bg-[#003566] border border-[#003566] text-xs sm:text-sm text-white">
+          {% if not field.required %}<option value="">---</option>{% endif %}
+          {% for value, label in field.choice_list %}
+            <option value="{{ value }}">{{ label }}</option>
+          {% endfor %}
+        </select>
+      {% elif field.kind == 'number' %}
+        <input id="{{ field.input_id }}" name="{{ field.input_name }}" type="number" step="any"{% if field.placeholder %} placeholder="{{ field.placeholder }}"{% endif %}{% if field.required %} required{% endif %} class="w-full h-11 px-4 rounded-xl bg-[#003566] border border-[#003566] text-xs sm:text-sm text-white placeholder-slate-400" />
+      {% else %}
+        <input id="{{ field.input_id }}" name="{{ field.input_name }}" type="text" maxlength="{{ field.maxlength }}"{% if field.key == 'contact' %} dir="ltr"{% endif %}{% if field.placeholder %} placeholder="{{ field.placeholder }}"{% endif %}{% if field.required %} required{% endif %} class="w-full h-11 px-4 rounded-xl bg-[#003566] border border-[#003566] text-xs sm:text-sm text-white placeholder-slate-400" />
+      {% endif %}
+      {% if field.help_text %}<p class="text-[11px] text-slate-400 mt-1">{{ field.help_text }}</p>{% endif %}
+    {% endif %}
+  </div>
+{% endfor %}
+{% if section.has_custom_fields %}
+  <p class="text-[11px] text-slate-400 leading-relaxed">پاسخ فیلدهای اضافی فقط برای مدیریت شرکت‌کنندگان نمایش داده می‌شود. لطفاً رمز عبور یا اطلاعات محرمانه وارد نکنید.</p>
+{% endif %}

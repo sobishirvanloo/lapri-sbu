@@ -356,4 +356,25 @@ class SiteFile(Illustrated):
         return self.file.name.rsplit("/", 1)[-1]
 
 
-from .yalda_models import YaldaEntry, YaldaSignup, YaldaVote  # noqa: F401
+from .yalda_copy import AREA_CHOICES
+from .yalda_models import YaldaEntry, YaldaField, YaldaSignup, YaldaVote  # noqa: F401
+
+
+class TextGroup(models.Model):
+    area = models.CharField('بخش', max_length=24, unique=True, choices=AREA_CHOICES)
+    overrides = models.JSONField('متن‌های سفارشی', default=dict, blank=True)
+
+    class Meta:
+        ordering = ('pk',)
+        verbose_name = 'گروه متون صفحه'
+        verbose_name_plural = 'متن‌های صفحات و بخش‌ها'
+
+    def __str__(self):
+        return self.get_area_display()
+
+    @classmethod
+    def overrides_map(cls, areas=None):
+        qs = cls.objects.all()
+        if areas is not None:
+            qs = qs.filter(area__in=areas)
+        return dict(qs.values_list('area', 'overrides'))
