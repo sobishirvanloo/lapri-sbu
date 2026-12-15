@@ -65,6 +65,42 @@ class YaldaActions(TestCase):
     def upload(self, image, key='golden'):
         return self.client.post(url('upload', key), {'title': 'Prism', 'image': image, 'user': 999})
 
+    def test_gallery_tabs_and_photo_details(self):
+        self.user.first_name = 'پریسا'
+        self.user.save()
+        self.client.post(url('upload', 'golden'), {
+            'title': 'Prism', 'image': self.photo(), 'author': 'impersonated',
+            'organization': 'گروه اپتیک', 'description': '<نور قرمز>',
+        })
+        self.upload(self.photo(), 'yalda')
+        first = self.section.entries.get()
+        self.client.post(url('vote', 'golden', first.pk))
+        gallery = self.client.get('/quantum-yalda/gallery/')
+        self.assertEqual(gallery.status_code, 200)
+        self.assertEqual(len(gallery.context['entries']), 2)
+        self.assertContains(gallery, 'گروه اپتیک')
+        self.assertContains(gallery, '&lt;نور قرمز&gt;')
+        self.assertContains(gallery, 'پریسا')
+        self.assertNotContains(gallery, 'impersonated')
+        # Match the card, not the confirmation toast carried over by the POST.
+        self.assertContains(gallery, '✓ رأی شما ثبت شد', count=1)
+        self.assertContains(gallery, url('work', 'golden', first.pk))
+        self.assertNotContains(gallery, url('vote', 'golden', first.pk))
+        self.assertEqual(gallery.context['total_votes'], 1)
+        self.assertContains(gallery, url('vote', 'yalda', YaldaEntry.objects.get(section__key='yalda').pk))
+        self.assertEqual(list(self.client.get(url('gallery'), {'q': 'اپتیک'}).context['entries']), [first])
+        self.section.voting_open = False
+        self.section.save()
+        public = Client().get(url('gallery'))
+        self.assertContains(public, 'رأی‌گیری این بخش بسته است.', count=1)
+        self.assertNotContains(public, '/vote/')
+        self.section.is_published = False
+        self.section.save()
+        self.assertNotContains(self.client.get('/quantum-yalda/gallery/'), 'گروه اپتیک')
+        self.event.is_published = False
+        self.event.save()
+        self.assertEqual(self.client.get('/quantum-yalda/gallery/').status_code, 404)
+
     def test_private_reencoded_image_and_owner_deletion(self):
         for fmt in ('JPEG', 'PNG', 'WEBP'):
             with self.subTest(fmt=fmt):
@@ -185,6 +221,13 @@ class YaldaActions(TestCase):
         self.assertEqual(entries.number, 1)
         self.assertEqual(len(entries), entries.paginator.per_page)
         self.assertEqual([work.created_at for work in entries if work.pk == newest.pk], [moved_at])
+
+        def withdraw_before_fetch(paginator, number):
+            ProgramBlock.objects.filter(pk=self.event.pk).update(is_published=False)
+            return paginator.page(number)
+
+        with patch.object(Paginator, 'get_page', withdraw_before_fetch):
+            self.assertEqual(guest.get(link).status_code, 404)
 
     def test_chess_email_and_published_tabs(self):
         self.client.post(url('chess'), {'name': 'A', 'university': 'B', 'contact': 'a@example.org', 'level': 'beginner'})

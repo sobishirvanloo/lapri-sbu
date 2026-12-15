@@ -10,17 +10,22 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.files.base import ContentFile
 from django.core.paginator import Paginator
 from django.db import IntegrityError, transaction
-from django.db.models import Count, Q
+from django.db.models import Count, Prefetch, Q
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 from PIL import Image, ImageOps
 
 from accounts.models import User
 from accounts.phones import normalize_phone
-from content.models import ProgramBlock, YaldaSection
-from content.views import public_context
+from content.models import ProgramBlock, YaldaSection, YaldaWinner
+from content.views import (
+    public_context,
+    published_yalda_event,
+    published_yalda_sections,
+)
 from content.yalda_models import YaldaEntry, YaldaSignup
 
 PHOTO_KEYS = ('golden', 'yalda')
@@ -39,14 +44,10 @@ def _authorize(user):
         raise PermissionDenied
 
 
-def _event():
-    return ProgramBlock.objects.filter(slot='yalda', is_published=True).first()
-
-
 def _section(key, *, chess=False):
-    if not _event() or (not chess and key not in PHOTO_KEYS):
+    if not chess and key not in PHOTO_KEYS:
         raise Http404
-    return get_object_or_404(YaldaSection, key=key, is_published=True)
+    return get_object_or_404(published_yalda_sections(), key=key)
 
 
 def _lock(user, section):
@@ -59,8 +60,13 @@ def _lock(user, section):
                              key=section.key, is_published=True)
 
 
-def _works(section):
-    return (section.entries.filter(is_visible=True).select_related('user')
+def _published_entries():
+    return YaldaEntry.objects.filter(section__in=published_yalda_sections())
+
+
+def _works(sections):
+    return (_published_entries().filter(section__in=sections, is_visible=True)
+            .select_related('user')
             .annotate(score=Count('votes')).order_by('-score', '-created_at', 'pk'))
 
 
@@ -69,16 +75,17 @@ def _decorate(section, user):
     section.remaining = 2
     section.total_votes = 0
     section.voted_ids = set()
-    leaders = {winner.rank: winner for winner in section.winners.all()}
+    leaders = {winner.rank: winner for winner in section.published_winners}
     if section.key in PHOTO_KEYS:
-        section.total_votes = section.votes.filter(entry__is_visible=True).count()
+        votes = section.votes.filter(section__in=published_yalda_sections())
+        section.total_votes = votes.filter(entry__is_visible=True).count()
         if _participant(user):
-            section.mine = section.entries.filter(user=user).first()
-            slots = list(section.votes.filter(user=user).values_list('entry_id', flat=True))
+            section.mine = _published_entries().filter(section=section, user=user).first()
+            slots = list(votes.filter(user=user).values_list('entry_id', flat=True))
             section.remaining -= len(slots)
             section.voted_ids = set(slots) - {None}
         if not leaders:
-            for rank, work in enumerate(_works(section).filter(score__gt=0)[:3], 1):
+            for rank, work in enumerate(_works([section]).filter(score__gt=0)[:3], 1):
                 leaders[rank] = SimpleNamespace(rank=rank, name=work.display_name,
                                                detail=f'{work.title} — {work.score} رأی', background='')
     section.leaders = [leaders.get(i) or SimpleNamespace(rank=i, name='', detail='', background='')
@@ -87,13 +94,15 @@ def _decorate(section, user):
 
 
 def _context(request, section=None):
-    event = _event()
+    event = published_yalda_event().first()
     if section and not event:
         raise Http404
     allowed = _participant(request.user)
     context = dict(public_context(), yalda_event=event, can_participate=allowed,
                    registered=allowed and YaldaSignup.objects.filter(user=request.user).exists())
-    sections = YaldaSection.objects.filter(is_published=True).prefetch_related('winners')
+    winners = YaldaWinner.objects.filter(section__in=published_yalda_sections())
+    sections = published_yalda_sections().prefetch_related(
+        Prefetch('winners', queryset=winners, to_attr='published_winners'))
     context['sections'] = [_decorate(s, request.user) for s in sections] if event else []
     if section:
         context['section'] = next((s for s in context['sections'] if s.pk == section.pk), None)
@@ -108,17 +117,20 @@ def landing(request):
 
 
 @require_GET
-def gallery(request, key, pk=None):
-    section = _section(key)
-    context = _context(request, section)
-    works = _works(section)
+def gallery(request, key=None, pk=None):
+    context = _context(request)
+    photos = {s.key: s for s in context['sections'] if s.key in PHOTO_KEYS}
+    if not photos or (key is not None and key not in photos):
+        raise Http404
+    active = [photos[key]] if key else list(photos.values())
+    works = _works(active)
     sort = 'newest' if request.GET.get('sort') == 'newest' else 'popular'
     if sort == 'newest':
         works = works.order_by('-created_at', 'pk')
     q = '' if pk else request.GET.get('q', '').strip().replace(chr(0), '')[:100]
     if q:
         works = works.filter(Q(title__icontains=q) | Q(user__first_name__icontains=q)
-                             | Q(user__last_name__icontains=q))
+                             | Q(user__last_name__icontains=q) | Q(organization__icontains=q))
     number = request.GET.get('page')
     if pk:
         # Locate the page in the current ordering, not an old shared page number.
@@ -134,20 +146,21 @@ def gallery(request, key, pk=None):
         if not any(work.pk == pk for work in entries.object_list):
             selected = get_object_or_404(works, pk=pk)
             entries.object_list = [selected] + entries.object_list[:PAGE_SIZE - 1]
+    by_id = {s.pk: s for s in active}
     for work in entries:
-        work.voted = work.pk in context['section'].voted_ids
+        work.section = by_id[work.section_id]
+        work.voted = work.pk in work.section.voted_ids
     return render(request, 'content/yalda_gallery.html', dict(
-        context, entries=entries, selected=pk, q=q, sort=sort,
+        context, entries=entries, selected=pk, q=q, sort=sort, section=photos.get(key),
+        tabs=list(photos.values()), gallery_url=reverse('content:yalda_gallery', args=[key] if key else []),
+        total_votes=sum(s.total_votes for s in active), voting_open=any(s.voting_open for s in active),
     ))
 
 
 @never_cache
 @require_http_methods(['GET', 'HEAD'])
 def image(request, pk):
-    if not _event():
-        raise Http404
-    work = get_object_or_404(YaldaEntry, pk=pk, section__key__in=PHOTO_KEYS,
-                             section__is_published=True)
+    work = get_object_or_404(_published_entries(), pk=pk, section__key__in=PHOTO_KEYS)
     if not work.is_visible and not (request.user.is_staff and request.user.has_perm('content.change_yaldaentry')):
         raise Http404
     try:
@@ -198,6 +211,8 @@ def _signup(request, section):
 
 class UploadForm(forms.Form):
     title = forms.CharField(max_length=160)
+    organization = forms.CharField(max_length=150, required=False)
+    description = forms.CharField(max_length=500, required=False)
     image = forms.FileField()
 
     def clean_image(self):
@@ -238,7 +253,7 @@ def upload(request, key):
         return redirect('content:yalda')
     form = UploadForm(request.POST, request.FILES)
     if not form.is_valid():
-        messages.error(request, form.errors.get('image', ['عنوان اثر را بررسی کنید.'])[0])
+        messages.error(request, form.errors.get('image', ['عنوان، دانشگاه و توضیح عکس را بررسی کنید.'])[0])
         return redirect('content:yalda')
     entry = YaldaEntry(section=section, user=request.user, **form.cleaned_data)
     try:

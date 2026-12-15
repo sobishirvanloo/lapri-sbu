@@ -43,6 +43,8 @@ class YaldaEntry(models.Model):
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
     section = models.ForeignKey('content.YaldaSection', on_delete=models.PROTECT, related_name='entries')
     title = models.CharField('عنوان اثر', max_length=160)
+    organization = models.CharField('دانشگاه یا تیم پژوهشی', max_length=150, blank=True)
+    description = models.CharField('توضیح عکس', max_length=500, blank=True)
     image = WorkImage('تصویر', upload_to=yalda_path, editable=False, storage=FileSystemStorage(
         file_permissions_mode=0o600, directory_permissions_mode=0o700,
     ))

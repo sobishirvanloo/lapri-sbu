@@ -44,8 +44,8 @@ class ProgramBlockAdmin(AuditAdminMixin, admin.ModelAdmin):
 class YaldaEntryAdmin(AuditAdminMixin, admin.ModelAdmin):
     list_display = ('title', 'section', 'created_at', 'is_visible')
     list_filter = ('section', 'is_visible')
-    fields = ('title', 'section', 'preview', 'is_visible')
-    readonly_fields = ('title', 'section', 'preview')
+    readonly_fields = ('title', 'section', 'organization', 'description', 'preview')
+    fields = (*readonly_fields, 'is_visible')
 
     @admin.display(description='تصویر')
     def preview(self, obj):

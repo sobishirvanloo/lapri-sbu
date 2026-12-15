@@ -10,7 +10,7 @@
   --middle:rgb(0 53 102 / .65);
 }
 #yalda :where(*,::before,::after) { box-sizing:border-box; border:0 solid #e5e7eb; min-width:0; }
-#yalda :where(section,h1,h2,h3,h4,p,button,select,input,textarea,form,dialog) { margin:0; padding:0; }
+#yalda :where(section,article,h1,h2,h3,h4,p,button,select,input,textarea,form,fieldset,dialog) { margin:0; padding:0; }
 #yalda :where(h1,h2,h3,h4,input,select,button,textarea) { font:inherit; color:inherit; }
 #yalda :where(button,input,select,textarea) { background:transparent; }
 #yalda :where(img,svg,picture) { display:block; vertical-align:middle; }
@@ -18,7 +18,11 @@
 #yalda section:has(> .backdrop) { position:relative; isolation:isolate; }
 #yalda section > .backdrop { height:100%; opacity:.68; }
 #yalda :where(a,button,input,select,label) { touch-action:manipulation; }
-#yalda :where(input,select,button,a):focus-visible, #yalda label:focus-within { outline:2px solid #64deff; outline-offset:2px; }
+#yalda :where(input,textarea,select,button,a):focus-visible, #yalda label:focus-within { outline:2px solid #64deff; outline-offset:2px; }
+#yalda textarea { display:block; resize:vertical; }
+#yalda fieldset:disabled :is(input,label,textarea) { cursor:not-allowed; opacity:1; }
+#yalda fieldset:disabled label:has(input[type=file]) { height:7rem; }
+#yalda .gallery-tabs a { display:flex; align-items:center; justify-content:center; }
 #yalda :where(button,a) { min-height:44px; }
 #yalda :where(h1,h2,h3) { text-wrap:balance; }
 #yalda :where(.flex,.grid) > * { min-width:0; }
@@ -80,9 +84,9 @@
     }
 #yalda #hero-overlay-banner {
   position:sticky; top:calc(var(--bar) + 1px);
-  height:calc(100vh - var(--bar) - 1px);
-  height:calc(100dvh - var(--bar) - 1px);
-  overflow:hidden;
+  min-height:calc(100vh - var(--bar) - 1px);
+  min-height:calc(100dvh - var(--bar) - 1px);
+  overflow:hidden; gap:.5rem;
 }
 #yalda #hero-overlay-banner picture, #yalda #hero-overlay-banner picture::after {
   position:absolute; inset:0;
@@ -90,9 +94,25 @@
 #yalda #hero-overlay-banner picture::after {
   content:""; background:linear-gradient(#000814aa, transparent 37%, transparent 60%, #000814ee 90%);
 }
-#yalda #hero-overlay-banner img { width:100%; height:100%; object-fit:cover; }
-#yalda #hero-overlay-banner h1 { line-height:1.45; font-size:clamp(1.5rem,min(7vw,6dvh),3.75rem); filter:drop-shadow(0 3px 8px #000814); }
-#yalda #hero-overlay-banner p { text-shadow:0 1px 5px #000814; }
+#yalda #hero-overlay-banner img { width:100%; height:100%; object-fit:cover; object-position:center 16%; }
+#yalda #hero-overlay-banner .hero-heading { flex-grow:1; }
+#yalda #hero-overlay-banner h1 { line-height:1.45; font-size:clamp(1.5rem,min(7vw,6dvh),3.75rem); filter:drop-shadow(0 2px 4px #000814); }
+#yalda #hero-overlay-banner p { margin-top:auto; text-shadow:0 1px 5px #000814; text-wrap:balance; }
+@media (orientation:portrait) {
+  #yalda #hero-overlay-banner img { object-position:center 55%; }
+  #yalda #hero-overlay-banner .hero-heading { margin-top:17dvh; }
+  #yalda #hero-overlay-banner h1 { font-size:clamp(1.75rem,8.2vw,3.75rem); }
+  #yalda #hero-overlay-banner p { margin-top:1rem; }
+}
+@media (orientation:portrait) and (max-height:700px) {
+  #yalda #hero-overlay-banner .hero-heading { margin-top:13dvh; }
+  #yalda #hero-overlay-banner h1, #yalda #hero-overlay-banner p { margin-top:.25rem; }
+}
+@media (orientation:portrait) and (min-aspect-ratio:7/10) {
+  #yalda #hero-overlay-banner img { object-position:center 78%; }
+  #yalda #hero-overlay-banner .hero-heading { margin-top:5dvh; }
+  #yalda #hero-overlay-banner h1 { font-size:clamp(1.5rem,5.6vw,3.5rem); }
+}
 #yalda #view-home { z-index:1; }
 #yalda [data-award="yalda"] { --accent:#ff4d6d; --award:217 4 41; --contrast:white; --middle:rgb(217 4 41 / .2); }
 #yalda #yalda-photon-section { background:rgb(0 29 61 / .25); }
@@ -104,7 +124,7 @@
 #yalda .award-badge { background:rgb(var(--award) / .17); }
 #yalda .award-button, #yalda [aria-current=page] { background:rgb(var(--award)); color:var(--contrast); box-shadow:0 8px 26px rgb(var(--award) / .3); }
 #yalda .vote-button:hover, #yalda .award-button:hover { background:var(--accent); color:var(--contrast); }
-#yalda [data-award] :is(input:focus,label:hover) { border-color:var(--accent); }
+#yalda [data-award] :is(input:focus,textarea:focus,fieldset:enabled label:hover) { border-color:var(--accent); }
 #yalda [data-rank] { --rank:#ffd60a; --ring:#000814; }
 #yalda [data-rank="2"] { --rank:#e2e8f0; }
 #yalda [data-rank="3"] { --rank:#ff4d6d; --ring:white; }
@@ -125,7 +145,10 @@
 #yalda #laser-puzzle-status.hit { background:#022c22; border-color:#10b981; color:#10b981; }
 #yalda #laser-puzzle-status.hit span { color:inherit; }
 @media (max-width:639px) {
-  #yalda input:not([type=file]), #yalda select { font-size:16px; max-width:100%; }
+  #yalda input:not([type=file]), #yalda select, #yalda textarea { font-size:16px; max-width:100%; }
+  #yalda .gallery-tabs { width:100%; }
+  #yalda .gallery-tabs a { flex:1; padding-inline:.25rem; text-align:center; }
+  #yalda #view-gallery input[type=search] { flex-basis:100%; }
   #yalda .shrink-0:not(.rounded-full) { max-width:100%; }
   #yalda #view-chess .lg\:col-span-7 { padding:12px; }
   #yalda [id$="-poster-frame"] { max-width:380px; margin-inline:auto; }
@@ -133,6 +156,7 @@
 @media (max-height:510px) {
   #yalda #hero-overlay-banner { padding:14px; }
   #yalda #hero-overlay-banner h1 { margin:0; font-size:1.5rem; }
+  #yalda #hero-overlay-banner picture::after { background:linear-gradient(#000814ef, #00081499 24%, transparent 52%, #000814cc); }
   #yalda #hero-overlay-banner p { display:none; }
 }
 @media (prefers-reduced-motion:reduce) {

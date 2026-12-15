@@ -2,7 +2,7 @@
 {% block title %}{{ yalda_event.title|default:'یلدای کوانتومی' }} | {{ site_settings.short_title }}{% endblock %}
 {% block extra_head %}
 <link rel="stylesheet" href="/assets/css/yalda-utilities.css">
-<link rel="stylesheet" href="/assets/css/yalda.css">
+<link rel="stylesheet" href="/assets/css/yalda.css?v=2">
 <script defer src="/assets/js/yalda.js"></script>
 {% endblock %}
 {% block content %}
@@ -20,21 +20,19 @@
       <span class="absolute -bottom-0.5 -left-0.5 w-6 h-6 sm:w-8 sm:h-8 border-b-4 border-l-4 border-[#FF4D6D] rounded-bl-2xl"></span>
     </div>
 
-    <div class="relative z-10 w-full max-w-4xl mx-auto flex flex-col items-center text-center px-3">
-    <div class="relative z-10 pt-2">
+    <div class="hero-heading relative z-10 w-full max-w-4xl mx-auto flex flex-col items-center text-center px-3">
       <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#001D3D]/90 border border-[#003566] text-xs font-extrabold text-[#FF4D6D] shadow-lg">
         <span class="w-2 h-2 rounded-full bg-[#D90429] animate-pulse"></span>
         <span>{{ yalda_event.subtitle|default:"انجمن علمی فیزیک و فناوری‌های کوانتومی" }}</span>
       </div>
-    </div>
       <h1 class="text-3xl sm:text-5xl lg:text-6xl font-extrabold text-transparent bg-clip-text bg-gradient-to-l from-[#FFD60A] via-[#FF4D6D] to-[#D90429] leading-tight mt-3">
-        {{ yalda_event.title|default:'یلدای کوانتومی' }}
+        {{ yalda_event.title|default:'جشنواره علمی یلدای کوانتومی' }}
       </h1>
+      <p class="text-xs sm:text-base text-slate-200 max-w-2xl leading-relaxed mb-2">
+        {{ yalda_event.body|default:'رقابت‌های عکاسی علمی (فوتون طلایی و فوتون یلدایی)، مسابقات هیجان‌انگیز شطرنج نوری و چالش نوآوری در بلندترین شب سال'|linebreaksbr }}
+      </p>
     </div>
     <div class="relative z-10 pb-2 flex flex-col items-center gap-2">
-      <p class="text-xs sm:text-base text-slate-200 max-w-2xl leading-relaxed mb-2">
-        {{ yalda_event.body|linebreaksbr }}
-      </p>
       <a href="#view-home" class="group px-6 sm:px-8 py-3 sm:py-3.5 rounded-2xl bg-[#D90429] hover:bg-[#FF4D6D] text-white text-xs sm:text-sm font-extrabold shadow-2xl transition-all flex items-center gap-3 cursor-pointer crimson-glow">
         <span>ورود به مسابقات و رأی‌گیری</span>
         <span class="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-[#000814]/40 text-white flex items-center justify-center font-extrabold animate-scroll-hint">↓</span>

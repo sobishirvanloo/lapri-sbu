@@ -6,6 +6,7 @@ urlpatterns = [
     path('', yalda.landing, name='yalda'),
     path('chess/', yalda.chess, name='yalda_chess'),
     path('image/<uuid:pk>/', yalda.image, name='yalda_image'),
+    path('gallery/', yalda.gallery, name='yalda_gallery'),
     path('<slug:key>/gallery/', yalda.gallery, name='yalda_gallery'),
     path('<slug:key>/gallery/<uuid:pk>/', yalda.gallery, name='yalda_work'),
     path('<slug:key>/upload/', yalda.upload, name='yalda_upload'),

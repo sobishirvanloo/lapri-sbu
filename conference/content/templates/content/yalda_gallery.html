@@ -2,13 +2,13 @@
 {% block title %}گالری | {{ yalda_event.title|default:'یلدای کوانتومی' }} | {{ site_settings.short_title }}{% endblock %}
 {% block extra_head %}
 <link rel="stylesheet" href="/assets/css/yalda-utilities.css">
-<link rel="stylesheet" href="/assets/css/yalda.css">
+<link rel="stylesheet" href="/assets/css/yalda.css?v=2">
 <script defer src="/assets/js/yalda.js"></script>
 {% endblock %}
 {% block content %}
 <div id="yalda" dir="rtl">
 {% if yalda_event %}
-  <section id="view-gallery" data-award="{{ section.key }}" class="relative min-h-screen bg-[#000814] py-10 sm:py-14">
+  <section id="view-gallery" data-award="{{ section.key|default:'all' }}" class="relative min-h-screen bg-[#000814] py-10 sm:py-14">
     {% include 'content/_backdrop.html' with item=section %}
     <div class="max-w-7xl mx-auto px-4 sm:px-8 space-y-8">
 
@@ -29,21 +29,20 @@
 
       <!-- کنترل‌های انتخاب بخش مسابقه (همه آثار / فوتون طلایی / فوتون یلدایی) و مرتب‌سازی -->
       <div class="flex flex-wrap items-center justify-between gap-4">
-        <div class="flex flex-wrap items-center gap-2">
-          {% for tab in sections %}
-          {% if tab.key == 'golden' or tab.key == 'yalda' %}
-          <a class="px-4 py-3 rounded-xl text-xs font-bold bg-[#001D3D]" href="{% url 'content:yalda_gallery' tab.key %}" {% if tab.key == section.key %}aria-current="page"{% endif %}>{{ tab.title }}</a>
-          {% endif %}
-          {% empty %}<strong class="text-award">{{ section.title }}</strong>{% endfor %}
+        <div class="gallery-tabs flex flex-wrap items-center gap-2" role="navigation" aria-label="بخش گالری">
+          <a id="gallery-tab-all" class="px-4 py-3 rounded-xl text-xs font-bold bg-[#001D3D]" href="{% url 'content:yalda_gallery' %}" {% if not section %}aria-current="page"{% endif %}>همه آثار</a>
+          {% for tab in tabs %}
+          <a id="gallery-tab-{{ tab.key }}" class="px-4 py-3 rounded-xl text-xs font-bold bg-[#001D3D]" href="{% url 'content:yalda_gallery' tab.key %}" {% if tab.key == section.key %}aria-current="page"{% endif %}>{{ tab.get_key_display }}</a>
+          {% endfor %}
         </div>
         <div class="flex flex-wrap items-center gap-3 w-full lg:w-auto justify-between lg:justify-end">
           <div class="px-4 py-2.5 rounded-xl bg-[#001D3D] border border-[#003566] text-xs font-bold text-slate-200">
-            مجموع آراء این بخش: <span id="gallery-active-votes" class="text-[#10B981] font-extrabold text-sm mx-1">{{ section.total_votes|default:0 }}</span> رأی
+            مجموع آراء{% if section %} این بخش{% endif %}: <span id="gallery-active-votes" class="text-[#10B981] font-extrabold text-sm mx-1">{{ total_votes }}</span> رأی
           </div>
           {% if section.voting_open and can_participate %}<span class="text-xs">رأی باقی‌مانده: {{ section.remaining }} از ۲</span>{% endif %}
         </div>
       </div>
-      <form method="get" action="{% url 'content:yalda_gallery' section.key %}" class="flex flex-wrap gap-3 items-center">
+      <form method="get" action="{{ gallery_url }}" class="flex flex-wrap gap-3 items-center">
         <input name="q" value="{{ q }}" type="search" placeholder="جستجوی آثار" aria-label="جستجوی آثار" class="min-w-0 flex-1 rounded-xl h-11 bg-[#001D3D] px-4 text-sm">
           <select name="sort" aria-label="مرتب‌سازی" id="gallery-sort-select" class="h-10 px-3.5 rounded-xl bg-[#003566] border border-[#003566] focus:border-[#FF4D6D] text-xs font-bold text-white focus:outline-none cursor-pointer">
             <option value="popular">مرتب‌سازی: بیشترین رأی</option>
@@ -51,13 +50,14 @@
           </select>
         <button class="px-5 award-button rounded-xl font-bold text-xs">جستجو</button>
       </form>
-      {% if not section.voting_open %}<p>رأی‌گیری این بخش بسته است.</p>
+      {% if not voting_open %}<p>رأی‌گیری بسته است.</p>
       {% elif not can_participate %}<p>برای ثبت رأی وارد حساب کاربری خود شوید.</p>{% include 'content/yalda_login.html' %}
       {% else %}<p class="text-xs text-slate-300">در هر بخش به دو اثر متفاوت می‌توانید رأی دهید. رأی ثبت‌شده قابل تغییر نیست.</p>{% endif %}
       <div id="gallery-page-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
         {% for entry in entries %}
           {% if entry.is_visible %}
-          <article tabindex="-1" id="work-{{ entry.pk }}" {% if selected == entry.pk %}data-selected{% endif %} class="rounded-3xl bg-[#001D3D] border border-[#003566] hover:border-[#FF4D6D] overflow-hidden shadow-xl flex flex-col justify-between transition">
+          {% with section=entry.section %}
+          <article data-award="{{ section.key }}" tabindex="-1" id="work-{{ entry.pk }}" {% if selected == entry.pk %}data-selected{% endif %} class="rounded-3xl bg-[#001D3D] border border-[#003566] hover:border-[#FF4D6D] overflow-hidden shadow-xl flex flex-col justify-between transition">
             <div>
               <button type="button" data-zoom class="block w-full relative h-56 bg-[#000814] overflow-hidden cursor-zoom-in group">
                 <img loading="lazy" src="{% url 'content:yalda_image' entry.pk %}" alt="{{ entry.title }}" class="w-full h-full object-cover group-hover:scale-105 transition duration-300">
@@ -70,7 +70,9 @@
               </button>
               <div class="p-5">
                 <span class="text-xs text-award" data-author>{{ entry.display_name }}</span>
+                {% if entry.organization %}<span class="text-xs text-slate-300"> · {{ entry.organization }}</span>{% endif %}
                 <h4 class="text-sm sm:text-base font-extrabold text-white leading-snug mb-2">{{ entry.title }}</h4>
+                {% if entry.description %}<p class="text-sm text-slate-300 leading-relaxed">{{ entry.description|linebreaksbr }}</p>{% endif %}
               </div>
             </div>
 
@@ -87,7 +89,8 @@
               {% include 'content/yalda_share.html' %}
               {% if entry.voted %}
                 <p class="text-center text-[#10B981] text-sm font-bold">✓ رأی شما ثبت شد</p>
-              {% elif section.voting_open and can_participate %}
+              {% elif not section.voting_open %}<p class="text-xs">رأی‌گیری این بخش بسته است.</p>
+              {% elif can_participate %}
                 {% if section.remaining %}
                 <form method="post" action="{% url 'content:yalda_vote' section.key entry.pk %}">
                   {% csrf_token %}
@@ -97,14 +100,15 @@
               {% endif %}
             </div>
           </article>
+          {% endwith %}
           {% endif %}
         {% empty %}<p>اثری برای نمایش وجود ندارد.</p>{% endfor %}
       </div>
       {% if entries.has_other_pages %}
       <div class="flex items-center justify-center gap-4 text-sm">
-        {% if entries.has_previous %}<a href="{% url 'content:yalda_gallery' section.key %}?page={{ entries.previous_page_number }}&amp;q={{ q|urlencode }}&amp;sort={{ sort|urlencode }}">صفحه قبلی</a>{% endif %}
+        {% if entries.has_previous %}<a href="{{ gallery_url }}?page={{ entries.previous_page_number }}&amp;q={{ q|urlencode }}&amp;sort={{ sort|urlencode }}">صفحه قبلی</a>{% endif %}
         <span>{{ entries.number }} / {{ entries.paginator.num_pages }}</span>
-        {% if entries.has_next %}<a href="{% url 'content:yalda_gallery' section.key %}?page={{ entries.next_page_number }}&amp;q={{ q|urlencode }}&amp;sort={{ sort|urlencode }}">صفحه بعدی</a>{% endif %}
+        {% if entries.has_next %}<a href="{{ gallery_url }}?page={{ entries.next_page_number }}&amp;q={{ q|urlencode }}&amp;sort={{ sort|urlencode }}">صفحه بعدی</a>{% endif %}
       </div>
       {% endif %}
     </div>

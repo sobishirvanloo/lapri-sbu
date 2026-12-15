@@ -1,10 +1,17 @@
 import tempfile
+from importlib import import_module
 from io import BytesIO
+from types import SimpleNamespace
 
+from django.apps import apps
+from django.contrib.admin.models import CHANGE, LogEntry
+from django.contrib.contenttypes.models import ContentType
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db import connection
 from django.test import TestCase, override_settings
 from PIL import Image
 
+from audit.models import AuditLog
 from content.models import ProgramBlock, YaldaSection, YaldaWinner
 from tests.helpers import PASSWORD, make_staff_admin, make_user, seed
 
@@ -23,6 +30,59 @@ class YaldaCmsTests(TestCase):
         cls.manager = make_staff_admin('manager-y', 'student_admin', 'student_admins')
         cls.event = ProgramBlock.objects.get(slot='yalda')
         cls.section = YaldaSection.objects.get(key='golden')
+
+    def test_public_page_without_editor_setup(self):
+        page = self.client.get('/quantum-yalda/')
+        self.assertContains(page, 'جشنواره علمی یلدای کوانتومی')
+        self.assertContains(page, 'در بلندترین شب سال')
+        for device in ('desktop', 'mobile'):
+            self.assertContains(page, f'/assets/img/yalda_{device}.jpeg')
+        html = page.content.decode()
+        ids = ['hero-overlay-banner', 'golden-photon-section', 'yalda-photon-section',
+               'optical-chess-section', 'innovation-challenge-section']
+        positions = [html.index(f'id="{name}"') for name in ids]
+        self.assertEqual(positions, sorted(positions))
+        self.assertContains(page, 'data-rank=', count=12)
+        self.assertContains(page, 'href="/quantum-yalda/chess/" target="_blank"')
+        for key in ('golden', 'yalda'):
+            self.assertContains(page, f'href="/quantum-yalda/{key}/gallery/"')
+            for field in ('author', 'org', 'title', 'desc', 'file'):
+                self.assertContains(page, f'id="{key}-{field}-input"')
+        self.assertContains(page, '<fieldset disabled', count=2)
+        self.assertFalse(ProgramBlock.objects.exclude(slot='yalda').filter(is_published=True).exists())
+
+    def test_upgrade_keeps_editor_drafts_and_withdrawals_private(self):
+        migration = import_module('content.migrations.0004_yalda_landing')
+        block = ProgramBlock.objects.filter(slot='yalda')
+        block.update(is_published=False, title='پیش‌نویس خصوصی', subtitle='', body='')
+        migration.enable_untouched_landing(apps, SimpleNamespace(connection=connection))
+        self.assertNotContains(self.client.get('/quantum-yalda/'), 'پیش‌نویس خصوصی')
+        self.assertFalse(block.get().is_published)
+        block.update(title='')
+        original = self.section.description
+        self.section.description = 'هنوز آماده نیست'
+        self.section.save()
+        migration.enable_untouched_landing(apps, SimpleNamespace(connection=connection))
+        self.assertFalse(block.get().is_published)
+        self.section.description = original
+        self.section.save()
+        LogEntry.objects.create(user=self.creator, content_type=ContentType.objects.get_for_model(ProgramBlock),
+                                object_id=str(self.event.pk), object_repr=str(self.event), action_flag=CHANGE)
+        migration.enable_untouched_landing(apps, SimpleNamespace(connection=connection))
+        self.assertFalse(block.get().is_published)
+        self.assertEqual(self.client.get('/quantum-yalda/golden/gallery/').status_code, 404)
+
+        # Restoring the default section copy was an edit, even after the editor is gone.
+        audit = AuditLog.objects.create(user=self.creator, area=AuditLog.Area.CREATOR,
+                                        event=AuditLog.Event.ADMIN_CHANGE, object_repr=str(self.section))
+        self.creator.delete()
+        self.assertFalse(LogEntry.objects.exists())
+        self.assertTrue(AuditLog.objects.filter(pk=audit.pk, user=None).exists())
+        migration.enable_untouched_landing(apps, SimpleNamespace(connection=connection))
+        self.assertFalse(block.get().is_published)
+        audit.delete()
+        migration.enable_untouched_landing(apps, SimpleNamespace(connection=connection))
+        self.assertTrue(block.get().is_published)
 
     def test_roles_and_sections(self):
         self.assertEqual(list(YaldaSection.objects.values_list('key', flat=True)),
@@ -56,7 +116,8 @@ class YaldaCmsTests(TestCase):
             self.section.background = picture()
             self.section.save()
             winner = YaldaWinner.objects.create(section=self.section, rank=1, name='برگزیدهٔ تست', background=picture())
-            urls = [self.section.poster.url, self.section.background.url, winner.background.url]
+            entry = self.section.entries.create(user=make_user('author', 'student'), title='Private', image=picture())
+            urls = [self.section.poster.url, self.section.background.url, winner.background.url, entry.image.url]
             for path in [*urls, self.event.yalda_mobile.url]:
                 self.assertEqual(self.client.get(path).status_code, 200)
             page = self.client.get('/quantum-yalda/')
@@ -65,6 +126,19 @@ class YaldaCmsTests(TestCase):
             self.assertContains(page, self.section.poster.url)
             self.assertContains(page, self.section.background.url)
             self.assertContains(page, winner.name)
+
+            def withdraw_before_winners(execute, sql, params, many, context):
+                if sql.startswith('SELECT') and YaldaWinner._meta.db_table in sql:
+                    ProgramBlock.objects.filter(pk=self.event.pk).update(is_published=False)
+                    YaldaWinner.objects.filter(pk=winner.pk).update(name='نتیجهٔ خصوصی')
+                return execute(sql, params, many, context)
+
+            with connection.execute_wrapper(withdraw_before_winners):
+                changed = self.client.get('/quantum-yalda/')
+            self.assertFalse(ProgramBlock.objects.get(pk=self.event.pk).is_published)
+            self.assertNotContains(changed, 'نتیجهٔ خصوصی')
+            winner.save(update_fields=['name'])
+            self.event.save(update_fields=['is_published'])
             self.section.is_published = False
             self.section.save()
             for path in urls:
@@ -73,3 +147,31 @@ class YaldaCmsTests(TestCase):
             self.event.is_published = False
             self.event.save()
             self.assertEqual(self.client.get(self.event.yalda_mobile.url).status_code, 404)
+
+            event = ProgramBlock.objects.filter(pk=self.event.pk)
+            section = YaldaSection.objects.filter(pk=self.section.pk)
+
+            def withdraw_before_section_read(execute, sql, params, many, context):
+                # After any standalone event check, but before reading the section (including joins).
+                if sql.startswith('SELECT') and YaldaSection._meta.db_table in sql:
+                    event.update(is_published=False)
+                    section.update(is_published=True)
+                return execute(sql, params, many, context)
+
+            for path in ('/quantum-yalda/gallery/', '/quantum-yalda/golden/gallery/', *urls):
+                with self.subTest(path=path):
+                    section.update(is_published=False)
+                    event.update(is_published=True)
+                    with connection.execute_wrapper(withdraw_before_section_read):
+                        response = self.client.get(path)
+                    self.assertFalse(event.get().is_published)
+                    self.assertEqual(response.status_code, 404)
+
+            entry.is_visible = False
+            entry.save(update_fields=['is_visible'])
+            self.client.force_login(self.creator)
+            self.assertEqual(self.client.get(entry.image.url).status_code, 404)
+            event.update(is_published=True)
+            self.assertEqual(self.client.get(entry.image.url).status_code, 200)
+            self.client.force_login(self.manager)
+            self.assertEqual(self.client.get(entry.image.url).status_code, 404)

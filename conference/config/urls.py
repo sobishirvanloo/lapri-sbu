@@ -3,11 +3,12 @@
 ``/admin/`` is intentionally absent: only the three role-based admin sites
 exist, and they are mounted before the broader area includes.
 """
+from django.conf import settings
+from django.conf.urls.static import static
 from django.urls import include, path
 
 from admin_sites import creator_admin_site, reviewer_admin_site, student_admin_site
 from content.views import media_file
-
 
 urlpatterns = [
     # Admin sites first (fixed paths, more specific than the area includes).
@@ -29,3 +30,6 @@ urlpatterns = [
     # the fixed areas above.
     path("", include("content.urls")),
 ]
+
+# Local runserver has no Caddy. static() adds no routes when DEBUG is off.
+urlpatterns += static("/assets/", document_root=settings.BASE_DIR.parent / "conference-root" / "assets")

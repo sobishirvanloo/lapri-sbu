@@ -30,12 +30,12 @@
           <div id="{{ section.key }}-poster-frame" class="relative w-full aspect-[3/4] rounded-2xl poster-placeholder-pattern border-2 border-dashed award-border-60 overflow-hidden flex flex-col items-center justify-between p-6 text-center group">
             {% if section.poster %}
             <button type="button" data-zoom class="absolute inset-0 w-full h-full cursor-zoom-in">
-              <img loading="lazy" src="{{ section.poster.url }}" alt="{{ section.title }}" class="w-full h-full object-contain">
+              <img id="{{ section.key }}-poster-img" loading="lazy" src="{{ section.poster.url }}" alt="{{ section.title }}" class="w-full h-full object-contain">
             </button>
             {% else %}
             <div class="relative z-0 w-full flex justify-between items-center text-[10px] text-award font-bold">
-              <span>{{ section.eyebrow }}</span>
-              <span>عکاسی</span>
+              <span>ویژه یلدای کوانتومی</span>
+              <span>فراخوان عکاسی</span>
             </div>
 
             <div class="relative z-0 my-auto flex flex-col items-center">
@@ -59,8 +59,11 @@
       <!-- ستون چپ (۷ ستون): فرم آپلود عکس توسط کاربر -->
       <div class="lg:col-span-7 bg-[#001D3D] rounded-3xl border border-[#003566] p-5 sm:p-7 flex flex-col justify-between shadow-xl">
         <div>
-          <div class="flex items-center justify-between mb-2">
+          <div class="flex flex-wrap gap-2 items-center justify-between mb-2">
             <h3 class="text-lg sm:text-xl font-extrabold text-white">ارسال و آپلود عکس در بخش {{ award }}</h3>
+            {% if section.submissions_open and not section.mine %}
+            <span class="text-[#10B981] text-[11px] font-bold">انتشار آنی در نظرسنجی</span>
+            {% endif %}
           </div>
           {% if section.mine %}
           {% with entry=section.mine %}
@@ -82,13 +85,28 @@
           {% endwith %}
           {% elif not section.submissions_open %}
           <p>مهلت ارسال آثار به پایان رسیده است.</p>
-          {% elif can_participate %}
-          <p class="text-sm text-slate-300 my-5">برای هر مسابقه می‌توانید یک عکس با حجم حداکثر ۴ مگابایت ارسال کنید.</p>
-          <form method="post" action="{% url 'content:yalda_upload' section.key %}" enctype="multipart/form-data" class="space-y-4">
+          {% else %}
+          <p class="text-xs sm:text-sm text-slate-300 my-5">در این بخش یک عکس تا ۴ مگابایت بفرستید. نام عکاس و اطلاعات اثر همراه عکس در گالری عمومی نمایش داده می‌شود.</p>
+          <form method="post" action="{% url 'content:yalda_upload' section.key %}" enctype="multipart/form-data">
             {% csrf_token %}
+            <fieldset{% if not can_participate %} disabled{% endif %} class="space-y-4" aria-label="ارسال اثر {{ award }}">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label for="{{ section.key }}-author-input" class="block text-xs font-bold text-slate-200 mb-1.5">نام و نام‌خانوادگی عکاس</label>
+                <input id="{{ section.key }}-author-input" readonly value="{% if can_participate %}{{ request.user.get_full_name|default:'شرکت‌کننده' }}{% endif %}" placeholder="نام ثبت‌شده در حساب کاربری" class="w-full h-11 px-4 rounded-xl bg-[#003566] text-xs sm:text-sm text-white placeholder-slate-400">
+              </div>
+              <div>
+                <label for="{{ section.key }}-org-input" class="block text-xs font-bold text-slate-200 mb-1.5">دانشگاه یا {% if section.key == 'golden' %}تیم پژوهشی{% else %}رشته تحصیلی{% endif %}</label>
+                <input id="{{ section.key }}-org-input" name="organization" maxlength="150" placeholder="{% if section.key == 'golden' %}مثال: دانشکده فیزیک{% else %}مثال: مهندسی فوتونیک{% endif %}" class="w-full h-11 px-4 rounded-xl bg-[#003566] border border-[#003566] text-xs sm:text-sm text-white placeholder-slate-400">
+              </div>
+            </div>
             <div>
               <label for="{{ section.key }}-title-input" class="block text-xs font-bold text-slate-200 mb-1.5">عنوان اثر عکاسی</label>
-              <input name="title" maxlength="160" id="{{ section.key }}-title-input" type="text" required placeholder="عنوان عکس خود را وارد کنید" class="w-full h-11 px-4 rounded-xl bg-[#003566] border border-[#003566] focus:border-highlight focus:outline-none text-xs sm:text-sm text-white placeholder-slate-400" />
+              <input name="title" maxlength="160" id="{{ section.key }}-title-input" type="text" required placeholder="{% if section.key == 'golden' %}مثال: تداخل پرتو لیزر در منشور کوارتز{% else %}مثال: انار درخشان در طیف سرخ ۶۵۰ نانومتر{% endif %}" class="w-full h-11 px-4 rounded-xl bg-[#003566] border border-[#003566] focus:border-highlight focus:outline-none text-xs sm:text-sm text-white placeholder-slate-400" />
+            </div>
+            <div>
+              <label for="{{ section.key }}-desc-input" class="block text-xs font-bold text-slate-200 mb-1.5">توضیح کوتاه {% if section.key == 'golden' %}علمی {% endif %}درباره عکس</label>
+              <textarea id="{{ section.key }}-desc-input" name="description" rows="2" maxlength="500" placeholder="{% if section.key == 'golden' %}شرح کوتاهی از پدیده ثبت‌شده یا شرایط عکاسی بنویسید…{% else %}ایده و داستان پشت این عکس یلدایی را بنویسید…{% endif %}" class="w-full p-3.5 rounded-xl bg-[#003566] border border-[#003566] text-xs sm:text-sm text-white placeholder-slate-400"></textarea>
             </div>
             <!-- ناحیه انتخاب و پیش‌نمایش زنده فایل تصویر کاربر -->
             <div>
@@ -106,13 +124,17 @@
               </label>
             </div>
 
-            <button type="submit" class="w-full py-3.5 rounded-xl award-button text-xs sm:text-sm font-extrabold shadow-lg transition cursor-pointer ">
+            {% if can_participate %}
+            <button type="submit" class="w-full py-3.5 rounded-xl award-button text-xs sm:text-sm font-extrabold shadow-lg transition cursor-pointer">
               ثبت و انتشار عکس در نظرسنجی {{ award }}
             </button>
+            {% endif %}
+            </fieldset>
           </form>
-          {% else %}
+          {% if not can_participate %}
           <p class="my-5 text-sm">برای ارسال عکس وارد حساب کاربری خود شوید.</p>
           {% include 'content/yalda_login.html' %}
+          {% endif %}
           {% endif %}
         </div>
       </div>

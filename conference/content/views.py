@@ -1,6 +1,6 @@
 """Public site rendered from the editable content models."""
 from django.conf import settings
-from django.db.models import Q
+from django.db.models import Exists, Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404, render
 from django.views.static import serve as static_serve
@@ -67,6 +67,15 @@ def page_detail(request, slug):
     return render(request, "content/page.html", context)
 
 
+def published_yalda_event():
+    return ProgramBlock.objects.filter(slot='yalda', is_published=True)
+
+
+def published_yalda_sections():
+    # Keep this lazy: child queries must check both publication flags in the same SQL statement.
+    return YaldaSection.objects.filter(Exists(published_yalda_event()), is_published=True)
+
+
 def media_file(request, path):
     """Serve only files explicitly published through the creator panel."""
     if path.startswith('backgrounds/'):
@@ -81,10 +90,9 @@ def media_file(request, path):
         kind = path.split('/')[1]
         condition = Q(background=path)
         if kind in ('yaldasection', 'yaldawinner'):
-            if not sources['programblock'].filter(slot='yalda').exists():
-                raise Http404
-            sources['yaldasection'] = YaldaSection.objects.filter(is_published=True)
-            sources['yaldawinner'] = YaldaWinner.objects.filter(section__is_published=True)
+            sections = published_yalda_sections()
+            sources['yaldasection'] = sections
+            sources['yaldawinner'] = YaldaWinner.objects.filter(section__in=sections)
             if kind == 'yaldasection':
                 condition |= Q(poster=path)
         elif kind == 'programblock':
