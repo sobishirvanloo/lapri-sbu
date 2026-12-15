@@ -61,6 +61,12 @@
       label.querySelector('div').classList.add('hidden');
     });
   });
+  root.querySelectorAll('fieldset[disabled]').forEach(fieldset => {
+    fieldset.addEventListener('click', event => {
+      event.preventDefault();
+      showToast(fieldset.dataset.loginAlert || 'لطفاً ابتدا در سایت وارد حساب کاربری خود شوید.');
+    });
+  });
   root.querySelectorAll('[data-delete]').forEach(form => {
     form.addEventListener('submit', event => {
       if (!confirm('عکس فعلی حذف شود؟')) event.preventDefault();
