@@ -5,6 +5,12 @@
         <source media="(max-width: 700px) and (orientation: portrait)" srcset="/assets/img/final_banner_mobile.jpeg" width="1344" height="2986">
         <img src="/assets/img/final_banner_desktop.jpeg" width="2720" height="1530" fetchpriority="high" alt="ICOP 2026 · دانشگاه شهید بهشتی">
     </picture>
+    <div class="banner-frame" aria-hidden="true">
+        <span class="corner-tr"></span>
+        <span class="corner-tl"></span>
+        <span class="corner-br"></span>
+        <span class="corner-bl"></span>
+    </div>
     {% if site_copy.home_page.banner_cta %}<a class="gold" href="#main">{{ site_copy.home_page.banner_cta }} <span aria-hidden="true">↓</span></a>{% endif %}
 </div>
 {% endblock %}
