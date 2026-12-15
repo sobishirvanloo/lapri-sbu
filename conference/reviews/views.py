@@ -11,7 +11,7 @@ from audit.models import AuditLog
 from audit.utils import log_event
 from reviews.forms import build_review_form
 from reviews.models import Assignment, Review
-from reviews.services import criteria_limits
+from reviews.services import criteria_limits, reviewer_assignments
 
 
 class ReviewerAreaMixin(RoleRequiredMixin):
@@ -21,12 +21,14 @@ class ReviewerAreaMixin(RoleRequiredMixin):
 
 
 def _assignment_for(request, pk, kind):
-    return get_object_or_404(
-        Assignment.objects.select_related("paper", "reviewer"),
+    qs = Assignment.objects.select_related("paper", "reviewer").filter(
         pk=pk,
         reviewer=request.user,
         paper__kind=kind,
     )
+    if request.user.review_field:
+        qs = qs.filter(paper__field=request.user.review_field)
+    return get_object_or_404(qs)
 
 
 class ReviewListView(ReviewerAreaMixin, TemplateView):
@@ -35,11 +37,7 @@ class ReviewListView(ReviewerAreaMixin, TemplateView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        assignments = (
-            Assignment.objects.filter(reviewer=self.request.user, paper__kind=self.kind)
-            .select_related("paper", "review")
-            .order_by("paper__code")
-        )
+        assignments = reviewer_assignments(self.request.user, kind=self.kind)
         context.update(
             {
                 "area": "reviewer",

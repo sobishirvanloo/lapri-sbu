@@ -347,17 +347,13 @@ class ReviewerDashboardView(RoleRequiredMixin, TemplateView):
     login_url = "/reviewer/login/"
 
     def get_context_data(self, **kwargs):
-        from reviews.models import Assignment
+        from reviews.services import reviewer_assignments
 
         context = super().get_context_data(**kwargs)
         if self.request.user.is_reviewer_admin:
             context["area"] = "reviewer"
             return context
-        assignments = (
-            Assignment.objects.filter(reviewer=self.request.user)
-            .select_related("paper", "review")
-            .order_by("paper__kind", "paper__code")
-        )
+        assignments = list(reviewer_assignments(self.request.user))
         oral = [a for a in assignments if a.paper.kind == "oral"]
         poster = [a for a in assignments if a.paper.kind == "poster"]
         context.update(

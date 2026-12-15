@@ -97,7 +97,7 @@ class ReviewSubmissionForm(forms.Form):
         with transaction.atomic():
             # The assignment exists even on the first save, before a Review can be locked.
             original = self.review.assignment
-            lock_reviewer_access(original.reviewer_id)
+            lock_reviewer_access(original.reviewer_id, paper_field=original.paper.field)
             assignment = Assignment.objects.select_for_update().filter(
                 pk=original.pk, reviewer_id=original.reviewer_id,
                 paper_id=original.paper_id, paper__kind=self.kind,

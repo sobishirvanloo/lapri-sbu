@@ -13,7 +13,7 @@ from audit.exports import csv_response, xlsx_response
 from audit.models import AuditLog
 from audit.utils import log_event
 from reviews.models import Assignment, Criterion, Paper, Review, Score
-from reviews.services import paper_results, reopen_review
+from reviews.services import paper_results, reopen_review, sync_reviewer_branch_assignments
 
 
 class AssignReviewerForm(forms.Form):
@@ -81,14 +81,27 @@ class PaperAdmin(ProtectFinalReviewsMixin, AuditAdminMixin, CsvExportMixin, admi
 
         return jdate(obj.created_at, "%Y/%m/%d")
 
+    def save_model(self, request, obj, form, change):
+        super().save_model(request, obj, form, change)
+        for reviewer in User.objects.filter(
+            role=User.Roles.REVIEWER, is_active=True, review_field=obj.field
+        ):
+            sync_reviewer_branch_assignments(reviewer)
+
     @admin.action(description="تخصیص مقالات انتخاب‌شده به یک داور")
     def assign_to_reviewer(self, request, queryset):
         if request.POST.get("apply") == "1":
             form = AssignReviewerForm(request.POST)
             if form.is_valid():
                 reviewer = form.cleaned_data["reviewer"]
+                eligible = (
+                    queryset.filter(field=reviewer.review_field)
+                    if reviewer.review_field
+                    else queryset
+                )
+                skipped = queryset.count() - eligible.count()
                 created = 0
-                for paper in queryset:
+                for paper in eligible:
                     _obj, was_created = Assignment.objects.get_or_create(
                         reviewer=reviewer, paper=paper
                     )
@@ -101,8 +114,9 @@ class PaperAdmin(ProtectFinalReviewsMixin, AuditAdminMixin, CsvExportMixin, admi
                     object_repr=f"assignments for {reviewer.get_username()}",
                     details={
                         "reviewer": reviewer.get_username(),
-                        "papers": list(queryset.values_list("code", flat=True)),
+                        "papers": list(eligible.values_list("code", flat=True)),
                         "created": created,
+                        "skipped_other_branch": skipped,
                     },
                 )
                 self.message_user(
@@ -110,6 +124,12 @@ class PaperAdmin(ProtectFinalReviewsMixin, AuditAdminMixin, CsvExportMixin, admi
                     f"{created} تخصیص جدید ایجاد شد (تکراری‌ها نادیده گرفته شدند).",
                     messages.SUCCESS,
                 )
+                if skipped:
+                    self.message_user(
+                        request,
+                        f"{skipped} مقاله به‌دلیل عدم تطابق با شاخهٔ داور ({reviewer.review_field}) تخصیص داده نشد.",
+                        messages.WARNING,
+                    )
                 return None
         else:
             form = AssignReviewerForm()

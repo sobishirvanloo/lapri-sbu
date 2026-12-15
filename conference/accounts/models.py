@@ -37,6 +37,7 @@ class User(AbstractUser):
     )
 
     institution = models.CharField("دانشگاه یا مؤسسه", max_length=150, blank=True)
+    review_field = models.CharField("شاخه داوری", max_length=150, blank=True, db_index=True)
     # Existing and staff-provisioned accounts may not have a phone.
     phone = models.CharField('شماره تلفن', max_length=11, unique=True, null=True, blank=True)
     # Distinct legacy usernames can normalize to the same number.

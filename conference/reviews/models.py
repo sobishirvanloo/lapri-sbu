@@ -128,6 +128,13 @@ class Assignment(models.Model):
             reviewer_id=self.reviewer_id, paper_id=self.paper_id
         ).exists():
             raise ValidationError("پس از شروع داوری، تغییر مقاله یا داور مجاز نیست.")
+        if (
+            self.reviewer_id
+            and self.paper_id
+            and self.reviewer.review_field
+            and self.paper.field != self.reviewer.review_field
+        ):
+            raise ValidationError("شاخهٔ مقاله با شاخهٔ داوری این داور هم‌خوانی ندارد.")
 
     @property
     def review_status(self):

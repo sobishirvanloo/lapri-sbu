@@ -1,11 +1,12 @@
 """Tests 4 and 5: score validation, server-side totals, finalization lock."""
+from django.core.exceptions import ValidationError
 from django.test import TestCase
 from django.urls import reverse
 
 from accounts.models import User
 from audit.models import AuditLog
 from reviews.forms import build_review_form
-from reviews.models import Criterion, Review, Score
+from reviews.models import Assignment, Criterion, Review, Score
 from tests.helpers import (
     assign,
     make_paper,
@@ -209,3 +210,52 @@ class CriterionDeletionSafetyTests(TestCase):
         )
         self.assertEqual(response.status_code, 403)
         self.assertTrue(Criterion.objects.filter(pk=self.criterion.pk).exists())
+
+
+class BranchScopedReviewerTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        seed()
+        cls.admin = make_staff_admin("branch-admin", User.Roles.REVIEWER_ADMIN, "reviewer_admins")
+        cls.laser_rev = make_reviewer("laser-rev")
+        cls.laser_rev.review_field = "لیزر"
+        cls.laser_rev.save(update_fields=["review_field"])
+        cls.laser_paper = make_paper("LAS-1", kind="oral", field="لیزر")
+        cls.quantum_paper = make_paper("QUA-1", kind="oral", field="کوانتومی")
+
+    def test_reviewer_only_sees_and_reviews_papers_in_their_branch(self):
+        self.client.force_login(self.laser_rev)
+        oral_list = self.client.get("/reviewer/oral/")
+        self.assertContains(oral_list, "LAS-1")
+        self.assertNotContains(oral_list, "QUA-1")
+
+        # Even if an assignment for another branch exists, reviewer cannot open or submit it.
+        wrong_assignment = Assignment.objects.create(reviewer=self.laser_rev, paper=self.quantum_paper)
+        self.assertEqual(self.client.get(f"/reviewer/oral/{wrong_assignment.pk}/").status_code, 404)
+        self.assertEqual(self.client.post(f"/reviewer/oral/{wrong_assignment.pk}/", {"action": "draft"}).status_code, 404)
+
+        # Assignment.clean rejects mismatched branch.
+        with self.assertRaises(ValidationError):
+            Assignment(reviewer=self.laser_rev, paper=self.quantum_paper).full_clean()
+
+        # Reviewer can open and save a draft for their own branch paper.
+        right_assignment = Assignment.objects.get(reviewer=self.laser_rev, paper=self.laser_paper)
+        self.assertEqual(self.client.get(f"/reviewer/oral/{right_assignment.pk}/").status_code, 200)
+
+    def test_admin_adding_paper_makes_it_visible_to_matching_branch_reviewer(self):
+        self.client.force_login(self.admin)
+        resp = self.client.post(
+            "/reviewer/admin/reviews/paper/add/",
+            {
+                "code": "LAS-2",
+                "title": "مقاله جدید لیزر",
+                "presenter_name": "ارائه‌دهنده",
+                "corresponding_author": "نویسنده",
+                "field": "لیزر",
+                "kind": "oral",
+                "session_hall": "",
+            },
+        )
+        self.assertEqual(resp.status_code, 302)
+        self.client.force_login(self.laser_rev)
+        self.assertContains(self.client.get("/reviewer/oral/"), "LAS-2")

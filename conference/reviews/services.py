@@ -66,14 +66,51 @@ def standing_choices(kind):
     return [(value, label) for value, label in Review.Standing.choices if value in allowed]
 
 
-def lock_reviewer_access(reviewer_id):
+def sync_reviewer_branch_assignments(reviewer, *, kind=None):
+    """Ensure a branch-scoped reviewer has assignments for all papers in their branch."""
+    from reviews.models import Assignment, Paper
+
+    branch = (getattr(reviewer, "review_field", "") or "").strip()
+    if not branch:
+        return
+    papers = Paper.objects.filter(field=branch)
+    if kind:
+        papers = papers.filter(kind=kind)
+    existing_ids = set(
+        Assignment.objects.filter(reviewer=reviewer, paper__in=papers).values_list("paper_id", flat=True)
+    )
+    missing = [Assignment(reviewer=reviewer, paper_id=pid) for pid in papers.values_list("pk", flat=True) if pid not in existing_ids]
+    if missing:
+        Assignment.objects.bulk_create(missing, ignore_conflicts=True)
+
+
+def reviewer_assignments(reviewer, *, kind=None):
+    """Return assignments visible to a reviewer, strictly scoped by their branch if set."""
+    from reviews.models import Assignment
+
+    sync_reviewer_branch_assignments(reviewer, kind=kind)
+    qs = Assignment.objects.filter(reviewer=reviewer).select_related("paper", "review")
+    branch = (getattr(reviewer, "review_field", "") or "").strip()
+    if branch:
+        qs = qs.filter(paper__field=branch)
+    if kind:
+        qs = qs.filter(paper__kind=kind)
+    return qs.order_by("paper__kind", "paper__code")
+
+
+def lock_reviewer_access(reviewer_id, paper_field=None):
     """Serialize a review write with access changes, inside its transaction."""
     from accounts.models import User
 
-    if not User.objects.select_for_update().filter(
-        pk=reviewer_id, role=User.Roles.REVIEWER, is_active=True, is_superuser=False
-    ).exists():
+    reviewer = (
+        User.objects.select_for_update()
+        .filter(pk=reviewer_id, role=User.Roles.REVIEWER, is_active=True, is_superuser=False)
+        .first()
+    )
+    if reviewer is None:
         raise PermissionDenied("دسترسی داوری این حساب فعال نیست.")
+    if paper_field is not None and reviewer.review_field and reviewer.review_field != paper_field:
+        raise PermissionDenied("این مقاله در شاخهٔ داوری شما نیست.")
 
 
 @transaction.atomic
@@ -81,7 +118,7 @@ def finalize_review(review):
     """Enforce the finalization rules server-side, then lock the review."""
     from reviews.models import Review, Score
 
-    lock_reviewer_access(review.assignment.reviewer_id)
+    lock_reviewer_access(review.assignment.reviewer_id, paper_field=review.assignment.paper.field)
     kind = review.assignment.paper.kind
     criteria = criteria_for(kind)
     if not criteria:

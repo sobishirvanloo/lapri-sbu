@@ -60,6 +60,7 @@ class BaseSiteUserAdmin(AuditAdminMixin, CsvExportMixin, UserAdmin):
         ("ایمیل", "email"),
         ("شماره تلفن", "phone"),
         ("دانشگاه یا مؤسسه", "institution"),
+        ("شاخه داوری", "review_field"),
         ("نقش", "get_role_display"),
         ("فعال", lambda o: "بله" if o.is_active else "خیر"),
         ("دسترسی پنل", lambda o: "بله" if o.is_staff else "خیر"),
@@ -72,10 +73,10 @@ class BaseSiteUserAdmin(AuditAdminMixin, CsvExportMixin, UserAdmin):
     actions = ("export_csv", "export_pdf", "send_password_setup", "deactivate_users", "grant_staff_access")
 
     fieldsets = UserAdmin.fieldsets + (
-        ("اطلاعات تکمیلی و نقش", {"fields": ("phone", "institution", "role")}),
+        ("اطلاعات تکمیلی و نقش", {"fields": ("phone", "institution", "review_field", "role")}),
     )
     add_fieldsets = UserAdmin.add_fieldsets + (
-        ("اطلاعات تکمیلی و نقش", {"fields": ("phone", "institution", "role")}),
+        ("اطلاعات تکمیلی و نقش", {"fields": ("phone", "institution", "review_field", "role")}),
     )
 
     # ------------------------------------------------------------------
@@ -92,7 +93,7 @@ class BaseSiteUserAdmin(AuditAdminMixin, CsvExportMixin, UserAdmin):
         if request.user.is_superuser:
             return super().get_fieldsets(request, obj)
 
-        personal = ("first_name", "last_name", "email", "phone", "institution")
+        personal = ("first_name", "last_name", "email", "phone", "institution", "review_field")
         if obj is None:
             return (
                 (None, {"fields": ("username", "password1", "password2")}),
@@ -345,6 +346,22 @@ class BaseSiteUserAdmin(AuditAdminMixin, CsvExportMixin, UserAdmin):
 class ReviewerSiteUserAdmin(BaseSiteUserAdmin):
     area = "reviewer"
     area_role = User.Roles.REVIEWER
+    list_display = (
+        "username",
+        "display_name",
+        "review_field",
+        "email",
+        "role",
+        "is_active",
+        "date_joined_jalali",
+    )
+
+    def save_model(self, request, obj, form, change):
+        super().save_model(request, obj, form, change)
+        if obj.role == User.Roles.REVIEWER and obj.review_field:
+            from reviews.services import sync_reviewer_branch_assignments
+
+            sync_reviewer_branch_assignments(obj)
 
     def get_urls(self):
         return [
@@ -389,16 +406,34 @@ class ReviewerSiteUserAdmin(BaseSiteUserAdmin):
         }
         operation = request.POST.get("operation")
         pk = request.POST.get("user_id", "")
-        if operation not in transitions or not pk.isdecimal() or len(pk) > 18:
+        if operation not in (*transitions, "set_field") or not pk.isdecimal() or len(pk) > 18:
             return HttpResponseBadRequest("درخواست نامعتبر است.")
-        old_role, new_role = transitions[operation]
         person = get_object_or_404(people.select_for_update(), pk=int(pk))
+        if operation == "set_field":
+            new_field = request.POST.get("review_field", "").strip()[:150]
+            old_field = person.review_field
+            person.review_field = new_field
+            person.save(update_fields=["review_field"])
+            if person.is_reviewer and new_field:
+                from reviews.services import sync_reviewer_branch_assignments
+
+                sync_reviewer_branch_assignments(person)
+            self._audit(request, AuditLog.Event.ADMIN_CHANGE, person, {
+                "target_id": person.pk, "old_review_field": old_field, "new_review_field": new_field,
+            })
+            self.message_user(request, f"شاخهٔ داوری {person.display_name} به‌روزرسانی شد.", messages.SUCCESS)
+            return HttpResponseRedirect(request.get_full_path())
+        old_role, new_role = transitions[operation]
         if person.role != old_role:
             self.message_user(request, "وضعیت دسترسی قبلاً تغییر کرده است.", messages.WARNING)
         else:
             person.role = new_role
             person.save(update_fields=["role"])
             self._sync_role_groups(person)
+            if person.is_reviewer and person.review_field:
+                from reviews.services import sync_reviewer_branch_assignments
+
+                sync_reviewer_branch_assignments(person)
             self._audit(request, AuditLog.Event.ADMIN_CHANGE, person, {
                 "target_id": person.pk, "old_role": old_role, "new_role": new_role,
             })
