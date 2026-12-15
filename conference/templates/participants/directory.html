@@ -12,6 +12,8 @@
         <strong>{{ page.paginator.count|fa_digits }} حساب</strong>
         {% if not faculty %}<a href="{% url 'student_admin:accounts_user_add' %}">افزودن دانشجو</a>{% endif %}
         <a href="{% url 'student_admin:professor_add' %}">افزودن استاد</a>
+        <a href="{% querystring export='csv' %}">خروجی CSV</a>
+        <a href="{% querystring export='pdf' %}">خروجی PDF</a>
     </div>
     {% for person in page %}
         <div class="person-row entry">

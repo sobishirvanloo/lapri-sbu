@@ -13,7 +13,9 @@ from django.views.decorators.http import require_GET, require_http_methods
 
 from accounts.models import User
 from accounts.phones import normalize_phone
+from accounts.templatetags.fa import jdate
 from admin_sites import student_admin_site
+from audit.exports import csv_response, pdf_response
 from audit.models import AuditLog
 from audit.utils import log_event
 
@@ -93,7 +95,37 @@ def directory(request, faculty=False):
         people = people.filter(
             Q(username__icontains=term) | Q(first_name__icontains=term) | Q(last_name__icontains=term)
         )
-    page = Paginator(people.order_by('username'), 40).get_page(request.GET.get('page'))
+    ordered = people.order_by('username')
+    export_fmt = request.GET.get('export')
+    if export_fmt in ('csv', 'pdf'):
+        headers = ['نام کاربری', 'نام', 'نام خانوادگی', 'ایمیل', 'شماره تلفن', 'دانشگاه یا مؤسسه', 'نقش', 'فعال', 'تاریخ عضویت']
+        rows = [
+            [
+                p.username,
+                p.first_name,
+                p.last_name,
+                p.email,
+                p.phone or '',
+                p.institution,
+                'استاد و داور' if p.is_reviewer else p.get_role_display(),
+                'بله' if p.is_active else 'خیر',
+                jdate(p.date_joined, '%Y/%m/%d'),
+            ]
+            for p in ordered
+        ]
+        log_event(
+            event=AuditLog.Event.EXPORT,
+            area='student',
+            user=request.user,
+            request=request,
+            object_repr='اساتید' if faculty else 'شرکت‌کنندگان',
+            details={'format': export_fmt, 'rows': len(rows)},
+        )
+        base_name = 'professors' if faculty else 'participants'
+        if export_fmt == 'pdf':
+            return pdf_response(f'{base_name}.pdf', headers, rows, title='مدیریت اساتید' if faculty else 'فهرست شرکت‌کنندگان')
+        return csv_response(f'{base_name}.csv', headers, rows)
+    page = Paginator(ordered, 40).get_page(request.GET.get('page'))
     return admin_page(request, 'participants/directory.html', page=page, query=query,
                       faculty=faculty, title='مدیریت اساتید' if faculty else 'مدیریت حساب‌ها')
 

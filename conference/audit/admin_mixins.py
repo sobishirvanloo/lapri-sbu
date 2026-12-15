@@ -5,6 +5,7 @@ import json
 from django.contrib import admin, messages
 from django.http import HttpResponse
 
+from audit.exports import csv_response, pdf_response
 from audit.models import AuditLog
 from audit.utils import log_event
 
@@ -55,37 +56,61 @@ class AuditAdminMixin:
 
 
 class CsvExportMixin:
-    """Adds an "export the current filtered queryset to CSV" action."""
+    """Adds CSV and PDF export actions for the current filtered queryset."""
 
     # list of (header, attribute-name-or-callable)
     csv_columns = ()
     csv_filename = "export.csv"
+    pdf_filename = ""
+    pdf_title = ""
+
+    def get_csv_columns(self, request):
+        return self.csv_columns
+
+    def _export_rows(self, request, queryset):
+        columns = self.get_csv_columns(request)
+        headers = [header for header, _ in columns]
+        rows = [
+            [_value(obj, accessor) for _, accessor in columns]
+            for obj in queryset
+        ]
+        return headers, rows
 
     @admin.action(description="خروجی CSV از ردیف‌های فیلترشده")
     def export_csv(self, request, queryset):
-        response = HttpResponse(content_type="text/csv; charset=utf-8")
-        response["Content-Disposition"] = f'attachment; filename="{self.csv_filename}"'
-        response.write("\ufeff")  # BOM so Excel opens UTF-8 correctly
-
-        writer = csv.writer(response)
-        writer.writerow([header for header, _ in self.csv_columns])
-        count = 0
-        for obj in queryset:
-            writer.writerow([_value(obj, accessor) for _, accessor in self.csv_columns])
-            count += 1
-
+        headers, rows = self._export_rows(request, queryset)
         log_event(
             event=AuditLog.Event.EXPORT,
             area=getattr(self.admin_site, "area", "system"),
             user=request.user,
             request=request,
             object_repr=self.model._meta.verbose_name_plural,
-            details={"format": "csv", "rows": count},
+            details={"format": "csv", "rows": len(rows)},
         )
-        self.message_user(
-            request, f"{count} ردیف به CSV خروجی داده شد.", messages.SUCCESS
+        return csv_response(self.csv_filename, headers, rows)
+
+    @admin.action(description="خروجی PDF از ردیف‌های فیلترشده")
+    def export_pdf(self, request, queryset):
+        headers, rows = self._export_rows(request, queryset)
+        filename = self.pdf_filename or self.csv_filename.rsplit(".", 1)[0] + ".pdf"
+        title = self.pdf_title or str(self.model._meta.verbose_name_plural)
+        log_event(
+            event=AuditLog.Event.EXPORT,
+            area=getattr(self.admin_site, "area", "system"),
+            user=request.user,
+            request=request,
+            object_repr=self.model._meta.verbose_name_plural,
+            details={"format": "pdf", "rows": len(rows)},
         )
-        return response
+        return pdf_response(filename, headers, rows, title=title)
+
+    def get_actions(self, request):
+        actions = super().get_actions(request)
+        if "export_csv" in actions and "export_pdf" not in actions:
+            # Ensure export_pdf is available whenever export_csv is used.
+            func = self.export_pdf.__func__ if hasattr(self.export_pdf, "__func__") else CsvExportMixin.export_pdf
+            actions["export_pdf"] = (func, "export_pdf", func.short_description)
+        return actions
 
 
 class ReadOnlyAuditAdmin(CsvExportMixin, admin.ModelAdmin):

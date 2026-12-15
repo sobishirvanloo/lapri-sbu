@@ -46,11 +46,31 @@ class ProgramBlockAdmin(AuditAdminMixin, admin.ModelAdmin):
 
 
 @admin.register(YaldaEntry, site=creator_admin_site)
-class YaldaEntryAdmin(AuditAdminMixin, admin.ModelAdmin):
+class YaldaEntryAdmin(AuditAdminMixin, CsvExportMixin, admin.ModelAdmin):
     list_display = ('title', 'section', 'created_at', 'is_visible')
     list_filter = ('section', 'is_visible')
     readonly_fields = ('title', 'section', 'organization', 'description', 'preview')
     fields = (*readonly_fields, 'is_visible')
+    actions = ('export_csv', 'export_pdf')
+    csv_filename = 'yalda-entries.csv'
+    pdf_title = 'آثار ارسالی یلدای کوانتومی'
+
+    def get_csv_columns(self, request):
+        from accounts.templatetags.fa import jdate
+
+        base = [
+            ('بخش', 'section'),
+            ('عنوان اثر', 'title'),
+            ('نام نمایشی', 'display_name'),
+            ('سازمان یا رشته', 'organization'),
+            ('توضیح', 'description'),
+            ('نمایش در گالری', lambda o: 'بله' if o.is_visible else 'خیر'),
+            ('زمان ارسال', lambda o: jdate(o.created_at, '%Y/%m/%d')),
+        ]
+        if request.user.is_superuser:
+            base.insert(0, ('نام کاربری', lambda o: o.user.username))
+            base.append(('پاسخ‌های سفارشی', 'answer_summary'))
+        return tuple(base)
 
     @admin.display(description='تصویر')
     def preview(self, obj):
@@ -64,9 +84,29 @@ class YaldaEntryAdmin(AuditAdminMixin, admin.ModelAdmin):
 
 
 @admin.register(YaldaSignup, site=student_admin_site)
-class YaldaSignupAdmin(admin.ModelAdmin):
+class YaldaSignupAdmin(AuditAdminMixin, CsvExportMixin, admin.ModelAdmin):
     list_display = ('name', 'university', 'level', 'contact', 'created_at')
-    fields = list_display
+    fields = ('user', 'name', 'university', 'level', 'contact', 'answer_summary', 'created_at')
+    readonly_fields = fields
+    actions = ('export_csv', 'export_pdf')
+    csv_filename = 'yalda-signups.csv'
+    pdf_title = 'ثبت‌نام‌های شطرنج نوری'
+
+    @staticmethod
+    def _created_jalali(obj):
+        from accounts.templatetags.fa import jdate
+
+        return jdate(obj.created_at, '%Y/%m/%d')
+
+    csv_columns = (
+        ('نام کاربری', lambda o: o.user.username),
+        ('نام و نام خانوادگی', 'name'),
+        ('دانشگاه یا مؤسسه', 'university'),
+        ('شماره تماس یا ایمیل', 'contact'),
+        ('سطح', 'get_level_display'),
+        ('پاسخ‌های سفارشی', 'answer_summary'),
+        ('زمان ثبت‌نام', lambda o: YaldaSignupAdmin._created_jalali(o)),
+    )
 
     def has_add_permission(self, request):
         return False

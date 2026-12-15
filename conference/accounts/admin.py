@@ -58,19 +58,24 @@ class BaseSiteUserAdmin(AuditAdminMixin, CsvExportMixin, UserAdmin):
         ("نام", "first_name"),
         ("نام خانوادگی", "last_name"),
         ("ایمیل", "email"),
+        ("شماره تلفن", "phone"),
+        ("دانشگاه یا مؤسسه", "institution"),
         ("نقش", "get_role_display"),
         ("فعال", lambda o: "بله" if o.is_active else "خیر"),
-        ("staff", lambda o: "بله" if o.is_staff else "خیر"),
+        ("دسترسی پنل", lambda o: "بله" if o.is_staff else "خیر"),
+        ("تاریخ عضویت", "date_joined_jalali"),
+        ("آخرین ورود", "last_login_jalali"),
     )
     csv_filename = "users.csv"
+    pdf_title = "فهرست کاربران و ثبت‌نام‌کنندگان"
 
-    actions = ("export_csv", "send_password_setup", "deactivate_users", "grant_staff_access")
+    actions = ("export_csv", "export_pdf", "send_password_setup", "deactivate_users", "grant_staff_access")
 
     fieldsets = UserAdmin.fieldsets + (
-        ("نقش", {"fields": ("role",)}),
+        ("اطلاعات تکمیلی و نقش", {"fields": ("phone", "institution", "role")}),
     )
     add_fieldsets = UserAdmin.add_fieldsets + (
-        ("نقش", {"fields": ("role",)}),
+        ("اطلاعات تکمیلی و نقش", {"fields": ("phone", "institution", "role")}),
     )
 
     # ------------------------------------------------------------------
@@ -87,7 +92,7 @@ class BaseSiteUserAdmin(AuditAdminMixin, CsvExportMixin, UserAdmin):
         if request.user.is_superuser:
             return super().get_fieldsets(request, obj)
 
-        personal = ("first_name", "last_name", "email")
+        personal = ("first_name", "last_name", "email", "phone", "institution")
         if obj is None:
             return (
                 (None, {"fields": ("username", "password1", "password2")}),
@@ -328,6 +333,12 @@ class BaseSiteUserAdmin(AuditAdminMixin, CsvExportMixin, UserAdmin):
         from accounts.templatetags.fa import jdate
 
         return jdate(obj.date_joined, "%Y/%m/%d")
+
+    @admin.display(description="آخرین ورود", ordering="last_login")
+    def last_login_jalali(self, obj):
+        from accounts.templatetags.fa import jdate
+
+        return jdate(obj.last_login, "%Y/%m/%d") if obj.last_login else "—"
 
 
 @admin.register(User, site=reviewer_admin_site)
