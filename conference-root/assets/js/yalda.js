@@ -5,20 +5,22 @@
   if (!dialog) return;
   const byId = id => document.getElementById(id);
   let toastTimer;
+  const toast = document.getElementById('toast-notification');
+  function hideToast() {
+    toast.classList.remove('is-open');
+    if (toastTimer) clearTimeout(toastTimer);
+  }
   function showToast(msg) {
-    const toast = document.getElementById('toast-notification');
     const textEl = document.getElementById('toast-message');
     textEl.textContent = msg;
-
-    toast.classList.remove('opacity-0', 'translate-y-4');
-    toast.classList.add('opacity-100', 'translate-y-0');
-
+    toast.classList.add('is-open');
     if (toastTimer) clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => {
-      toast.classList.remove('opacity-100', 'translate-y-0');
-      toast.classList.add('opacity-0', 'translate-y-4');
-    }, 3200);
+    toastTimer = setTimeout(hideToast, 3200);
   }
+  toast.addEventListener('click', hideToast);
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && toast.classList.contains('is-open')) hideToast();
+  });
   const message = byId('toast-message').textContent.trim();
   if (message) showToast(message);
 

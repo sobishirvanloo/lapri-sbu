@@ -1,5 +1,5 @@
-<div role="status" id="toast-notification" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 translate-y-4 transition-all duration-250 w-[90%] max-w-md">
-    <div class="px-5 py-3.5 rounded-2xl bg-[#001D3D] border-2 border-[#FF4D6D] text-white shadow-2xl flex items-center justify-center gap-3 text-xs sm:text-sm font-extrabold ruby-glow">
+<div role="status" id="toast-notification">
+    <div class="toast-card px-5 py-4 rounded-2xl bg-[#001D3D] border-2 border-[#FF4D6D] text-white shadow-2xl flex items-center justify-center gap-3 text-xs sm:text-sm font-extrabold ruby-glow">
       <span class="w-2.5 h-2.5 rounded-full bg-[#10B981] animate-ping shrink-0"></span>
       <span id="toast-message">{% for message in messages %}{{ message|force_escape }}{% if not forloop.last %} • {% endif %}{% endfor %}</span>
     </div>
