@@ -1,0 +1,45 @@
+{% extends "admin/base_site.html" %}
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+    <a href="{% url 'reviewer_admin:index' %}">خانه</a>
+    &rsaquo; <a href="{% url 'reviewer_admin:reviews_paper_changelist' %}">مقالات</a>
+    &rsaquo; بارگذاری گروهی
+</div>
+{% endblock %}
+{% block content %}
+<div class="module" style="padding: 18px; max-width: 760px;">
+    <p>
+        برای هر دستهٔ موضوعی، فایل فشردهٔ مقالات (<strong>ZIP</strong> با نام‌گذاری دقیق بر اساس شماره مقاله، فقط PDF یا Word)
+        و فایل متادیتای فارسی (<strong>Excel / CSV</strong> شامل ستون‌های ردیف، شماره مقاله، عنوان مقاله، نویسندگان) را بارگذاری کنید.
+    </p>
+    {% if upload_errors %}
+        <div class="errornote" style="margin-bottom: 16px;">
+            <p><strong>خطاهای زیر شناسایی شدند و هیچ داده‌ای ذخیره نشد:</strong></p>
+            <ul style="margin: 8px 0 0; padding-inline-start: 20px;">
+                {% for err in upload_errors %}
+                    <li>{{ err }}</li>
+                {% endfor %}
+            </ul>
+        </div>
+    {% endif %}
+    <form method="post" enctype="multipart/form-data">
+        {% csrf_token %}
+        <fieldset class="module aligned">
+            {% for field in form %}
+                <div class="form-row">
+                    <div>
+                        {{ field.label_tag }}
+                        {{ field }}
+                        {% if field.help_text %}<p class="help">{{ field.help_text }}</p>{% endif %}
+                        {{ field.errors }}
+                    </div>
+                </div>
+            {% endfor %}
+        </fieldset>
+        <div class="submit-row">
+            <input type="submit" value="بررسی و بارگذاری مقالات" class="default">
+            <a href="{% url 'reviewer_admin:reviews_paper_changelist' %}" class="closelink">بازگشت</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

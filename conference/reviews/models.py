@@ -1,8 +1,14 @@
 """Review-domain models: papers, criteria, assignments, reviews and scores."""
+from uuid import uuid4
+
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
 
+
+def paper_document_path(instance, filename):
+    ext = ("." + filename.rsplit(".", 1)[-1].lower()) if "." in filename else ""
+    return f"papers/{uuid4().hex}{ext}"
 
 
 class Paper(models.Model):
@@ -22,6 +28,16 @@ class Paper(models.Model):
     )
     session_hall = models.CharField(
         max_length=100, blank=True, verbose_name="سالن/نشست"
+    )
+    document = models.FileField(
+        upload_to=paper_document_path,
+        blank=True,
+        verbose_name="فایل مقاله",
+    )
+    document_name = models.CharField(
+        max_length=120,
+        blank=True,
+        verbose_name="نام فایل مقاله",
     )
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="زمان ایجاد")
 

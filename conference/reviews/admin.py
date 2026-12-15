@@ -3,6 +3,8 @@ from django import forms
 from django.contrib import admin, messages
 from django.contrib.admin.helpers import ACTION_CHECKBOX_NAME
 from django.core.exceptions import PermissionDenied
+from django.http import FileResponse, Http404
+from django.shortcuts import get_object_or_404, redirect
 from django.template.response import TemplateResponse
 from django.urls import path
 
@@ -12,6 +14,7 @@ from audit.admin_mixins import AuditAdminMixin, CsvExportMixin
 from audit.exports import csv_response, pdf_response, xlsx_response
 from audit.models import AuditLog
 from audit.utils import log_event
+from reviews.bulk_upload import BulkUploadError, import_category_papers
 from reviews.models import Assignment, Criterion, Paper, Review, Score
 from reviews.services import paper_results, reopen_review, sync_reviewer_branch_assignments
 
@@ -21,6 +24,33 @@ class AssignReviewerForm(forms.Form):
         queryset=User.objects.filter(role=User.Roles.REVIEWER, is_active=True),
         label="داور",
         empty_label="--- انتخاب داور ---",
+    )
+
+
+class BulkPaperUploadForm(forms.Form):
+    category = forms.CharField(
+        max_length=150,
+        label="دسته موضوعی (شاخه)",
+        help_text="تمام مقالات این بارگذاری و داور انتخاب‌شده به این دسته موضوعی متصل می‌شوند.",
+    )
+    kind = forms.ChoiceField(
+        choices=Paper.Kind.choices,
+        initial=Paper.Kind.ORAL,
+        label="نوع ارائهٔ پیش‌فرض",
+    )
+    reviewer = forms.ModelChoiceField(
+        queryset=User.objects.filter(role=User.Roles.REVIEWER, is_active=True).order_by("username"),
+        required=False,
+        label="تخصیص به داور (اختیاری)",
+        empty_label="--- فقط همگام‌سازی خودکار با داوران این شاخه ---",
+    )
+    zip_file = forms.FileField(
+        label="فایل فشرده مقالات (ZIP)",
+        help_text="حاوی فایل‌های PDF یا Word (.doc / .docx) با نام دقیق «شماره مقاله» (مثال: 1024.pdf).",
+    )
+    metadata_file = forms.FileField(
+        label="فایل متادیتا (Excel .xlsx یا CSV UTF-8)",
+        help_text="ستون‌های فارسی: ردیف، شماره مقاله، عنوان مقاله، نویسندگان.",
     )
 
 
@@ -144,6 +174,82 @@ class PaperAdmin(ProtectFinalReviewsMixin, AuditAdminMixin, CsvExportMixin, admi
             "opts": self.model._meta,
         }
         return TemplateResponse(request, "admin/assign_selected.html", context)
+
+    def get_urls(self):
+        custom = [
+            path(
+                "bulk-upload/",
+                self.admin_site.admin_view(self.bulk_upload_view),
+                name="reviews_paper_bulk_upload",
+            ),
+            path(
+                "<int:pk>/download/",
+                self.admin_site.admin_view(self.download_view),
+                name="reviews_paper_download",
+            ),
+        ]
+        return custom + super().get_urls()
+
+    def bulk_upload_view(self, request):
+        if not self.has_add_permission(request):
+            raise PermissionDenied
+        upload_errors = []
+        if request.method == "POST":
+            form = BulkPaperUploadForm(request.POST, request.FILES)
+            if form.is_valid():
+                try:
+                    created, updated, total = import_category_papers(
+                        category=form.cleaned_data["category"],
+                        kind=form.cleaned_data["kind"],
+                        zip_file=form.cleaned_data["zip_file"],
+                        metadata_file=form.cleaned_data["metadata_file"],
+                        reviewer=form.cleaned_data["reviewer"],
+                    )
+                except BulkUploadError as exc:
+                    upload_errors = exc.errors
+                    messages.error(request, "خطا در اعتبارسنجی فایل‌ها؛ هیچ مقاله‌ای ثبت نشد.")
+                else:
+                    log_event(
+                        event=AuditLog.Event.ADMIN_ADD,
+                        area="reviewer",
+                        user=request.user,
+                        request=request,
+                        object_repr=f"bulk papers ({form.cleaned_data['category']})",
+                        details={"created": created, "updated": updated, "total": total},
+                    )
+                    messages.success(
+                        request,
+                        f"بارگذاری گروهی با موفقیت انجام شد: {created} مقاله جدید و {updated} مقاله به‌روزرسانی شد.",
+                    )
+                    return redirect("reviewer_admin:reviews_paper_changelist")
+        else:
+            form = BulkPaperUploadForm()
+
+        return TemplateResponse(
+            request,
+            "admin/bulk_upload_papers.html",
+            {
+                **self.admin_site.each_context(request),
+                "title": "بارگذاری گروهی مقالات (ZIP + اکسل/CSV)",
+                "form": form,
+                "upload_errors": upload_errors,
+                "opts": self.model._meta,
+            },
+        )
+
+    def download_view(self, request, pk):
+        if not self.has_view_permission(request):
+            raise PermissionDenied
+        paper = get_object_or_404(Paper, pk=pk)
+        if not paper.document:
+            raise Http404("فایلی برای این مقاله بارگذاری نشده است.")
+        response = FileResponse(
+            paper.document.open("rb"),
+            as_attachment=True,
+            filename=paper.document_name or paper.document.name.rsplit("/", 1)[-1],
+        )
+        response["X-Content-Type-Options"] = "nosniff"
+        return response
 
 
 @admin.register(Criterion, site=reviewer_admin_site)

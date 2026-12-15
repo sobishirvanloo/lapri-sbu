@@ -3,9 +3,9 @@
     <table class="table assignment-table">
         <thead>
             <tr>
-                <th>کد مقاله</th>
+                <th>شماره مقاله</th>
                 <th>عنوان</th>
-                <th>ارائه‌دهنده</th>
+                <th>نویسندگان</th>
                 <th>حوزه</th>
                 <th>وضعیت</th>
                 <th>عملیات</th>
@@ -14,9 +14,9 @@
         <tbody>
             {% for a in assignments %}
                 <tr>
-                    <td data-label="کد مقاله" class="mono"><bdi>{{ a.paper.code|fa_digits }}</bdi></td>
+                    <td data-label="شماره مقاله" class="mono"><bdi>{{ a.paper.code|fa_digits }}</bdi></td>
                     <td data-label="عنوان">{{ a.paper.title }}</td>
-                    <td data-label="ارائه‌دهنده">{{ a.paper.presenter_name }}</td>
+                    <td data-label="نویسندگان">{{ a.paper.corresponding_author|default:a.paper.presenter_name }}</td>
                     <td data-label="حوزه">{{ a.paper.field }}</td>
                     <td data-label="وضعیت">
                         {% if a.review_status == 'final' %}
@@ -28,6 +28,9 @@
                         {% endif %}
                     </td>
                     <td>
+                        {% if a.paper.document %}
+                            <a class="btn btn-small btn-secondary" href="{% url 'reviews:paper_download' pk=a.pk %}">دانلود فایل</a>
+                        {% endif %}
                         {% if kind == 'poster' %}
                             <a class="btn btn-small" href="{% url 'reviews:poster_detail' pk=a.pk %}">
                                 {% if a.review_status == 'final' %}مشاهده{% else %}داوری{% endif %}

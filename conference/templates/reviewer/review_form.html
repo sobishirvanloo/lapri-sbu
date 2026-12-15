@@ -38,6 +38,11 @@
 
     <section class="panel">
         <h2 class="panel-title">بخش ۱ ـ اطلاعات مقاله و داور</h2>
+        {% if paper.document %}
+            <p style="margin-bottom: 12px;">
+                <a class="btn btn-secondary" href="{% url 'reviews:paper_download' pk=assignment.pk %}">دانلود فایل مقاله ({{ paper.document_name|default:paper.code }})</a>
+            </p>
+        {% endif %}
         <div class="info-grid">
             <div><span class="label">عنوان مقاله:</span> {{ paper.title }}</div>
             <div><span class="label">کد مقاله:</span> <span class="mono">{{ paper.code|fa_digits }}</span></div>

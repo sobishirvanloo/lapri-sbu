@@ -1,7 +1,7 @@
 """Reviewer-facing views (oral and poster forms)."""
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.http import Http404
+from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.generic import TemplateView, View
 
@@ -170,6 +170,31 @@ class OralDetailView(ReviewDetailView):
 
 class PosterDetailView(ReviewDetailView):
     kind = "poster"
+
+
+class PaperDownloadView(ReviewerAreaMixin, View):
+    def get(self, request, pk):
+        qs = Assignment.objects.select_related("paper").filter(
+            pk=pk,
+            reviewer=request.user,
+        )
+        if request.user.review_field:
+            qs = qs.filter(paper__field=request.user.review_field)
+        assignment = get_object_or_404(qs)
+        paper = assignment.paper
+        if not paper.document:
+            raise Http404("فایلی برای این مقاله بارگذاری نشده است.")
+        try:
+            stream = paper.document.open("rb")
+        except (OSError, ValueError) as exc:
+            raise Http404("فایل مقاله در دسترس نیست.") from exc
+        response = FileResponse(
+            stream,
+            as_attachment=True,
+            filename=paper.document_name or paper.document.name.rsplit("/", 1)[-1],
+        )
+        response["X-Content-Type-Options"] = "nosniff"
+        return response
 
 
 class ReviewPrintView(RoleRequiredMixin, View):
