@@ -92,6 +92,7 @@ sbu-lapri/
 │   └── tests/                    # آزمون‌های Django، از جمله نقش‌ها، داوری و ورود CSV
 ├── db-init/01-conference.sh
 ├── scripts/
+│   ├── install.sh        # نصب تعاملی یک‌مرحله‌ای (سرور تازه)
 │   ├── init-env.sh
 │   ├── backup.sh
 │   ├── restore.sh
@@ -132,6 +133,75 @@ docker compose version
 
 ## اجرای اولیه
 
+### نصب تعاملی (پیشنهادی — یک فرمان)
+
+روی سرور تازه، داخل پوشهٔ پروژه فقط این را اجرا کنید:
+
+```bash
+cd sbu-lapri
+./scripts/install.sh
+```
+
+اسکریپت به‌ترتیب این کارها را انجام می‌دهد:
+
+1. **پیش‌بررسی**: وجود `docker`، `docker compose`، `openssl` و دسترسی به Docker daemon؛ آزاد بودن پورت‌های 80 و 443؛ نبودن `.env` و نبودن هیچ‌یک از volumeهای `sbu_lapri_*`؛ هشدار فضای دیسک.
+2. **پرسش‌ها** (به فارسی):
+   - دامنهٔ اصلی، بدون `https://` و بدون `/` انتهایی (مثال: `example.ir`). سایت کنفرانس روی `conference.<DOMAIN>` قرار می‌گیرد.
+   - ایمیل ACME (اختیاری، برای Let's Encrypt).
+   - نوع گواهی: `acme` (گواهی عمومی) یا `internal` (CA محلی برای شبکهٔ بسته). در حالت `acme` می‌توان CA آزمایشی (staging) را انتخاب کرد.
+   - نام و کاربر دیتابیس کنفرانس (پیش‌فرض `conference`) و رمز آن؛ با Enter رمز ۴۸ کاراکتری تصادفی ساخته می‌شود.
+   - نام کاربری و ایمیل سوپرادمین و رمز آن (مخفی، با تکرار).
+   - SMTP به‌صورت اختیاری (پیش‌فرض: خالی/غیرفعال؛ ایمیل‌ها در لاگ کانتینر چاپ می‌شوند). در صورت فعال‌سازی: آدرس، پورت، کاربر، رمز، فرستنده و انتخاب TLS یا SSL.
+   - خلاصهٔ تنظیمات (بدون رمزها) و تأیید نهایی.
+3. **ساخت `.env`**: از `.env.example` با همهٔ مقادیر، به‌صورت اتمیک و با مود `600`؛ رمزهای `DB_PASSWORD`، `DB_ROOT_PASSWORD`، `CONF_DB_PASSWORD` و `CONF_SECRET_KEY` تصادفی تولید می‌شوند. هیچ رمزی در خروجی چاپ یا در تاریخچهٔ شل ذخیره نمی‌شود.
+4. **بالا آوردن سرویس‌ها**: `docker compose up -d --build` و سپس انتظار واقعی تا `conference` بعد از `migrate`، `collectstatic` و seed داده‌های مرجع روی پورت داخلی 8000 پاسخ دهد.
+5. **ساخت سوپرادمین**: با `manage.py create_admin --role superadmin --password-stdin`؛ رمز از stdin خوانده می‌شود و در خط فرمان (`ps`) دیده نمی‌شود. اگر Django رمز را ضعیف بداند، در حالت تعاملی دوباره می‌پرسد.
+6. **بررسی HTTPS** روی `https://conference.<DOMAIN>/` (اگر DNS/گواهی آماده نباشد فقط هشدار می‌دهد) و چاپ خلاصهٔ آدرس‌ها و دستورهای بعدی.
+
+اگر جایی خطا بدهد، `.env` و سرویس‌ها حفظ می‌شوند تا بتوانید ادامه دهید؛ پیام خطا دستور دقیق بعدی را نشان می‌دهد.
+
+**امتناع‌ها (عمدی):**
+
+- اگر `.env` وجود داشته باشد، اسکریپت اجرا نمی‌شود. برای ارتقای نصب فعلی از بخش «به‌روزرسانی پس از تغییر کد» استفاده کنید.
+- اگر هر یک از volumeهای `sbu_lapri_*` وجود داشته باشد (حتی خالی)، اسکریپت رد می‌کند تا دادهٔ موجود بازنویسی نشود. برای انتقال سرور از `backup.sh`/`restore.sh` استفاده کنید.
+- پورت 80 یا 443 اشغال باشد، یا دامنه نامعتبر باشد، پیش از نوشتن `.env` متوقف می‌شود.
+
+**گزینه‌های غیرتعاملی (CI/نصب خودکار):**
+
+```bash
+printf '%s\n' '<admin-password>' | ./scripts/install.sh \
+  --yes --domain example.ir --admin-user root --admin-email root@example.ir \
+  --password-stdin
+```
+
+| گزینه | معنی |
+|---|---|
+| `--domain HOST` | دامنهٔ اصلی (الزامی در `--yes`) |
+| `--acme-email ADDR` | ایمیل ACME |
+| `--tls acme\|internal` | نوع گواهی (پیش‌فرض `acme`) |
+| `--staging` | CA آزمایشی Let's Encrypt |
+| `--db-name NAME` / `--db-user NAME` | دیتابیس/کاربر کنفرانس (پیش‌فرض `conference`) |
+| `--admin-user NAME` / `--admin-email ADDR` | سوپرادمین |
+| `--password-stdin` | خواندن رمز سوپرادمین از اولین خط stdin |
+| `--no-build` | بدون build ایمیج |
+| `--skip-dns-check` / `--skip-https-check` | رد کردن بررسی DNS/HTTPS |
+| `--yes` | بدون پرسش؛ همهٔ مقادیر لازم باید داده شوند |
+
+رمز دیتابیس در حالت غیرتعاملی تصادفی ساخته می‌شود؛ اگر هدف داشته باشید، می‌توانید بلافاصله بعد از نصب از `.env` بخوانید.
+
+اگر نصب نیمه‌کاره ماند (مثلاً بعد از ساخته‌شدن `.env` و volumeها)، installer را دوباره اجرا نکنید؛ ادامه دهید با:
+
+```bash
+docker compose up -d --build
+docker compose ps
+docker compose exec conference python manage.py create_admin \
+  --username root --role superadmin --email root@example.ir
+```
+
+### نصب دستی (بدون اسکریپت)
+
+اگر نمی‌خواهید از ویزارد استفاده کنید:
+
 ```bash
 cd sbu-lapri
 
@@ -149,6 +219,8 @@ docker compose ps
 docker compose logs -f caddy
 docker compose logs -f conference
 ```
+
+سپس سوپرادمین را خودتان با `create_admin` بسازید (بخش بعد).
 
 سرویس `conference` هنگام بالا آمدن به‌صورت خودکار این کارها را انجام می‌دهد: منتظر healthy شدن MySQL می‌ماند، `migrate`، `collectstatic`، `setup_groups`، `seed_criteria` و `seed_content` را اجرا می‌کند و سپس gunicorn را روی پورت داخلی 8000 بالا می‌آورد. این سرویس هیچ پورتی روی هاست publish نمی‌کند.
 
@@ -494,7 +566,7 @@ CONF_SECRET_KEY="$(python -c 'import secrets; print(secrets.token_hex(40))')" \
   CONF_EMAIL_BACKEND=django.core.mail.backends.locmem.EmailBackend python manage.py test tests -v 2
 cd ..
 # تست منطق اسکریپت‌ها با Docker شبیه‌سازی‌شده؛ بدون تماس با سرویس واقعی
-python -m unittest discover -s scripts/tests -v
+python -m unittest discover -s scripts/tests -v   # از جمله test_install.py با Docker شبیه‌سازی‌شده
 ```
 
 ### به‌روزرسانی پس از تغییر کد
@@ -504,7 +576,7 @@ docker compose up -d --build conference
 docker compose logs -f conference
 ```
 
-`entrypoint.sh` در هر بار بالا آمدن، مایگریشن‌ها و داده‌های مرجع را idempotent اعمال می‌کند. برای ساخت مایگریشن جدید در توسعه:
+`entrypoint.sh` در هر بار بالا آمدن، مایگریشن‌ها و داده‌های مرجع را idempotent اعمال می‌کند. `scripts/install.sh` فقط برای نصب تازه است و در نصب موجود اجرا نمی‌شود. برای ساخت مایگریشن جدید در توسعه:
 
 ```bash
 docker compose exec conference python manage.py makemigrations
@@ -707,6 +779,7 @@ scripts/restore.sh backup/20240101T000000Z --force
    ```bash
    scripts/restore.sh backup/<timestamp> --force
    ```
+   (روی سرور جدید `scripts/install.sh` را اجرا نکنید؛ اسکریپت نصب تعاملی فقط برای نصب کاملاً تازه است و با دیدن `.env` یا volumeها رد می‌کند.)
 6. رکوردهای A دامنه را به IP سرور جدید تغییر دهید.
 7. تست: `curl -I https://sbu-lapri.ir` و `scripts/check.sh` (با `SKIP_HTTPS=1` تا DNS propagate شود).
 8. پس از پایدار شدن، سرور قدیمی را خاموش کنید و TTL را به مقدار قبلی برگردانید.
