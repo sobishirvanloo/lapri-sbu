@@ -23,6 +23,7 @@ header { position:sticky; top:0; background:var(--navy); z-index:10; border-bott
 .bar,nav,.brand,nav > a,.gold,.link { display:flex; align-items:center; gap:22px; }
 .bar { height:var(--bar); justify-content:space-between; font-size:15px; }
 .brand { font-weight:bold; max-width:32%; line-height:1.5; }
+.brand-logo { height:38px; width:auto; max-width:100%; display:block; object-fit:contain; }
 .gold,.link { display:inline-flex; }
 .gold { background:#ffc300; color:var(--ink); font-weight:bold; border-radius:12px; padding:8px 18px; gap:10px; justify-content:center; }
 .gold:hover { background:var(--gold); color:var(--ink); }
@@ -123,6 +124,7 @@ article { flex:0 0 calc((100% - 36px)/3); min-width:0; scroll-snap-align:start; 
     .bar { font-size:14px; gap:10px; }
     nav { order:-1; }
     .brand { max-width:none; flex:1; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; display:block; min-height:auto; }
+    .brand-logo { height:30px; }
     .compact,.dropdown .compact { display:flex; }
     .wide,nav > a,.navigation summary::after { display:none; }
     .navigation .dropdown { inset-inline-start:0; }

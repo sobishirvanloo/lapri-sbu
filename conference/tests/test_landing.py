@@ -42,3 +42,11 @@ class LandingTests(TestCase):
             tpl = get_template(f'{code}.html')
             rendered = tpl.render({})
             self.assertIn(code, rendered)
+            for flag in (
+                'ENABLE_LIVE_REDIRECT = false',
+                'ENABLE_LIVE_HOME_REDIRECT = false',
+                'ENABLE_LIVE_LOGIN_REDIRECT = false',
+                'ENABLE_LIVE_RELOAD = false',
+                'ENABLE_LIVE_RETRY = false',
+            ):
+                self.assertNotIn(flag, rendered)

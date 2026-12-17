@@ -7,7 +7,7 @@
     <meta name="theme-color" content="#001d3d">
     <title>{% block title %}{{ site_settings.site_title }}{% endblock %}</title>
     <link rel="icon" href="/assets/img/favicon.svg">
-    <link rel="stylesheet" href="/assets/css/conference.css?v=6">
+    <link rel="stylesheet" href="/assets/css/conference.css?v=7">
     <script defer src="/assets/js/conference.js?v=4"></script>
     {% block extra_head %}{% endblock %}
 </head>
@@ -16,7 +16,7 @@
 <a class="skip" href="#main">پرش به محتوای اصلی</a>
 <header>
     <div class="wrap bar">
-        <a class="brand" href="{{ prefix }}#top">{{ site_settings.short_title }}</a>
+        <a class="brand" href="{{ prefix }}#top"><img class="brand-logo" src="/assets/img/logo-white.png" alt="{{ site_settings.short_title }}" width="172" height="38"></a>
         <nav aria-label="منوی اصلی">
             {% include 'content/_menu.html' %}
             <a href="{% url 'support:contact' %}">ارتباط با ما</a>

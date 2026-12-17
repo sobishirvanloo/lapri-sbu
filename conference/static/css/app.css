@@ -62,6 +62,16 @@ a:hover { text-decoration: underline; }
 }
 
 .brand-mark { color: var(--brand); font-size: 20px; }
+.brand-logo {
+    height: 36px;
+    width: auto;
+    max-width: 200px;
+    display: block;
+    object-fit: contain;
+    background: #001d3d;
+    padding: 5px 10px;
+    border-radius: 10px;
+}
 
 .nav {
     display: flex;

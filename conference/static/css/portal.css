@@ -32,6 +32,7 @@ body { display: flex; flex-direction: column; min-height: 100vh; min-height: 100
 .site-footer { background: #00142b; }
 .site-footer p { margin: 0; }
 .header-inner { min-height: 72px; }
+.brand-logo { background: transparent; padding: 0; border-radius: 0; height: 38px; }
 .nav-link, .link-button, .btn {
     min-height: 44px;
     display: inline-flex;

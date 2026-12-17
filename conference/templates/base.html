@@ -16,8 +16,7 @@
 <header class="site-header">
     <div class="container header-inner">
         <a class="brand" href="{{ request.scheme }}://{{ CONFERENCE_HOST }}">
-            <span class="brand-mark">◈</span>
-            <span class="brand-text">{{ CONFERENCE_SHORT_TITLE }}</span>
+            <img class="brand-logo" src="{% static 'img/logo-white.png' %}" alt="{{ CONFERENCE_SHORT_TITLE }}">
         </a>
         <nav class="nav">
             {% block nav %}{% endblock %}
