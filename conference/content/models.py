@@ -388,9 +388,9 @@ class ChatWidgetSettings(models.Model):
         TEAL = "teal", "فیروزه‌ای کوانتومی"
 
     class LauncherSize(models.TextChoices):
-        SMALL = "sm", "کوچک (۵۶ پیکسل)"
-        MEDIUM = "md", "ایده‌آل / متوسط (۶۴ پیکسل)"
-        LARGE = "lg", "بزرگ (۷۴ پیکسل)"
+        SMALL = "sm", "کوچک (۸۸ پیکسل)"
+        MEDIUM = "md", "ایده‌آل / متوسط (۱۲۰ پیکسل)"
+        LARGE = "lg", "بزرگ (۱۴۴ پیکسل)"
 
     is_enabled = models.BooleanField(
         default=True,
@@ -515,4 +515,4 @@ class ChatWidgetSettings(models.Model):
 
     @property
     def launcher_px(self):
-        return {"sm": 56, "md": 64, "lg": 74}.get(self.launcher_size, 64)
+        return {"sm": 88, "md": 120, "lg": 144}.get(self.launcher_size, 120)

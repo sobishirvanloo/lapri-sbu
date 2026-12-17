@@ -676,7 +676,7 @@ class ChatWidgetSettingsTests(TestCase):
         cfg = ChatWidgetSettings.load()
         self.assertEqual(cfg.title, "چت هوشمند سفارشی")
         self.assertEqual(cfg.default_theme, ChatWidgetSettings.Theme.TEAL)
-        self.assertEqual(cfg.launcher_px, 56)
+        self.assertEqual(cfg.launcher_px, 88)
         self.assertEqual(cfg.quick_reply_list, ["سوال اول", "سوال دوم"])
 
     def test_widget_renders_robot_avatar_and_cms_settings(self):

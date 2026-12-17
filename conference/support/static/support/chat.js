@@ -95,20 +95,30 @@
         }
     }
 
+    var PANEL_OPEN_KEY = "support_chat_panel_open";
+
     function togglePanel(open) {
         var expanded = typeof open === "boolean" ? open : panel.hasAttribute("hidden");
         if (expanded) {
             panel.removeAttribute("hidden");
+            root.classList.add("is-open");
             launcher.setAttribute("aria-expanded", "true");
         } else {
             panel.setAttribute("hidden", "");
+            root.classList.remove("is-open");
             launcher.setAttribute("aria-expanded", "false");
         }
+        try { sessionStorage.setItem(PANEL_OPEN_KEY, expanded ? "1" : "0"); } catch (e) {}
     }
     launcher.addEventListener("click", function () { togglePanel(); });
     closeBtn.addEventListener("click", function () { togglePanel(false); });
 
-    if (!authenticated) return; // Guest view is static links rendered server-side.
+    if (!authenticated) {
+        try {
+            if (sessionStorage.getItem(PANEL_OPEN_KEY) === "1") togglePanel(true);
+        } catch (e) {}
+        return; // Guest view is static links rendered server-side.
+    }
 
     var messagesEl = document.getElementById("support-chat-messages");
     var form = document.getElementById("support-chat-form");
@@ -246,6 +256,13 @@
     launcher.addEventListener("click", function () {
         if (!panel.hasAttribute("hidden")) start();
     });
+
+    try {
+        if (sessionStorage.getItem(PANEL_OPEN_KEY) === "1") {
+            togglePanel(true);
+            start();
+        }
+    } catch (e) {}
 
     root.querySelectorAll(".support-chat-chip").forEach(function (chip) {
         chip.addEventListener("click", function () {

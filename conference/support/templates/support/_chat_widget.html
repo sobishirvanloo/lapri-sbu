@@ -1,10 +1,10 @@
 {% load static %}
 {% if chat_settings.is_enabled|default_if_none:True %}
-<link rel="stylesheet" href="{% static 'support/chat.css' %}?v=2">
+<link rel="stylesheet" href="{% static 'support/chat.css' %}?v=3">
 <div id="support-chat-root"
      dir="rtl"
      class="{% if chat_settings.default_theme == 'teal' %}chat-theme-teal {% endif %}{% if not chat_settings.robot_animations %}animations-paused{% endif %}"
-     style="--chat-bg: {{ chat_settings.bg_color|default:'#F8FAFC' }}; --chat-header-bg: {{ chat_settings.header_bg_color|default:'#0369A1' }}; --chat-header-text: {{ chat_settings.header_text_color|default:'#FFFFFF' }}; --chat-border: {{ chat_settings.border_color|default:'#38BDF8' }}; --accent-primary: {{ chat_settings.accent_color|default:'#0284C7' }}; --accent-text: {{ chat_settings.accent_text_color|default:'#FFFFFF' }}; --chat-bot-bubble: {{ chat_settings.agent_bubble_bg_color|default:'#E2E8F0' }}; --chat-bot-text: {{ chat_settings.agent_bubble_text_color|default:'#0F172A' }}; --chat-chip-bg: {{ chat_settings.chip_bg_color|default:'#E0F2FE' }}; --chat-chip-text: {{ chat_settings.chip_text_color|default:'#0369A1' }}; --chat-chip-border: {{ chat_settings.chip_border_color|default:'#7DD3FC' }}; --chat-launcher-size: {{ chat_settings.launcher_px|default:64 }}px;"
+     style="--chat-bg: {{ chat_settings.bg_color|default:'#F8FAFC' }}; --chat-header-bg: {{ chat_settings.header_bg_color|default:'#0369A1' }}; --chat-header-text: {{ chat_settings.header_text_color|default:'#FFFFFF' }}; --chat-border: {{ chat_settings.border_color|default:'#38BDF8' }}; --accent-primary: {{ chat_settings.accent_color|default:'#0284C7' }}; --accent-text: {{ chat_settings.accent_text_color|default:'#FFFFFF' }}; --chat-bot-bubble: {{ chat_settings.agent_bubble_bg_color|default:'#E2E8F0' }}; --chat-bot-text: {{ chat_settings.agent_bubble_text_color|default:'#0F172A' }}; --chat-chip-bg: {{ chat_settings.chip_bg_color|default:'#E0F2FE' }}; --chat-chip-text: {{ chat_settings.chip_text_color|default:'#0369A1' }}; --chat-chip-border: {{ chat_settings.chip_border_color|default:'#7DD3FC' }}; --chat-launcher-size: {{ chat_settings.launcher_px|default:120 }}px;"
      data-authenticated="{% if request.user.is_authenticated %}1{% else %}0{% endif %}"
      data-history-url="{% url 'support:chat_history' %}"
      data-contact-url="{% url 'support:contact' %}"
@@ -15,7 +15,7 @@
      data-welcome-text="{{ chat_settings.welcome_message|default:'سلام! چطور می‌توانیم کمکتان کنیم؟ پیام‌تان را بنویسید.' }}">
 
     <section id="support-chat-panel" hidden aria-label="{{ chat_settings.title|default:'پشتیبانی آنلاین همایش' }}">
-        <header class="support-chat-header">
+        <div class="support-chat-header">
             <div class="support-chat-title">
                 <span class="support-chat-avatar" aria-hidden="true">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -33,7 +33,7 @@
                 {% endif %}
                 <button type="button" id="support-chat-close" aria-label="بستن پنجره چت">✕</button>
             </div>
-        </header>
+        </div>
 
         {% if not request.user.is_authenticated %}
             <div class="support-chat-guest">
@@ -138,5 +138,5 @@
         <span class="support-chat-launcher-dot" aria-hidden="true"></span>
     </button>
 </div>
-<script src="{% static 'support/chat.js' %}?v=2" defer></script>
+<script src="{% static 'support/chat.js' %}?v=3" defer></script>
 {% endif %}
