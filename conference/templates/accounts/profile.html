@@ -23,7 +23,7 @@
     <div class="profile-page-head">
         <div>
             <h1 class="page-title">پروفایل و تنظیمات حساب کاربری</h1>
-            <p class="muted">مشخصات فردی، تصویر پروفایل و وضعیت امتیازات بازی شما در این بخش مدیریت می‌شود.</p>
+            <p class="muted">مشخصات فردی، تصویر پروفایل و کارنامه کامل شما در بازی و تمامی مسابقات جشنواره در این بخش مدیریت و نمایش داده می‌شود.</p>
         </div>
         <div class="profile-head-badges">
             <span class="badge">{{ request.user.get_role_display }}</span>
@@ -186,6 +186,170 @@
                     <strong class="stage-pts">{% if row.score > 0 %}{{ row.score|fa_digits }} امتیاز{% else %}قفل / بدون امتیاز{% endif %}</strong>
                 </div>
             {% endfor %}
+        </div>
+
+        <div class="profile-signup-strip{% if chess_signup %} is-done{% endif %}">
+            {% if chess_signup %}
+                <span>✅ <strong>ثبت‌نام رسمی مسابقه هزارتو:</strong> {{ chess_signup.name }} ({{ chess_signup.university|default:"—" }}) · سطح {{ chess_signup.get_level_display|default:"—" }} · {{ chess_signup.created_at|jdate:'%Y/%m/%d' }}</span>
+            {% else %}
+                <span>ℹ️ هنوز فرم ثبت‌نام رسمی جدول برترین‌های هزارتو را تکمیل نکرده‌اید (ثبت امتیاز مراحل همچنان فعال است).</span>
+            {% endif %}
+        </div>
+    </section>
+
+    <!-- کارنامه مابقی مسابقات (فوتون طلایی، فوتون یلدایی، چالش نوآوری) -->
+    <section class="panel profile-competitions-card" id="profile-other-competitions">
+        <div class="profile-card-head">
+            <div>
+                <h2 class="panel-title">🏆 کارنامه سایر مسابقات یلدای کوانتومی</h2>
+                <p class="muted" style="margin:0;">آثار ارسالی، رتبه و آرای دریافتی شما در مسابقات عکاسی و وضعیت مابقی بخش‌های جشنواره.</p>
+            </div>
+            <a class="btn btn-primary" href="{% url 'content:yalda' %}">مشاهده صفحه مسابقات ←</a>
+        </div>
+
+        <div class="profile-stats-grid">
+            <div class="profile-stat-box">
+                <span>آثار عکاسی ارسال‌شده</span>
+                <strong>{{ comp_summary.submitted_count|fa_digits }} / {{ comp_summary.total_photo_competitions|fa_digits }}</strong>
+            </div>
+            <div class="profile-stat-box">
+                <span>مجموع آرای دریافتی آثار شما</span>
+                <strong>{{ comp_summary.total_votes_received|fa_digits }}</strong>
+            </div>
+            <div class="profile-stat-box">
+                <span>رأی‌های ثبت‌شده شما</span>
+                <strong>{{ comp_summary.total_votes_cast|fa_digits }} / {{ comp_summary.total_vote_slots|fa_digits }}</strong>
+            </div>
+            <div class="profile-stat-box">
+                <span>ثبت‌نام رسمی هزارتو</span>
+                <strong>{% if comp_summary.chess_registered %}تکمیل‌شده{% else %}ثبت‌نام نشده{% endif %}</strong>
+            </div>
+        </div>
+
+        <div class="profile-comp-grid">
+            {% for comp in photo_competitions %}
+                <article class="profile-comp-item" data-comp-key="{{ comp.key }}">
+                    <div class="profile-comp-head">
+                        <div>
+                            <span class="profile-comp-eyebrow">{{ comp.eyebrow|default:"مسابقه عکاسی و رأی‌گیری" }}</span>
+                            <h3 class="profile-comp-title">{{ comp.title }}</h3>
+                        </div>
+                        {% if comp.is_locked %}
+                            <span class="profile-comp-status is-locked">بخش بسته شده</span>
+                        {% elif comp.submissions_open %}
+                            <span class="profile-comp-status is-open">ارسال اثر و رأی باز</span>
+                        {% elif comp.voting_open %}
+                            <span class="profile-comp-status is-voting">فقط رأی‌گیری باز</span>
+                        {% else %}
+                            <span class="profile-comp-status">پایان مهلت ارسال</span>
+                        {% endif %}
+                    </div>
+
+                    {% if comp.entry %}
+                        <div class="profile-entry-box">
+                            {% if comp.thumb_url %}
+                                <a href="{{ comp.work_url }}" class="profile-entry-thumb-link">
+                                    <img src="{{ comp.thumb_url }}" alt="{{ comp.entry.title }}" class="profile-entry-thumb">
+                                </a>
+                            {% endif %}
+                            <div class="profile-entry-info">
+                                <div class="profile-entry-name">{{ comp.entry.title }}</div>
+                                {% if comp.entry.organization %}
+                                    <div class="profile-entry-meta">{{ comp.entry.organization }}</div>
+                                {% endif %}
+                                <div class="profile-entry-meta">ارسال در {{ comp.entry.created_at|jdate:'%Y/%m/%d' }}</div>
+                            </div>
+                        </div>
+
+                        <div class="profile-comp-metrics">
+                            <div class="profile-comp-metric">
+                                <span>آرای دریافتی</span>
+                                <strong>{{ comp.entry.vote_count|fa_digits }}</strong>
+                            </div>
+                            <div class="profile-comp-metric">
+                                <span>رتبه در گالری</span>
+                                <strong>{% if comp.rank %}#{{ comp.rank|fa_digits }} از {{ comp.total_entries|fa_digits }}{% else %}مخفی{% endif %}</strong>
+                            </div>
+                            <div class="profile-comp-metric">
+                                <span>وضعیت انتشار</span>
+                                <strong>{% if comp.entry.is_visible %}در حال نمایش{% else %}عدم نمایش{% endif %}</strong>
+                            </div>
+                        </div>
+                    {% else %}
+                        <div class="profile-comp-empty">
+                            هنوز اثری از شما در این مسابقه ثبت نشده است.
+                        </div>
+                    {% endif %}
+
+                    <div class="profile-votes-cast">
+                        <div class="profile-votes-cast-head">
+                            <span>آرای ثبت‌شده شما در این بخش:</span>
+                            <strong>{{ comp.votes_cast_count|fa_digits }} / ۲</strong>
+                        </div>
+                        {% if comp.cast_items %}
+                            <ul class="profile-votes-list">
+                                {% for item in comp.cast_items %}
+                                    <li>
+                                        {% if item.url %}
+                                            <a href="{{ item.url }}">{{ item.title }}</a>
+                                        {% else %}
+                                            <span>{{ item.title }}</span>
+                                        {% endif %}
+                                    </li>
+                                {% endfor %}
+                            </ul>
+                        {% endif %}
+                    </div>
+
+                    <div class="profile-comp-actions">
+                        {% if comp.work_url %}
+                            <a class="btn" href="{{ comp.work_url }}">مشاهده اثر شما</a>
+                        {% endif %}
+                        {% if comp.gallery_url %}
+                            <a class="btn" href="{{ comp.gallery_url }}">گالری و رأی‌گیری</a>
+                        {% elif comp.submissions_open %}
+                            <a class="btn btn-primary" href="{{ comp.submit_url }}">ارسال عکس در مسابقه ←</a>
+                        {% endif %}
+                    </div>
+                </article>
+            {% endfor %}
+
+            <article class="profile-comp-item" data-comp-key="innovation">
+                <div class="profile-comp-head">
+                    <div>
+                        <span class="profile-comp-eyebrow">{{ innovation_card.eyebrow|default:"چالش علمی و تیمی" }}</span>
+                        <h3 class="profile-comp-title">{{ innovation_card.title }}</h3>
+                    </div>
+                    {% if innovation_card.is_locked %}
+                        <span class="profile-comp-status is-locked">بخش بسته شده</span>
+                    {% else %}
+                        <span class="profile-comp-status">نتایج برگزیدگان</span>
+                    {% endif %}
+                </div>
+
+                {% if innovation_card.description %}
+                    <p class="profile-comp-desc">{{ innovation_card.description|truncatewords:26 }}</p>
+                {% endif %}
+
+                {% if innovation_card.winners %}
+                    <div class="profile-innovation-winners">
+                        <span class="profile-votes-cast-head">نفرات / تیم‌های برتر معرفی‌شده:</span>
+                        <ul class="profile-votes-list">
+                            {% for w in innovation_card.winners %}
+                                <li>رتبه {{ w.rank|fa_digits }}: <strong>{{ w.name }}</strong>{% if w.detail %} ({{ w.detail }}){% endif %}</li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                {% else %}
+                    <div class="profile-comp-empty">نتایج این بخش پس از داوری نهایی اعلام می‌شود.</div>
+                {% endif %}
+
+                {% if innovation_card.is_published %}
+                    <div class="profile-comp-actions">
+                        <a class="btn" href="{{ innovation_card.url }}">مشاهده جزئیات چالش نوآوری ←</a>
+                    </div>
+                {% endif %}
+            </article>
         </div>
     </section>
 </div>

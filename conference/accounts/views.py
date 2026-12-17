@@ -14,6 +14,7 @@ from django.contrib.auth.views import (
 )
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
+from django.db.models import Count, Q
 from django.http import FileResponse, Http404, HttpResponseRedirect
 from django.shortcuts import redirect
 from django.urls import Resolver404, resolve, reverse, reverse_lazy
@@ -485,7 +486,8 @@ class ProfileView(LoginRequiredMixin, TemplateView):
         return super().dispatch(request, *args, **kwargs)
 
     def get_context_data(self, **kwargs):
-        from content.yalda_models import OptoMazeScore
+        from content.models import YaldaSection
+        from content.yalda_models import OptoMazeScore, YaldaEntry, YaldaSignup, YaldaVote
 
         context = super().get_context_data(**kwargs)
         user = self.request.user
@@ -500,6 +502,102 @@ class ProfileView(LoginRequiredMixin, TemplateView):
         if score_rec and score_rec.total_score > 0:
             my_rank = OptoMazeScore.objects.filter(total_score__gt=score_rec.total_score).count() + 1
 
+        chess_signup = YaldaSignup.objects.filter(user=user).first()
+
+        sections_by_key = {
+            sec.key: sec
+            for sec in YaldaSection.objects.filter(key__in=("golden", "yalda", "chess", "innovation")).prefetch_related("winners")
+        }
+        user_entries = {
+            entry.section.key: entry
+            for entry in YaldaEntry.objects.filter(user=user).select_related("section").annotate(vote_count=Count("votes"))
+        }
+        votes_by_section = {}
+        for vote in YaldaVote.objects.filter(user=user).select_related("section", "entry").order_by("slot"):
+            votes_by_section.setdefault(vote.section.key, []).append(vote)
+
+        photo_specs = (
+            ("golden", "جایزه فوتون طلایی", "#golden-photon-section"),
+            ("yalda", "جایزه فوتون یلدایی", "#yalda-photon-section"),
+        )
+        photo_competitions = []
+        submitted_count = 0
+        total_votes_received = 0
+        total_votes_cast = 0
+        yalda_base_url = reverse("content:yalda")
+
+        for key, fallback_title, anchor in photo_specs:
+            sec = sections_by_key.get(key)
+            entry = user_entries.get(key)
+            sec_votes = votes_by_section.get(key, [])
+            is_published = bool(sec and sec.is_published)
+            is_locked = bool(sec and sec.is_locked)
+            submissions_open = bool(sec and sec.submissions_open and not is_locked and is_published)
+            voting_open = bool(sec and sec.voting_open and not is_locked and is_published)
+
+            rank = None
+            total_entries = 0
+            thumb_url = ""
+            work_url = ""
+            if entry:
+                submitted_count += 1
+                total_votes_received += int(entry.vote_count or 0)
+                if sec and entry.is_visible:
+                    visible_works = YaldaEntry.objects.filter(section=sec, is_visible=True).annotate(score=Count("votes"))
+                    total_entries = visible_works.count()
+                    ahead = visible_works.filter(
+                        Q(score__gt=entry.vote_count)
+                        | (
+                            Q(score=entry.vote_count)
+                            & (Q(created_at__gt=entry.created_at) | Q(created_at=entry.created_at, pk__lt=entry.pk))
+                        )
+                    ).count()
+                    rank = ahead + 1
+                    if is_published:
+                        thumb_url = reverse("content:yalda_image", args=[entry.pk])
+                        work_url = reverse("content:yalda_work", args=[key, entry.pk])
+
+            cast_items = []
+            for vote in sec_votes:
+                total_votes_cast += 1
+                if vote.entry and vote.entry.is_visible:
+                    cast_items.append({
+                        "title": vote.entry.title,
+                        "url": reverse("content:yalda_work", args=[key, vote.entry_id]) if is_published else "",
+                    })
+                else:
+                    cast_items.append({"title": "اثر حذف‌شده یا مخفی", "url": ""})
+
+            photo_competitions.append({
+                "key": key,
+                "title": sec.title if sec else fallback_title,
+                "eyebrow": sec.eyebrow if sec else "",
+                "is_published": is_published,
+                "is_locked": is_locked,
+                "submissions_open": submissions_open,
+                "voting_open": voting_open,
+                "entry": entry,
+                "rank": rank,
+                "total_entries": total_entries,
+                "thumb_url": thumb_url,
+                "work_url": work_url,
+                "gallery_url": reverse("content:yalda_gallery", args=[key]) if is_published else "",
+                "submit_url": f"{yalda_base_url}{anchor}",
+                "votes_cast_count": len(sec_votes),
+                "cast_items": cast_items,
+            })
+
+        innovation_sec = sections_by_key.get("innovation")
+        innovation_card = {
+            "title": innovation_sec.title if innovation_sec else "چالش نوآوری",
+            "eyebrow": innovation_sec.eyebrow if innovation_sec else "اعلام برگزیدگان نهایی",
+            "description": innovation_sec.description if innovation_sec else "",
+            "is_published": bool(innovation_sec and innovation_sec.is_published),
+            "is_locked": bool(innovation_sec and innovation_sec.is_locked),
+            "winners": list(innovation_sec.winners.all()) if innovation_sec else [],
+            "url": f"{yalda_base_url}#innovation-challenge-section",
+        }
+
         context.update({
             "public_auth": True,
             "area": area,
@@ -508,7 +606,18 @@ class ProfileView(LoginRequiredMixin, TemplateView):
             "form": kwargs.get("form") or UserProfileForm(instance=user),
             "maze_score": score_rec,
             "maze_rank": my_rank,
+            "chess_signup": chess_signup,
             "stage_rows": stage_rows,
+            "photo_competitions": photo_competitions,
+            "innovation_card": innovation_card,
+            "comp_summary": {
+                "submitted_count": submitted_count,
+                "total_photo_competitions": len(photo_specs),
+                "total_votes_received": total_votes_received,
+                "total_votes_cast": total_votes_cast,
+                "total_vote_slots": len(photo_specs) * 2,
+                "chess_registered": bool(chess_signup),
+            },
         })
         return context
 

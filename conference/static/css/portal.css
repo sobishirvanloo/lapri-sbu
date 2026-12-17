@@ -248,6 +248,71 @@ input[aria-invalid="true"], select[aria-invalid="true"] { border-color: var(--da
     background: rgba(7, 57, 56, 0.65); border-color: #10b981;
 }
 .profile-stage-pill.is-cleared .stage-pts { color: #34d399; }
+.profile-signup-strip {
+    margin-top: 14px; padding: 10px 14px; border-radius: 12px;
+    background: rgba(0, 8, 20, 0.6); border: 1px solid var(--line);
+    color: #cbd5e1; font-size: 13px; line-height: 1.7;
+}
+.profile-signup-strip.is-done {
+    background: rgba(7, 57, 56, 0.55); border-color: #10b981; color: #d1fae5;
+}
+.profile-competitions-card { border-radius: 20px; }
+.profile-comp-grid {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px;
+}
+.profile-comp-item {
+    display: flex; flex-direction: column; gap: 12px;
+    padding: 16px; border-radius: 16px;
+    background: rgba(0, 8, 20, 0.72); border: 1px solid #16456e;
+}
+.profile-comp-head {
+    display: flex; align-items: flex-start; justify-content: space-between; gap: 8px;
+}
+.profile-comp-head > div { min-width: 0; flex: 1 1 auto; text-align: right; }
+.profile-comp-eyebrow { display: block; font-size: 11px; color: #7dd3fc; font-weight: 700; margin-bottom: 2px; }
+.profile-comp-title { margin: 0; font-size: 16px; color: #fff; font-weight: 800; }
+.profile-comp-status {
+    flex-shrink: 0; padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700;
+    background: rgba(148, 163, 184, 0.16); border: 1px solid rgba(148, 163, 184, 0.4); color: #cbd5e1;
+}
+.profile-comp-status.is-open { background: rgba(16, 185, 129, 0.18); border-color: #10b981; color: #6ee7b7; }
+.profile-comp-status.is-voting { background: rgba(56, 189, 248, 0.18); border-color: #38bdf8; color: #7dd3fc; }
+.profile-comp-status.is-locked { background: rgba(239, 68, 68, 0.18); border-color: #f87171; color: #fca5a5; }
+.profile-entry-box {
+    display: flex; align-items: center; gap: 10px; padding: 10px;
+    border-radius: 12px; background: rgba(0, 29, 61, 0.75); border: 1px solid #1d4e78;
+}
+.profile-entry-thumb-link { flex-shrink: 0; display: block; width: 64px; height: 64px; border-radius: 10px; overflow: hidden; border: 1px solid #38bdf8; }
+.profile-entry-thumb { width: 100%; height: 100%; object-fit: cover; display: block; }
+.profile-entry-info { min-width: 0; flex: 1 1 auto; }
+.profile-entry-name { font-size: 14px; font-weight: 800; color: #ffd60a; margin-bottom: 2px; }
+.profile-entry-meta { font-size: 12px; color: #cbd5e1; }
+.profile-comp-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.profile-comp-metric {
+    padding: 8px; border-radius: 10px; text-align: center;
+    background: rgba(0, 29, 61, 0.55); border: 1px solid var(--line);
+    display: flex; flex-direction: column; gap: 2px;
+}
+.profile-comp-metric span { font-size: 11px; color: var(--muted); }
+.profile-comp-metric strong { font-size: 13px; color: #fff; }
+.profile-comp-empty {
+    padding: 12px; border-radius: 12px; text-align: center; font-size: 12.5px; color: #94a3b8;
+    background: rgba(0, 29, 61, 0.35); border: 1px dashed #29567c;
+}
+.profile-comp-desc { margin: 0; font-size: 12.5px; line-height: 1.7; color: #cbd5e1; }
+.profile-votes-cast, .profile-innovation-winners {
+    padding: 10px; border-radius: 12px;
+    background: rgba(0, 29, 61, 0.45); border: 1px solid var(--line); font-size: 12px;
+}
+.profile-votes-cast-head { display: flex; justify-content: space-between; align-items: center; color: #cbd5e1; font-weight: 700; }
+.profile-votes-cast-head strong { color: #ffd60a; }
+.profile-votes-list { margin: 6px 0 0; padding-inline-start: 18px; color: #bae6fd; display: flex; flex-direction: column; gap: 3px; }
+.profile-votes-list a { color: #7dd3fc; text-decoration: underline; }
+.profile-comp-actions { margin-top: auto; display: flex; flex-wrap: wrap; gap: 8px; }
+.profile-comp-actions .btn { font-size: 12.5px; padding: 7px 12px; min-height: 36px; }
+@media (max-width: 1050px) {
+    .profile-comp-grid { grid-template-columns: 1fr; }
+}
 @media (max-width: 900px) {
     .profile-grid { grid-template-columns: 1fr; }
     .profile-stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }

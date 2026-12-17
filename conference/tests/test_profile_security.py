@@ -11,7 +11,7 @@ from PIL import Image
 from accounts.models import User
 from audit.models import AuditLog
 from content.models import YaldaSection
-from content.yalda_models import OptoMazeScore, YaldaEntry, YaldaVote
+from content.yalda_models import OptoMazeScore, YaldaEntry, YaldaSignup, YaldaVote
 from tests.helpers import make_user, seed
 
 
@@ -334,3 +334,80 @@ class HeaderProfileAvatarSecurityTests(TestCase):
         self.assertEqual(full_el["breakdown"]["optical_bonus"], 0)
         self.assertGreater(zero_el["level_score"], part_el["level_score"])
         self.assertGreater(part_el["level_score"], full_el["level_score"])
+
+    def test_profile_shows_all_competitions_scorecards_without_idor(self):
+        player = make_user("comp_hero", User.Roles.STUDENT, first_name="نگار", last_name="مرادی")
+        other = make_user("other_user", User.Roles.STUDENT, first_name="سهراب", last_name="کاظمی")
+        golden = YaldaSection.objects.get(key="golden")
+        yalda_sec = YaldaSection.objects.get(key="yalda")
+
+        # Seed golden visible entry for player + 1 lower-ranked entry for other + 2 votes for player
+        g_entry = YaldaEntry.objects.create(
+            user=player,
+            section=golden,
+            title="پرتو زرین",
+            organization="آزمایشگاه لیزر",
+            image=SimpleUploadedFile("g.webp", _make_image("PNG", size=(100, 100)).read(), content_type="image/png"),
+        )
+        YaldaEntry.objects.create(
+            user=other,
+            section=golden,
+            title="نور دوم",
+            organization="گروه اپتیک",
+            image=SimpleUploadedFile("g2.webp", _make_image("PNG", size=(100, 100)).read(), content_type="image/png"),
+        )
+        voter1 = make_user("v1", User.Roles.STUDENT)
+        voter2 = make_user("v2", User.Roles.STUDENT)
+        YaldaVote.objects.create(user=voter1, section=golden, entry=g_entry, slot=1)
+        YaldaVote.objects.create(user=voter2, section=golden, entry=g_entry, slot=1)
+
+        # Seed hidden yalda entry for player + another visible yalda work that player voted for
+        y_hidden = YaldaEntry.objects.create(
+            user=player,
+            section=yalda_sec,
+            title="انار نوری",
+            is_visible=False,
+            image=SimpleUploadedFile("y1.webp", _make_image("PNG", size=(100, 100)).read(), content_type="image/png"),
+        )
+        y_other = YaldaEntry.objects.create(
+            user=other,
+            section=yalda_sec,
+            title="طیف یلدایی",
+            image=SimpleUploadedFile("y2.webp", _make_image("PNG", size=(100, 100)).read(), content_type="image/png"),
+        )
+        YaldaVote.objects.create(user=player, section=yalda_sec, entry=y_other, slot=1)
+
+        YaldaSignup.objects.create(
+            user=player,
+            name="نگار مرادی",
+            university="دانشگاه شهید بهشتی",
+            contact="09121112233",
+            level="advanced",
+        )
+        OptoMazeScore.objects.create(user=player, total_score=3100, max_level=2, level_scores={"1": 1500, "2": 1600})
+
+        self.client.force_login(player)
+        resp = self.client.get("/profile/")
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "profile-other-competitions")
+        self.assertContains(resp, "پرتو زرین")
+        self.assertContains(resp, "#۱ از ۲")
+        self.assertContains(resp, f"/quantum-yalda/image/{g_entry.pk}/")
+        # Hidden entry shows title & status, never leaks image URL
+        self.assertContains(resp, "انار نوری")
+        self.assertContains(resp, "عدم نمایش")
+        self.assertNotContains(resp, f"/quantum-yalda/image/{y_hidden.pk}/")
+        # Votes cast in yalda competition appear safely
+        self.assertContains(resp, "طیف یلدایی")
+        # Maze signup + innovation section appear
+        self.assertContains(resp, "دانشگاه شهید بهشتی")
+        self.assertContains(resp, "چالش نوآوری")
+
+        # IDOR prevention: other_user's profile never displays player's works, votes, or signup
+        self.client.force_login(other)
+        other_resp = self.client.get("/profile/")
+        self.assertEqual(other_resp.status_code, 200)
+        self.assertNotContains(other_resp, "پرتو زرین")
+        self.assertNotContains(other_resp, "انار نوری")
+        self.assertNotContains(other_resp, "09121112233")
+        self.assertContains(other_resp, "نور دوم")
