@@ -21,6 +21,7 @@
         </a>
         <nav class="nav">
             {% block nav %}{% endblock %}
+            <button type="button" class="nav-back" onclick="if (window.history.length > 1) { window.history.back(); } else { window.location.href = '{{ request.scheme }}://{{ CONFERENCE_HOST }}'; }" aria-label="بازگشت به صفحه قبل">→ بازگشت</button>
         </nav>
     </div>
 </header>

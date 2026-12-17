@@ -79,6 +79,21 @@ a:hover { text-decoration: underline; }
     gap: 6px;
     flex-wrap: wrap;
 }
+.nav-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--line);
+    background: transparent;
+    color: var(--ink);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+}
+.nav-back:hover { border-color: var(--brand); color: var(--brand); }
 
 .nav-link {
     padding: 6px 10px;

@@ -23,6 +23,8 @@ class LandingTests(TestCase):
         self.assertContains(page, 'https://www.google.com/maps/embed')
         self.assertContains(page, 'سبحان شیروانلو')
         self.assertContains(page, 'sobi.shirvanloo@gmail.com')
+        self.assertContains(page, 'class="nav-back"')
+        self.assertNotContains(page, 'بازگشت به بالا')
 
     def test_only_public_people_pages(self):
         person = Page.objects.create(title='گروه علمی', slug='committee', is_published=False, show_in_nav=True)
