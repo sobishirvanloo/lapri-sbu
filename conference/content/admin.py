@@ -13,6 +13,7 @@ from admin_sites import creator_admin_site, student_admin_site
 from audit.admin_mixins import AuditAdminMixin, CsvExportMixin
 from content.models import (
     ChatWidgetSettings,
+    DayProgramItem,
     ImportantDate,
     Page,
     ProgramBlock,
@@ -37,13 +38,27 @@ class ProgramBlockAdmin(AuditAdminMixin, admin.ModelAdmin):
     list_editable = ('is_published',)
 
     def get_exclude(self, request, obj=None):
-        return () if obj and obj.slot == 'yalda' else ('yalda_mobile',)
+        excluded = []
+        if not obj or obj.slot != 'yalda':
+            excluded.append('yalda_mobile')
+        if not obj or obj.slot not in ('day1', 'day2'):
+            excluded.append('poster_image')
+        return tuple(excluded)
 
     def has_add_permission(self, request):
         return False
 
     def has_delete_permission(self, request, obj=None):
         return False
+
+
+@admin.register(DayProgramItem, site=creator_admin_site)
+class DayProgramItemAdmin(AuditAdminMixin, CsvExportMixin, admin.ModelAdmin):
+    list_display = ('day', 'time_text', 'title', 'detail', 'order', 'is_published')
+    list_filter = ('day', 'is_published')
+    list_editable = ('time_text', 'order', 'is_published')
+    search_fields = ('title', 'detail', 'time_text')
+    actions = ('export_csv',)
 
 
 @admin.register(YaldaEntry, site=creator_admin_site)

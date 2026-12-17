@@ -1,11 +1,46 @@
 <section id="program" class="wrap">
     {% if site_copy.home_page.program_heading %}<h2>{{ site_copy.home_page.program_heading }}</h2>{% endif %}
     <div class="days">
-        {% for name, block in days %}
+        {% for key, name, block, items in days %}
         <article class="day-poster illustrated">
-            <strong>{{ name }}</strong>
-            {% include 'content/_block.html' %}
-            {% if not block and site_copy.home_page.program_empty %}<p>{{ site_copy.home_page.program_empty }}</p>{% endif %}
+            {% include 'content/_backdrop.html' with item=block %}
+            <div class="day-card-head">
+                <strong class="day-badge">{{ name }}</strong>
+                {% if block.title %}<h3>{{ block.title }}</h3>{% endif %}
+                {% if block.subtitle %}<p class="day-subtitle">{{ block.subtitle }}</p>{% endif %}
+            </div>
+            {% if block and block.poster_image %}
+                <div class="day-program-image-wrap">
+                    <img class="day-program-image" src="{{ block.poster_image.url }}" alt="{{ block.title|default:name }}">
+                </div>
+            {% else %}
+                {% if block.body %}<p class="day-body">{{ block.body|linebreaksbr }}</p>{% endif %}
+                {% if items %}
+                    <div class="day-table-wrap">
+                        <table class="day-table">
+                            <thead>
+                                <tr>
+                                    <th>ساعت</th>
+                                    <th>عنوان برنامه</th>
+                                    <th>توضیحات / سالن</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for item in items %}
+                                <tr>
+                                    <td class="day-time">{{ item.time_text }}</td>
+                                    <td class="day-title">{{ item.title }}</td>
+                                    <td class="day-detail">{{ item.detail }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% endif %}
+                {% if not block and not items and site_copy.home_page.program_empty %}
+                    <p>{{ site_copy.home_page.program_empty }}</p>
+                {% endif %}
+            {% endif %}
         </article>
         {% endfor %}
     </div>

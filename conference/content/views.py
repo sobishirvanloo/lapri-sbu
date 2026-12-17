@@ -9,6 +9,7 @@ from content.models import (
     COMMITTEES,
     DAYS,
     SESSIONS,
+    DayProgramItem,
     ImportantDate,
     Page,
     ProgramBlock,
@@ -42,11 +43,15 @@ def home(request):
     events = {'dates': [], **{key: [] for key, _ in SESSIONS}}
     for event in ImportantDate.objects.filter(is_published=True):
         events[event.category].append(event)
+    day_items = {key: [] for key, _ in DAYS}
+    for item in DayProgramItem.objects.filter(is_published=True):
+        if item.day in day_items:
+            day_items[item.day].append(item)
     context = {
         **public_context(),
         "topics": Topic.objects.filter(is_published=True),
         'important_dates': events['dates'],
-        'days': [(name, blocks.get(key)) for key, name in DAYS],
+        'days': [(key, name, blocks.get(key), day_items[key]) for key, name in DAYS],
         'slides': [(key, name, blocks.get(key), events[key]) for key, name in SESSIONS],
         'featured_files': SiteFile.objects.filter(is_public=True).exclude(background=''),
     }

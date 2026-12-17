@@ -29,6 +29,7 @@ CREATOR_ADMIN_PERMISSIONS = [
     ("content", "sitesettings", ("change", "view")),
     ("content", "chatwidgetsettings", ("change", "view")),
     ("content", "programblock", ("change", "view")),
+    ("content", "dayprogramitem", ("add", "change", "delete", "view")),
     ("content", "importantdate", ("add", "change", "delete", "view")),
     ("content", "topic", ("add", "change", "delete", "view")),
     ("content", "page", ("add", "change", "delete", "view")),

@@ -54,6 +54,13 @@ class ProgramBlock(Illustrated):
     body = models.TextField('متن', blank=True, help_text='هر برنامه یا نام را در یک خط بنویسید.')
     yalda_mobile = models.ImageField('بنر موبایل یلدا', blank=True, upload_to=background_path,
                                      validators=[validate_background])
+    poster_image = models.ImageField(
+        'تصویر برنامه (جایگزین جدول)',
+        blank=True,
+        upload_to=background_path,
+        validators=[validate_background],
+        help_text='در صورت آپلود، به‌جای جدول برنامه به‌صورت کامل و فیت‌شده نمایش داده می‌شود.',
+    )
     is_published = models.BooleanField('منتشر شود', default=False)
 
     class Meta:
@@ -63,6 +70,23 @@ class ProgramBlock(Illustrated):
 
     def __str__(self):
         return self.get_slot_display()
+
+
+class DayProgramItem(models.Model):
+    day = models.CharField('روز', max_length=10, choices=DAYS, db_index=True)
+    time_text = models.CharField('ساعت', max_length=80, help_text='مثلاً ۰۹:۰۰ تا ۱۰:۳۰')
+    title = models.CharField('عنوان برنامه', max_length=200)
+    detail = models.CharField('ارائه‌دهنده، سالن یا توضیح', max_length=240, blank=True)
+    order = models.PositiveSmallIntegerField('ترتیب نمایش', default=0)
+    is_published = models.BooleanField('منتشر شود', default=True)
+
+    class Meta:
+        verbose_name = 'آیتم برنامه روزانه'
+        verbose_name_plural = 'جدول برنامه روز اول و روز دوم'
+        ordering = ('day', 'order', 'pk')
+
+    def __str__(self):
+        return f"{self.get_day_display()} — {self.time_text} — {self.title}"
 
 
 class YaldaSection(Illustrated):

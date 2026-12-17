@@ -106,13 +106,41 @@ article { flex:0 0 calc((100% - 36px)/3); min-width:0; scroll-snap-align:start; 
 .intro:has(.backdrop),.topic summary:has(.backdrop),.special { padding:clamp(18px,3vw,40px); border-radius:16px; }
 .special { background:var(--navy); margin-block:22px; }
 .day-poster {
-    display:flex; flex-direction:column; justify-content:flex-end;
-    min-height:clamp(290px,32vw,430px); padding:clamp(22px,3vw,40px);
+    display:flex; flex-direction:column; justify-content:flex-start; gap:16px;
+    min-height:clamp(290px,32vw,430px); padding:clamp(22px,3vw,36px);
     background:radial-gradient(ellipse at 0 0,#16456e,transparent 70%),var(--navy);
 }
-.day-poster > strong:first-child { align-self:flex-start; margin-bottom:auto; background:var(--gold); color:var(--ink); border-radius:8px; padding:3px 16px; }
-.day-poster h3 { margin:24px 0 4px; font-size:clamp(22px,2vw,30px); }
-.day-poster p { margin:16px 0 0; line-height:2.1; }
+.day-card-head { display:flex; flex-direction:column; align-items:flex-start; gap:8px; }
+.day-badge { background:var(--gold); color:var(--ink); border-radius:8px; padding:3px 16px; font-weight:800; }
+.day-poster h3 { margin:6px 0 0; font-size:clamp(20px,2vw,28px); }
+.day-subtitle { margin:0; color:#bae6fd; font-size:14px; font-weight:700; }
+.day-body { margin:4px 0 0; line-height:2.1; }
+.day-program-image-wrap {
+    width:100%; border-radius:12px; overflow:hidden; border:1px solid var(--line);
+    background:rgba(0,8,20,.45);
+}
+.day-program-image {
+    width:100%; height:auto; max-width:100%; display:block; object-fit:contain;
+}
+.day-table-wrap {
+    width:100%; overflow-x:auto; border:1px solid var(--line); border-radius:14px;
+    background:rgba(0,8,20,.45);
+}
+.day-table {
+    width:100%; border-collapse:collapse; font-size:14px; text-align:right;
+}
+.day-table th {
+    background:rgba(22,69,110,.55); color:var(--gold); font-weight:800;
+    padding:10px 14px; border-bottom:1px solid var(--line); white-space:nowrap;
+}
+.day-table td {
+    padding:10px 14px; border-bottom:1px solid rgba(22,69,110,.55); vertical-align:top; color:#e2e8f0;
+}
+.day-table tbody tr:last-child td { border-bottom:0; }
+.day-table tbody tr:hover { background:rgba(56,189,248,.08); }
+.day-time { color:var(--gold); font-weight:800; white-space:nowrap; }
+.day-title { font-weight:700; color:#fff; }
+.day-detail { color:#cbd5e1; font-size:13px; }
 .session-slide > h3:first-child { font-size:21px; color:var(--gold); }
 .event { padding:14px 0; border-top:1px solid var(--line); }
 .event:has(.backdrop) { padding-inline:12px; }

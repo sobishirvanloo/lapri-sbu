@@ -81,3 +81,40 @@ class ProgramTests(TestCase):
             SiteSettings.load()
             response = self.client.get(f'/creator/admin/content/{model._meta.model_name}/{suffix}/')
             self.assertContains(response, 'name="background"')
+
+    def test_day_program_items_and_poster_image(self):
+        from content.models import DayProgramItem
+
+        self.client.force_login(self.editor)
+        resp = self.client.post(
+            '/creator/admin/content/dayprogramitem/add/',
+            {
+                'day': 'day1',
+                'time_text': '۰۹:۰۰ تا ۱۰:۳۰',
+                'title': 'افتتاحیه و سخنرانی کلیدی',
+                'detail': 'تالار ابوریحان',
+                'order': 1,
+                'is_published': 'on',
+            },
+        )
+        self.assertEqual(resp.status_code, 302)
+        self.client.logout()
+
+        home = self.client.get('/')
+        self.assertContains(home, 'day-table')
+        self.assertContains(home, '۰۹:۰۰ تا ۱۰:۳۰')
+        self.assertContains(home, 'افتتاحیه و سخنرانی کلیدی')
+        self.assertContains(home, 'تالار ابوریحان')
+
+        with tempfile.TemporaryDirectory() as media_root, override_settings(MEDIA_ROOT=media_root):
+            stream = BytesIO()
+            Image.new('RGB', (400, 800)).save(stream, 'PNG')
+            day1 = ProgramBlock.objects.get(slot='day1')
+            day1.is_published = True
+            day1.poster_image = SimpleUploadedFile('poster.png', stream.getvalue(), 'image/png')
+            day1.save()
+            home_with_img = self.client.get('/')
+            self.assertContains(home_with_img, 'day-program-image')
+            self.assertContains(home_with_img, day1.poster_image.url)
+            self.assertNotContains(home_with_img, 'افتتاحیه و سخنرانی کلیدی')
+            day1.poster_image.storage.delete(day1.poster_image.name)
