@@ -378,3 +378,141 @@ class TextGroup(models.Model):
         if areas is not None:
             qs = qs.filter(area__in=areas)
         return dict(qs.values_list('area', 'overrides'))
+
+
+class ChatWidgetSettings(models.Model):
+    """Singleton row controlling the floating live-chat avatar and panel."""
+
+    class Theme(models.TextChoices):
+        ICY = "icy", "روشن یخی (پیش‌فرض)"
+        TEAL = "teal", "فیروزه‌ای کوانتومی"
+
+    class LauncherSize(models.TextChoices):
+        SMALL = "sm", "کوچک (۵۶ پیکسل)"
+        MEDIUM = "md", "ایده‌آل / متوسط (۶۴ پیکسل)"
+        LARGE = "lg", "بزرگ (۷۴ پیکسل)"
+
+    is_enabled = models.BooleanField(
+        default=True,
+        verbose_name="فعال‌سازی ویجت چت آنلاین",
+    )
+    default_theme = models.CharField(
+        max_length=16,
+        choices=Theme.choices,
+        default=Theme.ICY,
+        verbose_name="پوستهٔ پیش‌فرض چت",
+    )
+    allow_theme_toggle = models.BooleanField(
+        default=True,
+        verbose_name="نمایش دکمهٔ تغییر رنگ",
+    )
+    launcher_size = models.CharField(
+        max_length=8,
+        choices=LauncherSize.choices,
+        default=LauncherSize.MEDIUM,
+        verbose_name="اندازهٔ آواتار ربات",
+    )
+    robot_animations = models.BooleanField(
+        default=True,
+        verbose_name="انیمیشن و دنبال‌کردن موس توسط ربات",
+    )
+
+    title = models.CharField(
+        max_length=120,
+        default="پشتیبانی آنلاین همایش",
+        verbose_name="عنوان بالای پنجره چت",
+    )
+    subtitle_connecting = models.CharField(
+        max_length=120,
+        default="در حال اتصال…",
+        verbose_name="متن وضعیت در حال اتصال",
+    )
+    subtitle_waiting = models.CharField(
+        max_length=120,
+        default="در انتظار اتصال به اپراتور…",
+        verbose_name="متن وضعیت در انتظار اپراتور",
+    )
+    subtitle_agent_prefix = models.CharField(
+        max_length=80,
+        default="پاسخگوی شما:",
+        verbose_name="پیشوند نام اپراتور پاسخگو",
+    )
+    welcome_message = models.TextField(
+        max_length=500,
+        default="سلام! چطور می‌توانیم کمکتان کنیم؟ پیام‌تان را بنویسید.",
+        verbose_name="پیام خوشامدگویی اولیه",
+    )
+    input_placeholder = models.CharField(
+        max_length=160,
+        default="پیام خود را بنویسید…",
+        verbose_name="متن راهنمای کادر پیام",
+    )
+    send_button_label = models.CharField(
+        max_length=40,
+        default="ارسال",
+        verbose_name="متن دکمهٔ ارسال",
+    )
+    theme_toggle_label = models.CharField(
+        max_length=40,
+        default="تغییر رنگ",
+        verbose_name="متن دکمهٔ تغییر رنگ",
+    )
+    guest_prompt = models.TextField(
+        max_length=300,
+        default="برای گفت‌وگوی آنلاین با پشتیبانی، ابتدا وارد حساب کاربری خود شوید.",
+        verbose_name="پیام راهنما برای کاربران مهمان",
+    )
+    contact_link_label = models.CharField(
+        max_length=100,
+        default="صفحه ارتباط با ما و ثبت تیکت",
+        verbose_name="متن لینک صفحه ارتباط با ما",
+    )
+    quick_replies = models.TextField(
+        blank=True,
+        default=(
+            "برنامه در حال اجرا چیست؟\n"
+            "راهنمای ثبت‌نام و ورود به پنل‌ها\n"
+            "مشکل در ارسال مقاله یا داوری\n"
+            "ساعات پاسخگویی و پشتیبانی همایش"
+        ),
+        verbose_name="سوالات سریع (هر خط یک سوال)",
+        help_text="هر خط به‌عنوان یک دکمهٔ سوال سریع بالای کادر تایپ نمایش داده می‌شود. برای غیرفعال‌کردن، خالی بگذارید.",
+    )
+
+    bg_color = models.CharField(max_length=20, default="#F8FAFC", verbose_name="رنگ پس‌زمینهٔ چت")
+    header_bg_color = models.CharField(max_length=20, default="#0369A1", verbose_name="رنگ پس‌زمینهٔ هدر")
+    header_text_color = models.CharField(max_length=20, default="#FFFFFF", verbose_name="رنگ متن هدر")
+    border_color = models.CharField(max_length=20, default="#38BDF8", verbose_name="رنگ حاشیه و درخشش")
+    accent_color = models.CharField(max_length=20, default="#0284C7", verbose_name="رنگ اصلی دکمه و پیام کاربر")
+    accent_text_color = models.CharField(max_length=20, default="#FFFFFF", verbose_name="رنگ متن دکمه و پیام کاربر")
+    agent_bubble_bg_color = models.CharField(max_length=20, default="#E2E8F0", verbose_name="رنگ حباب پیام پشتیبانی")
+    agent_bubble_text_color = models.CharField(max_length=20, default="#0F172A", verbose_name="رنگ متن پیام پشتیبانی")
+    chip_bg_color = models.CharField(max_length=20, default="#E0F2FE", verbose_name="رنگ پس‌زمینهٔ سوالات سریع")
+    chip_text_color = models.CharField(max_length=20, default="#0369A1", verbose_name="رنگ متن سوالات سریع")
+    chip_border_color = models.CharField(max_length=20, default="#7DD3FC", verbose_name="رنگ حاشیهٔ سوالات سریع")
+
+    updated_at = models.DateTimeField(auto_now=True, verbose_name="آخرین ویرایش")
+
+    class Meta:
+        verbose_name = "تنظیمات ویجت و صفحه چت"
+        verbose_name_plural = "تنظیمات ویجت و صفحه چت"
+
+    def __str__(self):
+        return "تنظیمات ویجت و صفحه چت"
+
+    def save(self, *args, **kwargs):
+        self.pk = 1
+        super().save(*args, **kwargs)
+
+    @classmethod
+    def load(cls):
+        obj, _created = cls.objects.get_or_create(pk=1)
+        return obj
+
+    @property
+    def quick_reply_list(self):
+        return [line.strip() for line in (self.quick_replies or "").splitlines() if line.strip()]
+
+    @property
+    def launcher_px(self):
+        return {"sm": 56, "md": 64, "lg": 74}.get(self.launcher_size, 64)

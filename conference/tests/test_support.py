@@ -619,3 +619,94 @@ class SupportRealtimeTests(TransactionTestCase):
             await user_comm.disconnect()
 
         async_to_sync(scenario)()
+
+
+class ChatWidgetSettingsTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        from django.core.management import call_command
+
+        call_command("setup_groups")
+        cls.creator = make_staff_admin("creator-chat", User.Roles.CREATOR_ADMIN, "creator_admins")
+        cls.student = make_student("student-chat")
+
+    def test_creator_admin_can_open_and_update_chat_settings(self):
+        from content.models import ChatWidgetSettings
+
+        self.client.force_login(self.creator)
+        changelist = self.client.get(reverse("creator_admin:content_chatwidgetsettings_changelist"))
+        self.assertRedirects(
+            changelist,
+            reverse("creator_admin:content_chatwidgetsettings_change", args=[1]),
+        )
+
+        resp = self.client.post(
+            reverse("creator_admin:content_chatwidgetsettings_change", args=[1]),
+            {
+                "is_enabled": "on",
+                "default_theme": ChatWidgetSettings.Theme.TEAL,
+                "allow_theme_toggle": "on",
+                "launcher_size": ChatWidgetSettings.LauncherSize.SMALL,
+                "robot_animations": "on",
+                "title": "چت هوشمند سفارشی",
+                "subtitle_connecting": "در حال وصل شدن…",
+                "subtitle_waiting": "منتظر بمانید…",
+                "subtitle_agent_prefix": "اپراتور:",
+                "welcome_message": "خوش آمدید!",
+                "input_placeholder": "سوال خود را بنویسید",
+                "send_button_label": "بفرست",
+                "theme_toggle_label": "تم",
+                "guest_prompt": "لطفاً وارد شوید",
+                "contact_link_label": "تماس با ما",
+                "quick_replies": "سوال اول\nسوال دوم",
+                "bg_color": "#111827",
+                "header_bg_color": "#0F766E",
+                "header_text_color": "#FFFFFF",
+                "border_color": "#2DD4BF",
+                "accent_color": "#14B8A6",
+                "accent_text_color": "#042F2E",
+                "agent_bubble_bg_color": "#1E293B",
+                "agent_bubble_text_color": "#F8FAFC",
+                "chip_bg_color": "#134E4A",
+                "chip_text_color": "#CCFBF1",
+                "chip_border_color": "#5EEAD4",
+            },
+        )
+        self.assertEqual(resp.status_code, 302)
+        cfg = ChatWidgetSettings.load()
+        self.assertEqual(cfg.title, "چت هوشمند سفارشی")
+        self.assertEqual(cfg.default_theme, ChatWidgetSettings.Theme.TEAL)
+        self.assertEqual(cfg.launcher_px, 56)
+        self.assertEqual(cfg.quick_reply_list, ["سوال اول", "سوال دوم"])
+
+    def test_widget_renders_robot_avatar_and_cms_settings(self):
+        from content.models import ChatWidgetSettings
+
+        cfg = ChatWidgetSettings.load()
+        cfg.title = "دستیار اختصاصی کنفرانس"
+        cfg.default_theme = ChatWidgetSettings.Theme.TEAL
+        cfg.quick_replies = "پرسش تست اول\nپرسش تست دوم"
+        cfg.save()
+
+        self.client.force_login(self.student)
+        page = self.client.get(reverse("support:contact"))
+        self.assertContains(page, "bot-svg-element")
+        self.assertContains(page, "دستیار اختصاصی کنفرانس")
+        self.assertContains(page, "chat-theme-teal")
+        self.assertContains(page, "پرسش تست اول")
+        self.assertContains(page, "پرسش تست دوم")
+
+    def test_widget_hidden_when_disabled_in_cms(self):
+        from content.models import ChatWidgetSettings
+
+        cfg = ChatWidgetSettings.load()
+        cfg.is_enabled = False
+        cfg.save()
+
+        page = self.client.get(reverse("support:contact"))
+        self.assertNotContains(page, "support-chat-root")
+
+    def test_student_cannot_access_creator_chat_settings(self):
+        self.client.force_login(self.student)
+        resp = self.client.get(reverse("creator_admin:content_chatwidgetsettings_changelist"))
+        self.assertIn(resp.status_code, (302, 403))

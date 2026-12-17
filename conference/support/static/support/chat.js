@@ -1,4 +1,4 @@
-/* Floating live-chat widget for logged-in participants (WebSocket). */
+/* Floating live-chat widget with 3D robot avatar tracking & WebSocket client. */
 (function () {
     "use strict";
     var root = document.getElementById("support-chat-root");
@@ -7,15 +7,91 @@
     var launcher = document.getElementById("support-chat-launcher");
     var panel = document.getElementById("support-chat-panel");
     var closeBtn = document.getElementById("support-chat-close");
+    var themeToggleBtn = document.getElementById("support-chat-theme-toggle");
     var authenticated = root.dataset.authenticated === "1";
     var agentEl = document.getElementById("support-chat-agent");
+    var waitingText = root.dataset.waitingText || "در انتظار اتصال به اپراتور…";
+    var agentPrefix = root.dataset.agentPrefix || "پاسخگوی شما:";
+    var welcomeText = root.dataset.welcomeText || "سلام! چطور می‌توانیم کمکتان کنیم؟ پیام‌تان را بنویسید.";
+
+    // Restore user's chosen theme if they toggled it in this session.
+    var THEME_KEY = "support_chat_theme_override";
+    try {
+        var savedTheme = sessionStorage.getItem(THEME_KEY);
+        if (savedTheme === "teal") root.classList.add("chat-theme-teal");
+        else if (savedTheme === "icy") root.classList.remove("chat-theme-teal");
+    } catch (e) {}
+
+    if (themeToggleBtn) {
+        themeToggleBtn.addEventListener("click", function () {
+            var isTeal = root.classList.toggle("chat-theme-teal");
+            try { sessionStorage.setItem(THEME_KEY, isTeal ? "teal" : "icy"); } catch (e) {}
+        });
+    }
+
+    // Touch wave feedback on the robot avatar.
+    launcher.addEventListener("touchstart", function () {
+        launcher.classList.add("is-waving");
+    }, { passive: true });
+    launcher.addEventListener("touchend", function () {
+        setTimeout(function () { launcher.classList.remove("is-waving"); }, 1200);
+    }, { passive: true });
+
+    // Robot head & eye mouse/touch tracking.
+    if (root.dataset.animations !== "0") {
+        (function initRobotTracker() {
+            var targetX = 0, targetY = 0, currX = 0, currY = 0;
+            function onMove(x, y) {
+                var svg = document.getElementById("bot-svg-element");
+                if (!svg) return;
+                var rect = svg.getBoundingClientRect();
+                if (!rect.width || !rect.height) return;
+                var cx = rect.left + rect.width / 2;
+                var cy = rect.top + rect.height / 2;
+                targetX = Math.tanh((x - cx) / 210);
+                targetY = Math.tanh((y - cy) / 210);
+            }
+            function tick() {
+                currX += (targetX - currX) * 0.18;
+                currY += (targetY - currY) * 0.18;
+                var head = document.getElementById("bot-head-tracker");
+                var eyes = document.getElementById("bot-eyes-tracker");
+                var pupils = document.getElementById("bot-pupils-tracker");
+                if (head) {
+                    head.setAttribute(
+                        "transform",
+                        "translate(" + (currX * 6).toFixed(2) + ", " + (currY * 5).toFixed(2) + ") rotate(" + (currX * 8).toFixed(2) + ", 100, 76)"
+                    );
+                }
+                if (eyes) {
+                    eyes.setAttribute(
+                        "transform",
+                        "translate(" + (currX * 8.5).toFixed(2) + ", " + (currY * 6.5).toFixed(2) + ")"
+                    );
+                }
+                if (pupils) {
+                    pupils.setAttribute(
+                        "transform",
+                        "translate(" + (currX * 2.8).toFixed(2) + ", " + (currY * 2.8).toFixed(2) + ")"
+                    );
+                }
+                requestAnimationFrame(tick);
+            }
+            window.addEventListener("mousemove", function (e) { onMove(e.clientX, e.clientY); }, { passive: true });
+            window.addEventListener("touchmove", function (e) {
+                if (e.touches && e.touches[0]) onMove(e.touches[0].clientX, e.touches[0].clientY);
+            }, { passive: true });
+            document.addEventListener("mouseleave", function () { targetX = 0; targetY = 0; });
+            requestAnimationFrame(tick);
+        })();
+    }
 
     function setAgent(agent) {
         if (!agentEl) return;
         if (agent && agent.name) {
-            agentEl.textContent = "پاسخگوی شما: " + agent.name;
+            agentEl.textContent = agentPrefix + " " + agent.name;
         } else {
-            agentEl.textContent = "در انتظار اتصال به اپراتور…";
+            agentEl.textContent = waitingText;
         }
     }
 
@@ -41,10 +117,8 @@
     var submitBtn = form.querySelector("button[type=submit]");
 
     var ws = null;
-    var wsOpen = false;
     var started = false;
     var closedByServer = false;
-    var reconnectTimer = null;
     var pingTimer = null;
 
     function showNotice(text) {
@@ -86,7 +160,6 @@
         closedByServer = true;
         submitBtn.disabled = true;
         input.disabled = true;
-        closedByServer = true;
     }
 
     function connect() {
@@ -94,7 +167,6 @@
         var scheme = window.location.protocol === "https:" ? "wss" : "ws";
         ws = new WebSocket(scheme + "://" + window.location.host + "/ws/support/chat/");
         ws.onopen = function () {
-            wsOpen = true;
             showNotice("");
             clearInterval(pingTimer);
             pingTimer = setInterval(function () {
@@ -119,7 +191,6 @@
             }
         };
         ws.onclose = function (evt) {
-            wsOpen = false;
             clearInterval(pingTimer);
             ws = null;
             if (evt.code === 4401 || evt.code === 4403) {
@@ -128,7 +199,7 @@
                 return;
             }
             if (!closedByServer && panel && !panel.hasAttribute("hidden")) {
-                reconnectTimer = setTimeout(connect, 3000);
+                setTimeout(connect, 3000);
             }
         };
     }
@@ -146,7 +217,7 @@
                 setAgent(data.agent);
                 (data.messages || []).forEach(appendBubble);
                 if (!data.messages || data.messages.length === 0) {
-                    appendSystem("سلام! چطور می‌توانیم کمکتان کنیم؟ پیام‌تان را بنویسید.");
+                    appendSystem(welcomeText);
                 }
             })
             .catch(function () {});
@@ -159,25 +230,36 @@
         connect();
     }
 
+    function sendText(text) {
+        var cleaned = (text || "").trim();
+        if (!cleaned || closedByServer) return false;
+        if (!ws || ws.readyState !== WebSocket.OPEN) {
+            showNotice("اتصال برقرار نیست؛ کمی بعد دوباره تلاش کنید.");
+            connect();
+            return false;
+        }
+        showNotice("");
+        ws.send(JSON.stringify({ type: "message", body: cleaned }));
+        return true;
+    }
+
     launcher.addEventListener("click", function () {
         if (!panel.hasAttribute("hidden")) start();
     });
 
-    // Also open when a user with an unread? keep simple: connect only when opened.
+    root.querySelectorAll(".support-chat-chip").forEach(function (chip) {
+        chip.addEventListener("click", function () {
+            var q = chip.dataset.question || chip.textContent;
+            if (sendText(q)) input.focus();
+        });
+    });
 
     form.addEventListener("submit", function (evt) {
         evt.preventDefault();
-        var text = input.value.trim();
-        if (!text || closedByServer) return;
-        if (!ws || ws.readyState !== WebSocket.OPEN) {
-            showNotice("اتصال برقرار نیست؛ کمی بعد دوباره تلاش کنید.");
-            connect();
-            return;
+        if (sendText(input.value)) {
+            input.value = "";
+            input.focus();
         }
-        showNotice("");
-        ws.send(JSON.stringify({ type: "message", body: text }));
-        input.value = "";
-        input.focus();
     });
 
     input.addEventListener("keydown", function (evt) {

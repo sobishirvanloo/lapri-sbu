@@ -12,6 +12,7 @@ from django.utils.html import format_html
 from admin_sites import creator_admin_site, student_admin_site
 from audit.admin_mixins import AuditAdminMixin, CsvExportMixin
 from content.models import (
+    ChatWidgetSettings,
     ImportantDate,
     Page,
     ProgramBlock,
@@ -479,3 +480,90 @@ class TextGroupAdmin(AuditAdminMixin, admin.ModelAdmin):
 
 # Register the singleton after the class so ``admin.site`` sees it once.
 creator_admin_site.register(SiteSettings, SiteSettingsAdmin)
+
+
+class ChatWidgetSettingsForm(forms.ModelForm):
+    class Meta:
+        model = ChatWidgetSettings
+        fields = "__all__"
+        widgets = {
+            "bg_color": forms.TextInput(attrs={"type": "color", "style": "width:64px;height:36px;padding:2px"}),
+            "header_bg_color": forms.TextInput(attrs={"type": "color", "style": "width:64px;height:36px;padding:2px"}),
+            "header_text_color": forms.TextInput(attrs={"type": "color", "style": "width:64px;height:36px;padding:2px"}),
+            "border_color": forms.TextInput(attrs={"type": "color", "style": "width:64px;height:36px;padding:2px"}),
+            "accent_color": forms.TextInput(attrs={"type": "color", "style": "width:64px;height:36px;padding:2px"}),
+            "accent_text_color": forms.TextInput(attrs={"type": "color", "style": "width:64px;height:36px;padding:2px"}),
+            "agent_bubble_bg_color": forms.TextInput(attrs={"type": "color", "style": "width:64px;height:36px;padding:2px"}),
+            "agent_bubble_text_color": forms.TextInput(attrs={"type": "color", "style": "width:64px;height:36px;padding:2px"}),
+            "chip_bg_color": forms.TextInput(attrs={"type": "color", "style": "width:64px;height:36px;padding:2px"}),
+            "chip_text_color": forms.TextInput(attrs={"type": "color", "style": "width:64px;height:36px;padding:2px"}),
+            "chip_border_color": forms.TextInput(attrs={"type": "color", "style": "width:64px;height:36px;padding:2px"}),
+        }
+
+
+@admin.register(ChatWidgetSettings, site=creator_admin_site)
+class ChatWidgetSettingsAdmin(AuditAdminMixin, admin.ModelAdmin):
+    form = ChatWidgetSettingsForm
+    fieldsets = (
+        (
+            "وضعیت و ظاهر آواتار",
+            {
+                "fields": (
+                    "is_enabled",
+                    "default_theme",
+                    "allow_theme_toggle",
+                    "launcher_size",
+                    "robot_animations",
+                )
+            },
+        ),
+        (
+            "متن‌ها و پیام‌های صفحه چت",
+            {
+                "fields": (
+                    "title",
+                    "subtitle_connecting",
+                    "subtitle_waiting",
+                    "subtitle_agent_prefix",
+                    "welcome_message",
+                    "input_placeholder",
+                    "send_button_label",
+                    "theme_toggle_label",
+                    "guest_prompt",
+                    "contact_link_label",
+                    "quick_replies",
+                )
+            },
+        ),
+        (
+            "پالت رنگی پوستهٔ پیش‌فرض",
+            {
+                "fields": (
+                    "bg_color",
+                    "header_bg_color",
+                    "header_text_color",
+                    "border_color",
+                    "accent_color",
+                    "accent_text_color",
+                    "agent_bubble_bg_color",
+                    "agent_bubble_text_color",
+                    "chip_bg_color",
+                    "chip_text_color",
+                    "chip_border_color",
+                )
+            },
+        ),
+    )
+    readonly_fields = ("updated_at",)
+
+    def has_add_permission(self, request):
+        return not ChatWidgetSettings.objects.exists() and super().has_add_permission(request)
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    def changelist_view(self, request, extra_context=None):
+        obj = ChatWidgetSettings.load()
+        from django.shortcuts import redirect
+
+        return redirect(reverse("creator_admin:content_chatwidgetsettings_change", args=[obj.pk]))

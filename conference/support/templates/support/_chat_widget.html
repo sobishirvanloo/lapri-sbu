@@ -1,18 +1,20 @@
 {% load static %}
-<link rel="stylesheet" href="{% static 'support/chat.css' %}?v=1">
+{% if chat_settings.is_enabled|default_if_none:True %}
+<link rel="stylesheet" href="{% static 'support/chat.css' %}?v=2">
 <div id="support-chat-root"
      dir="rtl"
+     class="{% if chat_settings.default_theme == 'teal' %}chat-theme-teal {% endif %}{% if not chat_settings.robot_animations %}animations-paused{% endif %}"
+     style="--chat-bg: {{ chat_settings.bg_color|default:'#F8FAFC' }}; --chat-header-bg: {{ chat_settings.header_bg_color|default:'#0369A1' }}; --chat-header-text: {{ chat_settings.header_text_color|default:'#FFFFFF' }}; --chat-border: {{ chat_settings.border_color|default:'#38BDF8' }}; --accent-primary: {{ chat_settings.accent_color|default:'#0284C7' }}; --accent-text: {{ chat_settings.accent_text_color|default:'#FFFFFF' }}; --chat-bot-bubble: {{ chat_settings.agent_bubble_bg_color|default:'#E2E8F0' }}; --chat-bot-text: {{ chat_settings.agent_bubble_text_color|default:'#0F172A' }}; --chat-chip-bg: {{ chat_settings.chip_bg_color|default:'#E0F2FE' }}; --chat-chip-text: {{ chat_settings.chip_text_color|default:'#0369A1' }}; --chat-chip-border: {{ chat_settings.chip_border_color|default:'#7DD3FC' }}; --chat-launcher-size: {{ chat_settings.launcher_px|default:64 }}px;"
      data-authenticated="{% if request.user.is_authenticated %}1{% else %}0{% endif %}"
      data-history-url="{% url 'support:chat_history' %}"
-     data-contact-url="{% url 'support:contact' %}">
-    <button type="button" id="support-chat-launcher" aria-label="گفت‌وگوی آنلاین با پشتیبانی" aria-expanded="false">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"/>
-        </svg>
-        <span class="support-chat-launcher-dot" aria-hidden="true"></span>
-    </button>
+     data-contact-url="{% url 'support:contact' %}"
+     data-default-theme="{{ chat_settings.default_theme|default:'icy' }}"
+     data-animations="{% if chat_settings.robot_animations %}1{% else %}0{% endif %}"
+     data-waiting-text="{{ chat_settings.subtitle_waiting|default:'در انتظار اتصال به اپراتور…' }}"
+     data-agent-prefix="{{ chat_settings.subtitle_agent_prefix|default:'پاسخگوی شما:' }}"
+     data-welcome-text="{{ chat_settings.welcome_message|default:'سلام! چطور می‌توانیم کمکتان کنیم؟ پیام‌تان را بنویسید.' }}">
 
-    <section id="support-chat-panel" hidden aria-label="گفت‌وگوی آنلاین پشتیبانی">
+    <section id="support-chat-panel" hidden aria-label="{{ chat_settings.title|default:'پشتیبانی آنلاین همایش' }}">
         <header class="support-chat-header">
             <div class="support-chat-title">
                 <span class="support-chat-avatar" aria-hidden="true">
@@ -21,33 +23,120 @@
                     </svg>
                 </span>
                 <div>
-                    <strong>پشتیبانی آنلاین همایش</strong>
-                    <span id="support-chat-agent" class="support-chat-agent">در حال اتصال…</span>
+                    <strong>{{ chat_settings.title|default:'پشتیبانی آنلاین همایش' }}</strong>
+                    <span id="support-chat-agent" class="support-chat-agent">{{ chat_settings.subtitle_connecting|default:'در حال اتصال…' }}</span>
                 </div>
             </div>
-            <button type="button" id="support-chat-close" aria-label="بستن پنجره چت">✕</button>
+            <div class="support-chat-actions">
+                {% if chat_settings.allow_theme_toggle|default_if_none:True %}
+                <button type="button" id="support-chat-theme-toggle" title="تغییر تم رنگی چت">{{ chat_settings.theme_toggle_label|default:'تغییر رنگ' }}</button>
+                {% endif %}
+                <button type="button" id="support-chat-close" aria-label="بستن پنجره چت">✕</button>
+            </div>
         </header>
 
         {% if not request.user.is_authenticated %}
             <div class="support-chat-guest">
-                <p>برای گفت‌وگوی آنلاین با پشتیبانی، ابتدا وارد حساب کاربری خود شوید.</p>
+                <p>{{ chat_settings.guest_prompt|default:'برای گفت‌وگوی آنلاین با پشتیبانی، ابتدا وارد حساب کاربری خود شوید.' }}</p>
                 <div class="support-chat-guest-links">
                     <a href="{% url 'student:login' %}?next={{ request.path|urlencode }}">ورود دانشجویان</a>
                     <a href="{% url 'professor:login' %}?next={{ request.path|urlencode }}">ورود اساتید</a>
                     <a href="{% url 'reviewer:login' %}?next={{ request.path|urlencode }}">ورود داوران</a>
                 </div>
-                <a class="support-chat-contact-link" href="{% url 'support:contact' %}">صفحه ارتباط با ما و ثبت تیکت</a>
+                <a class="support-chat-contact-link" href="{% url 'support:contact' %}">{{ chat_settings.contact_link_label|default:'صفحه ارتباط با ما و ثبت تیکت' }}</a>
             </div>
         {% else %}
             <div id="support-chat-messages" class="support-chat-messages" aria-live="polite"></div>
             <p id="support-chat-notice" class="support-chat-notice" hidden></p>
+            {% if chat_settings.quick_reply_list %}
+            <div class="support-chat-chips" aria-label="سوالات سریع">
+                {% for q in chat_settings.quick_reply_list %}
+                <button type="button" class="support-chat-chip" data-question="{{ q }}">{{ q }}</button>
+                {% endfor %}
+            </div>
+            {% endif %}
             <form id="support-chat-form" class="support-chat-form" autocomplete="off">
-                <input type="text" id="support-chat-input" maxlength="2000" placeholder="پیام خود را بنویسید…" aria-label="متن پیام" />
-                <button type="submit">ارسال</button>
+                <input type="text" id="support-chat-input" maxlength="2000" placeholder="{{ chat_settings.input_placeholder|default:'پیام خود را بنویسید…' }}" aria-label="متن پیام" />
+                <button type="submit">{{ chat_settings.send_button_label|default:'ارسال' }}</button>
             </form>
         {% endif %}
     </section>
+
+    <button type="button"
+            id="support-chat-launcher"
+            class="robot-bot-button"
+            aria-label="باز کردن {{ chat_settings.title|default:'دستیار پشتیبانی' }}"
+            aria-expanded="false">
+        <svg id="bot-svg-element" viewBox="0 0 200 200" aria-hidden="true">
+            <defs>
+                <radialGradient id="botWhite3D" cx="38%" cy="30%" r="68%">
+                    <stop offset="0%" stop-color="#FFFFFF"/>
+                    <stop offset="65%" stop-color="#E2E8F0"/>
+                    <stop offset="100%" stop-color="#94A3B8"/>
+                </radialGradient>
+                <linearGradient id="botCyan3D" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#22D3EE"/>
+                    <stop offset="55%" stop-color="#06B6D4"/>
+                    <stop offset="100%" stop-color="#0284C7"/>
+                </linearGradient>
+                <radialGradient id="botVisor3D" cx="45%" cy="35%" r="65%">
+                    <stop offset="0%" stop-color="#0369A1"/>
+                    <stop offset="55%" stop-color="#001D3D"/>
+                    <stop offset="100%" stop-color="#000814"/>
+                </radialGradient>
+                <filter id="eyeNeonGlow" x="-30%" y="-30%" width="160%" height="160%">
+                    <feGaussianBlur stdDeviation="2.8" result="blur"/>
+                    <feMerge>
+                        <feMergeNode in="blur"/>
+                        <feMergeNode in="SourceGraphic"/>
+                    </feMerge>
+                </filter>
+            </defs>
+            <ellipse class="bot-shadow-ellipse" cx="100" cy="186" rx="34" ry="7" fill="#38BDF8"/>
+            <g class="bot-float-group">
+                <path d="M64 114 C46 122, 42 144, 54 150 C64 154, 72 138, 72 124 Z" fill="url(#botWhite3D)"/>
+                <g class="bot-waving-arm">
+                    <path d="M134 116 C148 100, 168 96, 172 108 C176 120, 156 134, 136 128 Z" fill="url(#botWhite3D)"/>
+                </g>
+                <path d="M68 112 C68 104, 132 104, 132 112 C134 146, 118 172, 100 172 C82 172, 66 146, 68 112 Z" fill="url(#botWhite3D)"/>
+                <path d="M71 136 Q100 144 129 136" fill="none" stroke="#001D3D" stroke-width="3" stroke-linecap="round"/>
+                <path d="M84 126 C84 122, 116 122, 116 126 C116 142, 107 154, 100 156 C93 154, 84 142, 84 126 Z" fill="url(#botCyan3D)"/>
+                <g id="bot-head-tracker">
+                    <path d="M84 36 C84 28, 116 28, 116 36 L119 44 L81 44 Z" fill="url(#botWhite3D)"/>
+                    <rect x="42" y="64" width="16" height="28" rx="8" fill="url(#botWhite3D)"/>
+                    <ellipse cx="44" cy="78" rx="3.5" ry="7" fill="#001D3D"/>
+                    <path d="M47 66 L49 44 C49 41, 56 41, 56 44 L56 64 Z" fill="url(#botCyan3D)"/>
+                    <rect x="142" y="64" width="16" height="28" rx="8" fill="url(#botWhite3D)"/>
+                    <ellipse cx="156" cy="78" rx="3.5" ry="7" fill="#001D3D"/>
+                    <path d="M144 64 L144 44 C144 41, 151 41, 151 44 L153 66 Z" fill="url(#botCyan3D)"/>
+                    <rect x="52" y="40" width="96" height="72" rx="36" fill="url(#botWhite3D)"/>
+                    <rect x="64" y="52" width="72" height="48" rx="24" fill="url(#botVisor3D)" stroke="#38BDF8" stroke-width="2"/>
+                    <path d="M98 56 C114 56, 128 62, 130 72 C118 68, 106 68, 96 66 C92 65, 92 56, 98 56 Z" fill="#FFFFFF" opacity="0.2"/>
+                    <g id="bot-eyes-tracker">
+                        <g class="bot-eyes-open">
+                            <g class="bot-eyes-blink" filter="url(#eyeNeonGlow)">
+                                <ellipse cx="85" cy="76" rx="7.5" ry="9.5" fill="#FFFFFF"/>
+                                <ellipse cx="115" cy="76" rx="7.5" ry="9.5" fill="#FFFFFF"/>
+                                <g id="bot-pupils-tracker">
+                                    <circle cx="85" cy="76" r="4.2" fill="#0284C7"/>
+                                    <circle cx="83.5" cy="74" r="1.6" fill="#FFFFFF"/>
+                                    <circle cx="115" cy="76" r="4.2" fill="#0284C7"/>
+                                    <circle cx="113.5" cy="74" r="1.6" fill="#FFFFFF"/>
+                                </g>
+                            </g>
+                        </g>
+                        <g class="bot-eyes-happy" filter="url(#eyeNeonGlow)">
+                            <path d="M77 79 Q85 68 93 79" fill="none" stroke="#FFFFFF" stroke-width="4.5" stroke-linecap="round"/>
+                            <path d="M107 79 Q115 68 123 79" fill="none" stroke="#FFFFFF" stroke-width="4.5" stroke-linecap="round"/>
+                            <ellipse cx="74" cy="85" rx="4" ry="2.2" fill="#38BDF8" opacity="0.75"/>
+                            <ellipse cx="126" cy="85" rx="4" ry="2.2" fill="#38BDF8" opacity="0.75"/>
+                        </g>
+                    </g>
+                </g>
+            </g>
+        </svg>
+        <span class="support-chat-launcher-dot" aria-hidden="true"></span>
+    </button>
 </div>
-{% if request.user.is_authenticated %}
-<script src="{% static 'support/chat.js' %}?v=1" defer></script>
+<script src="{% static 'support/chat.js' %}?v=2" defer></script>
 {% endif %}
