@@ -21,6 +21,8 @@ class LandingTests(TestCase):
         self.assertNotContains(page, 'type="password"')
         self.assertNotContains(page, 'cdn.tailwindcss.com')
         self.assertContains(page, 'https://www.google.com/maps/embed')
+        self.assertContains(page, 'سبحان شیروانلو')
+        self.assertContains(page, 'sobi.shirvanloo@gmail.com')
 
     def test_only_public_people_pages(self):
         person = Page.objects.create(title='گروه علمی', slug='committee', is_published=False, show_in_nav=True)

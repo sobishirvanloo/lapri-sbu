@@ -307,6 +307,8 @@ textarea { min-height: 90px; resize: vertical; }
     padding: 16px 0;
     text-align: center;
 }
+.footer-credit { margin: 6px 0 0; }
+.footer-heart { color: #ef4444; }
 
 @media (max-width: 720px) {
     .info-grid { grid-template-columns: 1fr; }

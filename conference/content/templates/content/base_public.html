@@ -7,7 +7,7 @@
     <meta name="theme-color" content="#001d3d">
     <title>{% block title %}{{ site_settings.site_title }}{% endblock %}</title>
     <link rel="icon" type="image/png" href="/assets/img/favicon.png">
-    <link rel="stylesheet" href="/assets/css/conference.css?v=9">
+    <link rel="stylesheet" href="/assets/css/conference.css?v=10">
     <script defer src="/assets/js/conference.js?v=4"></script>
     {% block extra_head %}{% endblock %}
 </head>
@@ -38,10 +38,41 @@
 </header>
 {% block banner %}{% endblock %}
 <main id="main">{% block content %}{% endblock %}</main>
-<footer><div class="wrap">
-    {% if site_copy.public_chrome.footer_top %}<a class="link" href="#top">{{ site_copy.public_chrome.footer_top }}</a>{% endif %}
-    {% if site_copy.public_chrome.footer_portals %}<a class="link" href="#portals">{{ site_copy.public_chrome.footer_portals }}</a>{% endif %}
-    <p>{{ site_settings.footer_note }}</p>
+<footer><div class="wrap footer-shell">
+    <div class="footer-grid">
+        <div class="footer-col">
+            <strong class="footer-title">{{ site_settings.site_title }}</strong>
+            {% if site_settings.footer_organizer %}<p>{{ site_settings.footer_organizer }}</p>{% endif %}
+            {% if site_settings.venue %}<p>محل برگزاری: {{ site_settings.venue }}</p>{% endif %}
+            {% if site_settings.event_date_text %}<p>زمان برگزاری: {{ site_settings.event_date_text }}</p>{% endif %}
+            {% if site_settings.footer_note %}<p class="footer-note">{{ site_settings.footer_note }}</p>{% endif %}
+        </div>
+        <div class="footer-col">
+            <strong class="footer-heading">دسترسی سریع</strong>
+            <div class="footer-links">
+                {% if site_copy.public_chrome.footer_top %}<a class="link" href="#top">{{ site_copy.public_chrome.footer_top }}</a>{% endif %}
+                <a class="link" href="{{ prefix }}#program">برنامه کنفرانس</a>
+                <a class="link" href="{{ prefix }}#dates">تاریخ‌های مهم</a>
+                <a class="link" href="{{ prefix }}#about">درباره کنفرانس</a>
+                <a class="link" href="{{ prefix }}#topics">محورهای علمی</a>
+                <a class="link" href="{% url 'content:yalda' %}">یلدای کوانتومی</a>
+                <a class="link" href="{% url 'support:contact' %}">ارتباط با ما و تیکت</a>
+            </div>
+        </div>
+        <div class="footer-col">
+            <strong class="footer-heading">دبیرخانه و تماس</strong>
+            {% if site_settings.footer_text %}<p>{{ site_settings.footer_text }}</p>{% endif %}
+            {% if site_settings.contact_email %}<p><a class="link" dir="ltr" href="mailto:{{ site_settings.contact_email }}">{{ site_settings.contact_email }}</a></p>{% endif %}
+            {% if site_settings.contact_phone %}<p><a class="link" dir="ltr" href="tel:{{ site_settings.contact_phone }}">{{ site_settings.contact_phone }}</a></p>{% endif %}
+        </div>
+    </div>
+    <div class="footer-bottom">
+        {% if site_settings.footer_copyright %}<p class="footer-copyright">{{ site_settings.footer_copyright }}</p>{% endif %}
+        <div class="footer-credit">
+            <span>ساخته شده با <span class="footer-heart" aria-label="عشق">♥</span> توسط <strong>سبحان شیروانلو</strong></span>
+            <a dir="ltr" href="mailto:sobi.shirvanloo@gmail.com">sobi.shirvanloo@gmail.com</a>
+        </div>
+    </div>
 </div></footer>
 {% include 'support/_chat_widget.html' %}
 </body>

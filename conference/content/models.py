@@ -245,6 +245,18 @@ class SiteSettings(Illustrated):
         default="این صفحه در حال تکمیل است و اطلاعات تکمیلی به‌تدریج منتشر می‌شود.",
         verbose_name="یادداشت پانوشت",
     )
+    footer_organizer = models.CharField(
+        max_length=250,
+        blank=True,
+        default="برگزارکننده: پژوهشکده لیزر و پلاسما، دانشگاه شهید بهشتی",
+        verbose_name="برگزارکننده در پانوشت",
+    )
+    footer_copyright = models.CharField(
+        max_length=250,
+        blank=True,
+        default="© ۱۴۰۵ تمامی حقوق برای دبیرخانهٔ کنفرانس محفوظ است.",
+        verbose_name="متن کپی‌رایت کنفرانس در پانوشت",
+    )
     contact_email = models.EmailField(blank=True, verbose_name="ایمیل تماس")
     contact_phone = models.CharField(max_length=50, blank=True, verbose_name="تلفن تماس")
 

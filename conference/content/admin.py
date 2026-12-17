@@ -214,7 +214,9 @@ class SiteSettingsAdmin(AuditAdminMixin, admin.ModelAdmin):
             {
                 "fields": (
                     "footer_text",
+                    "footer_organizer",
                     "footer_note",
+                    "footer_copyright",
                     "contact_email",
                     "contact_phone",
                 )
