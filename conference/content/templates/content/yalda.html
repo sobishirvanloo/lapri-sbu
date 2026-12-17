@@ -3,7 +3,7 @@
 {% block extra_head %}
 <link rel="stylesheet" href="/assets/css/yalda-utilities.css">
 <link rel="stylesheet" href="/assets/css/yalda.css?v=5">
-<script defer src="/assets/js/yalda.js?v=4"></script>
+<script defer src="/assets/js/yalda.js?v=5"></script>
 {% endblock %}
 {% block content %}
 <div id="yalda" dir="rtl">
@@ -103,11 +103,19 @@
             {% endif %}
 
             {% if not section.is_locked %}
-            <div class="pt-2">
-              <a href="{% url 'content:yalda_chess' %}" target="_blank" rel="noopener" class="px-8 py-4 rounded-2xl bg-[#10B981] hover:bg-emerald-400 text-[#000814] text-xs sm:text-sm font-extrabold shadow-xl transition inline-flex items-center gap-3 cursor-pointer">
+            <div class="pt-2 space-y-3">
+              <a href="{% url 'content:yalda_chess' %}" target="_blank" rel="noopener"
+                 {% if not user.is_authenticated or not user.is_active %}data-login-alert="لطفاً ابتدا در سایت لاگین کنید."{% endif %}
+                 class="px-8 py-4 rounded-2xl bg-[#10B981] hover:bg-emerald-400 text-[#000814] text-xs sm:text-sm font-extrabold shadow-xl transition inline-flex items-center gap-3 cursor-pointer">
                 <span>{{ section.words.cta }}</span>
                 <span class="text-base">←</span>
               </a>
+              {% if not user.is_authenticated or not user.is_active %}
+              <div class="pt-1">
+                {% if section.words.login_prompt %}<p class="text-xs text-slate-300 mb-3">{{ section.words.login_prompt }}</p>{% endif %}
+                {% include 'content/yalda_login.html' %}
+              </div>
+              {% endif %}
             </div>
             {% endif %}
           </div>
@@ -122,7 +130,7 @@
             {% endif %}
 
             <!-- پیش‌نمایش هزارتوی اپتوژنتیک (موش و اپراتور آزمایشگاه) -->
-            <div class="opto-landing-preview">
+            <div class="opto-landing-preview"{% if not user.is_authenticated or not user.is_active %} data-login-alert="لطفاً ابتدا در سایت لاگین کنید."{% endif %}>
               <div class="opto-landing-head">
                 <span class="opto-landing-badge">هزارتوی اپتوژنتیک</span>
                 <img src="/assets/img/game_operator_stylized.png" alt="اپراتور آزمایشگاه" class="opto-landing-op">

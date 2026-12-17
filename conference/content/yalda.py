@@ -9,6 +9,7 @@ from types import SimpleNamespace
 from django import forms
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.core import signing
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.files.base import ContentFile
 from django.core.paginator import Paginator
@@ -167,7 +168,8 @@ def _decorate(section, user, copy):
         if not leaders:
             for rank, work in enumerate(_works([section]).filter(score__gt=0)[:3], 1):
                 leaders[rank] = SimpleNamespace(rank=rank, name=work.display_name,
-                                               detail=f'{work.title} — {work.score} رأی', background='')
+                                               detail=f'{work.title} — {work.score} رأی',
+                                               background='', avatar_url=_leader_avatar_url(work.user))
     elif section.key == 'chess' and not leaders:
         for rank, rec in enumerate(OptoMazeScore.objects.select_related('user').filter(total_score__gt=0)[:3], 1):
             full_name = rec.user.get_full_name().strip() or rec.user.username
@@ -176,8 +178,9 @@ def _decorate(section, user, copy):
                 name=full_name,
                 detail=f'{rec.total_score} امتیاز · مرحله {rec.max_level}',
                 background='',
+                avatar_url=_leader_avatar_url(rec.user),
             )
-    section.leaders = [leaders.get(i) or SimpleNamespace(rank=i, name='', detail='', background='')
+    section.leaders = [leaders.get(i) or SimpleNamespace(rank=i, name='', detail='', background='', avatar_url='')
                        for i in range(1, 4)]
     return section
 
@@ -537,6 +540,54 @@ def vote(request, key, pk):
     return redirect('content:yalda_work', key, pk)
 
 
+LEADER_AVATAR_SALT = 'quantum-yalda-leader-avatar'
+
+
+def _leader_avatar_url(user):
+    if not user or not user.is_active or not getattr(user, 'avatar', None):
+        return ''
+    token = signing.dumps(user.pk, salt=LEADER_AVATAR_SALT)
+    return reverse('content:yalda_leader_avatar', args=[token])
+
+
+def _top3_winner_user_ids():
+    if not published_yalda_event().exists():
+        return set()
+    pks = set()
+    sections = list(published_yalda_sections())
+    for sec in sections:
+        if sec.key in PHOTO_KEYS:
+            for work in _works([sec]).filter(score__gt=0)[:3]:
+                pks.add(work.user_id)
+        elif sec.key == 'chess':
+            for uid in OptoMazeScore.objects.filter(total_score__gt=0).values_list('user_id', flat=True)[:3]:
+                pks.add(uid)
+    return pks
+
+
+@never_cache
+@require_http_methods(['GET', 'HEAD'])
+def leader_avatar(request, token):
+    """Serve sanitized WebP profile avatars strictly for current Top 3 winners."""
+    try:
+        user_pk = signing.loads(token, salt=LEADER_AVATAR_SALT)
+    except signing.BadSignature as exc:
+        raise Http404 from exc
+    if user_pk not in _top3_winner_user_ids():
+        raise Http404
+    actor = get_object_or_404(User, pk=user_pk, is_active=True)
+    if not actor.avatar:
+        raise Http404
+    try:
+        stream = actor.avatar.open('rb')
+    except (OSError, ValueError) as exc:
+        raise Http404 from exc
+    response = FileResponse(stream, content_type='image/webp', filename='avatar.webp')
+    response['X-Content-Type-Options'] = 'nosniff'
+    response['Content-Security-Policy'] = "default-src 'none'; sandbox"
+    return response
+
+
 def _maze_leaderboard_data(user=None):
     rows = list(OptoMazeScore.objects.select_related('user').filter(total_score__gt=0)[:100])
     board = []
@@ -550,6 +601,7 @@ def _maze_leaderboard_data(user=None):
             'total_score': rec.total_score,
             'max_level': rec.max_level,
             'best_time_s': round(rec.best_time_ms / 1000.0, 1) if rec.best_time_ms else 0,
+            'avatar_url': _leader_avatar_url(rec.user) if idx <= 3 else '',
         }
         board.append(item)
         if user and user.is_authenticated and rec.user_id == user.pk:

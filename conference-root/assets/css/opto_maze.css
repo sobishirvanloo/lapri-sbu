@@ -752,9 +752,116 @@
     text-align: center;
 }
 
-.opto-podium-medal { font-size: 24px; margin-bottom: 4px; }
+.opto-podium-top {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 8px;
+}
+
+.opto-podium-avatar {
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    overflow: hidden;
+    background: linear-gradient(135deg, #0284c7, #003566);
+    border: 2px solid #38bdf8;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #ffffff;
+    font-size: 18px;
+    font-weight: 800;
+}
+
+.opto-podium-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.opto-podium-medal {
+    position: absolute;
+    bottom: -4px;
+    right: -6px;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    font-weight: 900;
+    line-height: 1;
+    border: 2px solid #000814;
+    background: #ffd60a;
+    color: #000814;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.5);
+}
+
+.opto-podium-medal.rank-1 { background: #ffd60a; color: #000814; }
+.opto-podium-medal.rank-2 { background: #e2e8f0; color: #000814; }
+.opto-podium-medal.rank-3 { background: #ff4d6d; color: #ffffff; }
+
 .opto-podium-name { font-size: 13px; font-weight: 800; color: #ffffff; }
 .opto-podium-score { font-size: 11.5px; font-weight: 700; color: #ffd60a; margin-top: 4px; }
+
+/* Login-required overlay on unauthenticated visits */
+#view-chess .opto-stage--locked {
+    position: relative;
+    overflow: clip;
+}
+
+#view-chess .opto-login-blur {
+    filter: blur(7px);
+    opacity: 0.42;
+    pointer-events: none;
+    user-select: none;
+}
+
+#yalda #view-chess .opto-login-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 20;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding: clamp(32px, 6vh, 72px) 20px 24px;
+    background: rgba(0, 8, 20, 0.58);
+    backdrop-filter: blur(4px);
+}
+
+#yalda #view-chess .opto-login-card {
+    position: sticky;
+    top: 96px;
+    max-width: 470px;
+    width: 100%;
+    border-radius: 24px;
+    background: rgba(0, 29, 61, 0.96);
+    border: 2px solid #ffd60a;
+    padding: 26px 24px;
+    text-align: center;
+    color: #f8fafc;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+}
+
+#yalda #view-chess .opto-login-icon {
+    width: 58px;
+    height: 58px;
+    margin: 0 auto 14px;
+    border-radius: 18px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(255, 214, 10, 0.14);
+    border: 1.5px solid rgba(255, 214, 10, 0.55);
+    color: #ffd60a;
+}
+#yalda #view-chess .opto-login-card h3 { margin: 0 0 8px; font-size: 18px; font-weight: 800; color: #ffd60a; }
+#yalda #view-chess .opto-login-card p { margin: 0 0 18px; font-size: 13px; line-height: 1.85; color: #cbd5e1; }
+#yalda #view-chess .opto-login-card .yalda-login-box { justify-content: center; }
 
 .opto-board-scroll {
     width: 100%;

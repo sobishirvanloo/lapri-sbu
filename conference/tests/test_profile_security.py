@@ -3,13 +3,15 @@ from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from django.core import signing
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from PIL import Image
 
 from accounts.models import User
 from audit.models import AuditLog
-from content.yalda_models import OptoMazeScore
+from content.models import YaldaSection
+from content.yalda_models import OptoMazeScore, YaldaEntry, YaldaVote
 from tests.helpers import make_user, seed
 
 
@@ -177,3 +179,85 @@ class HeaderProfileAvatarSecurityTests(TestCase):
         profile = self.client.get("/profile/")
         self.assertEqual(profile.status_code, 200)
         self.assertContains(profile, str(payload["total_score"]).translate(str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹")))
+
+    def test_game_requires_login_with_alerts_and_top3_avatars_are_secure(self):
+        # 1. Anonymous user sees login alert triggers on landing & locked overlay + auto-toast on game page
+        anon_landing = self.client.get("/quantum-yalda/")
+        self.assertEqual(anon_landing.status_code, 200)
+        self.assertContains(anon_landing, 'data-login-alert="لطفاً ابتدا در سایت لاگین کنید."')
+        self.assertEqual(anon_landing.content.decode("utf-8").count("<fieldset disabled"), 2)
+
+        anon_game = self.client.get("/quantum-yalda/opto-mouse-maze/")
+        self.assertEqual(anon_game.status_code, 200)
+        self.assertContains(anon_game, 'data-authenticated="0"')
+        self.assertContains(anon_game, "opto-stage--locked")
+        self.assertContains(anon_game, "opto-login-overlay")
+        self.assertContains(anon_game, 'data-auto-toast="لطفاً ابتدا در سایت لاگین کنید."')
+
+        # Unauthenticated score POST redirects to login and saves nothing
+        anon_post = self.client.post(
+            "/quantum-yalda/opto-mouse-maze/score/",
+            data='{"level":1,"time_ms":2000,"pulses":2,"deaths":0,"optical_saved":true}',
+            content_type="application/json",
+        )
+        self.assertEqual(anon_post.status_code, 302)
+        self.assertEqual(OptoMazeScore.objects.count(), 0)
+
+        # 2. Seed 4 maze players with uploaded profile avatars (ranks 1..4) and 1 golden photo Top-1 winner
+        players = []
+        for idx, score_val in enumerate((4500, 3200, 2100, 900), start=1):
+            user = make_user(f"player_{idx}", User.Roles.STUDENT, first_name="کاربر", last_name=str(idx))
+            self.client.force_login(user)
+            with self.captureOnCommitCallbacks(execute=True):
+                self.client.post("/profile/", {"avatar_file": _make_image("PNG", size=(96, 96))})
+            user.refresh_from_db()
+            OptoMazeScore.objects.create(user=user, total_score=score_val, max_level=3, best_time_ms=1000 * idx)
+            players.append(user)
+
+        golden = YaldaSection.objects.get(key="golden")
+        golden.winners.all().delete()
+        voter = make_user("voter_one", User.Roles.STUDENT, first_name="رأی", last_name="دهنده")
+        entry = YaldaEntry.objects.create(
+            user=players[0],
+            section=golden,
+            title="فوتون یکم",
+            image=SimpleUploadedFile("work.webp", _make_image("PNG", size=(120, 120)).read(), content_type="image/png"),
+        )
+        YaldaVote.objects.create(user=voter, section=golden, entry=entry, slot=1)
+
+        self.client.logout()
+
+        # 3. Leaderboard JSON exposes signed avatar URLs ONLY for Top 3 (Rank 4 stays empty)
+        lb = self.client.get("/quantum-yalda/opto-mouse-maze/leaderboard/")
+        self.assertEqual(lb.status_code, 200)
+        leaders = lb.json()["leaderboard"]
+        self.assertEqual(len(leaders), 4)
+        for rank_idx in range(3):
+            self.assertTrue(leaders[rank_idx]["avatar_url"].startswith("/quantum-yalda/leader-avatar/"))
+        self.assertEqual(leaders[3]["avatar_url"], "")
+
+        # 4. Landing and game pages both include signed Top-3 avatar URLs
+        landing = self.client.get("/quantum-yalda/")
+        game_page = self.client.get("/quantum-yalda/opto-mouse-maze/")
+        self.assertContains(landing, leaders[0]["avatar_url"])
+        self.assertContains(landing, leaders[2]["avatar_url"])
+        self.assertContains(game_page, leaders[0]["avatar_url"])
+        self.assertContains(game_page, leaders[2]["avatar_url"])
+
+        # 5. Valid Top-3 avatar serves WebP with strict headers; forged Rank-4 / tampered tokens return 404
+        av_resp = self.client.get(leaders[0]["avatar_url"])
+        self.assertEqual(av_resp.status_code, 200)
+        self.assertEqual(av_resp["Content-Type"], "image/webp")
+        self.assertEqual(av_resp["X-Content-Type-Options"], "nosniff")
+        self.assertEqual(av_resp["Content-Security-Policy"], "default-src 'none'; sandbox")
+
+        forged_rank4_token = signing.dumps(players[3].pk, salt="quantum-yalda-leader-avatar")
+        self.assertEqual(self.client.get(f"/quantum-yalda/leader-avatar/{forged_rank4_token}/").status_code, 404)
+        self.assertEqual(self.client.get("/quantum-yalda/leader-avatar/tampered-token/").status_code, 404)
+
+        # Removing Rank-1 user's avatar immediately returns 404 on that signed URL (no stale leak)
+        self.client.force_login(players[0])
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post("/profile/", {"remove_avatar": "on"})
+        self.client.logout()
+        self.assertEqual(self.client.get(leaders[0]["avatar_url"]).status_code, 404)

@@ -1,4 +1,4 @@
-<div class="flex flex-wrap gap-3 items-center text-sm font-bold">
+<div class="yalda-login-box flex flex-wrap gap-3 items-center text-sm font-bold">
   <a class="rounded-xl bg-[#D90429] px-5 py-3 text-white" href="{% url 'student:login' %}?next={{ request.get_full_path|urlencode:'' }}">{{ copy.shared.student_login }}</a>
   <a class="rounded-xl bg-[#003566] px-5 py-3 text-white" href="{% url 'professor:login' %}?next={{ request.get_full_path|urlencode:'' }}">{{ copy.shared.professor_login }}</a>
 </div>

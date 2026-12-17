@@ -38,6 +38,7 @@
     var scoreUrl = root.dataset.scoreUrl || "";
     var leaderboardUrl = root.dataset.leaderboardUrl || "";
     var canSave = root.dataset.authenticated === "1";
+    if (!canSave) return;
 
     var COLS = 14;
     var ROWS = 9;
@@ -2115,8 +2116,14 @@
             var medals = ["🥇", "🥈", "🥉"];
             top3El.innerHTML = [0, 1, 2].map(function (i) {
                 var row = data.top3[i];
+                var avHtml = row && row.avatar_url
+                    ? '<img src="' + escapeHtml(row.avatar_url) + '" alt="' + escapeHtml(row.name) + '">'
+                    : '<span>' + (row && row.name ? escapeHtml(row.name.charAt(0)) : "—") + '</span>';
                 return '<div class="opto-podium-item">' +
-                    '<div class="opto-podium-medal">' + medals[i] + '</div>' +
+                    '<div class="opto-podium-top">' +
+                    '<div class="opto-podium-avatar">' + avHtml + '</div>' +
+                    '<span class="opto-podium-medal rank-' + (i + 1) + '">' + (i + 1) + '</span>' +
+                    '</div>' +
                     '<div class="opto-podium-name">' + (row ? escapeHtml(row.name) : "—") + '</div>' +
                     '<div class="opto-podium-score">' + (row ? (row.total_score + " امتیاز · مرحله " + row.max_level) : "در انتظار رکورد") + '</div>' +
                     '</div>';
@@ -2137,9 +2144,12 @@
             pageTop3.innerHTML = [1, 2, 3].map(function (rankNum, idx) {
                 var row = data.top3[idx];
                 var firstChar = row && row.name ? escapeHtml(row.name.charAt(0)) : "—";
+                var circleInner = row && row.avatar_url
+                    ? '<img class="w-full h-full rounded-full object-cover" src="' + escapeHtml(row.avatar_url) + '" alt="' + escapeHtml(row.name) + '">'
+                    : firstChar;
                 return '<div data-rank="' + rankNum + '" class="p-4 rounded-2xl bg-[#000814] border-2 rank-border flex items-center gap-3.5 shadow-lg">' +
                     '<div class="relative shrink-0">' +
-                    '<div class="w-14 h-14 rounded-full bg-[#003566] border-2 rank-border flex items-center justify-center text-white font-extrabold text-sm">' + firstChar + '</div>' +
+                    '<div class="w-14 h-14 rounded-full bg-[#003566] border-2 rank-border flex items-center justify-center text-white font-extrabold text-sm overflow-hidden">' + circleInner + '</div>' +
                     '<span class="absolute -bottom-1 -right-1 w-6 h-6 rounded-full rank-ring text-[11px] font-extrabold flex items-center justify-center shadow">' + rankNum + '</span>' +
                     '</div>' +
                     '<div class="min-w-0 flex-1">' +

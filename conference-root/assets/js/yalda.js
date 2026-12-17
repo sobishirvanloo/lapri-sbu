@@ -69,6 +69,19 @@
       showToast(fieldset.dataset.loginAlert || 'لطفاً ابتدا در سایت وارد حساب کاربری خود شوید.');
     });
   });
+  root.querySelectorAll('[data-login-alert]').forEach(el => {
+    if (el.tagName === 'FIELDSET') return;
+    el.addEventListener('click', event => {
+      event.preventDefault();
+      showToast(el.dataset.loginAlert || 'لطفاً ابتدا در سایت لاگین کنید.');
+      const loginBox = el.closest('section')?.querySelector('.yalda-login-box');
+      if (loginBox) loginBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    });
+  });
+  const autoToastEl = root.querySelector('[data-auto-toast]');
+  if (autoToastEl?.dataset.autoToast) {
+    showToast(autoToastEl.dataset.autoToast);
+  }
   root.querySelectorAll('[data-delete]').forEach(form => {
     form.addEventListener('submit', event => {
       if (!confirm('عکس فعلی حذف شود؟')) event.preventDefault();
