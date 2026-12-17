@@ -521,9 +521,6 @@ class ProfileView(LoginRequiredMixin, TemplateView):
             ("yalda", "جایزه فوتون یلدایی", "#yalda-photon-section"),
         )
         photo_competitions = []
-        submitted_count = 0
-        total_votes_received = 0
-        total_votes_cast = 0
         yalda_base_url = reverse("content:yalda")
 
         for key, fallback_title, anchor in photo_specs:
@@ -540,8 +537,6 @@ class ProfileView(LoginRequiredMixin, TemplateView):
             thumb_url = ""
             work_url = ""
             if entry:
-                submitted_count += 1
-                total_votes_received += int(entry.vote_count or 0)
                 if sec and entry.is_visible:
                     visible_works = YaldaEntry.objects.filter(section=sec, is_visible=True).annotate(score=Count("votes"))
                     total_entries = visible_works.count()
@@ -559,7 +554,6 @@ class ProfileView(LoginRequiredMixin, TemplateView):
 
             cast_items = []
             for vote in sec_votes:
-                total_votes_cast += 1
                 if vote.entry and vote.entry.is_visible:
                     cast_items.append({
                         "title": vote.entry.title,
@@ -610,14 +604,6 @@ class ProfileView(LoginRequiredMixin, TemplateView):
             "stage_rows": stage_rows,
             "photo_competitions": photo_competitions,
             "innovation_card": innovation_card,
-            "comp_summary": {
-                "submitted_count": submitted_count,
-                "total_photo_competitions": len(photo_specs),
-                "total_votes_received": total_votes_received,
-                "total_votes_cast": total_votes_cast,
-                "total_vote_slots": len(photo_specs) * 2,
-                "chess_registered": bool(chess_signup),
-            },
         })
         return context
 
