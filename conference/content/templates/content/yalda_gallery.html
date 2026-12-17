@@ -102,6 +102,8 @@
               {% include 'content/yalda_share.html' %}
               {% if entry.voted %}
                 {% if section.words.voted %}<p class="text-center text-[#10B981] text-sm font-bold">{{ section.words.voted }}</p>{% endif %}
+              {% elif section.is_locked or gallery_locked or yalda_event.is_locked %}
+                <p class="text-xs text-slate-300">{{ section.lock_message|default:lock_message|default:'مهلت استفاده از این بخش به پایان رسیده است.' }}</p>
               {% elif not section.voting_open %}
                 {% if section.words.voting_closed %}<p class="text-xs">{{ section.words.voting_closed }}</p>{% endif %}
               {% elif can_participate %}

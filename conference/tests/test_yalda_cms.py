@@ -175,3 +175,54 @@ class YaldaCmsTests(TestCase):
             self.assertEqual(self.client.get(entry.image.url).status_code, 200)
             self.client.force_login(self.manager)
             self.assertEqual(self.client.get(entry.image.url).status_code, 404)
+
+    def test_locked_sections_blur_and_block_server_posts(self):
+        from content.models import YaldaEntry, YaldaSignup, YaldaVote
+        from tests.helpers import make_student
+
+        student = make_student('locked-student')
+        golden = YaldaSection.objects.get(key='golden')
+        golden.is_locked = True
+        golden.lock_message = 'مهلت مسابقه تمام شده است'
+        golden.save()
+
+        chess = YaldaSection.objects.get(key='chess')
+        chess.is_locked = True
+        chess.lock_message = 'ثبت‌نام شطرنج بسته شد'
+        chess.save()
+
+        self.client.force_login(student)
+        page = self.client.get('/quantum-yalda/')
+        self.assertContains(page, 'section-locked-blur')
+        self.assertContains(page, 'section-locked-overlay')
+        self.assertContains(page, 'مهلت مسابقه تمام شده است')
+        self.assertNotContains(page, 'action="/quantum-yalda/golden/upload/"')
+
+        # Direct crafted POST to upload must return 403 and create no entry.
+        resp_upload = self.client.post('/quantum-yalda/golden/upload/', {'title': 'hack'})
+        self.assertEqual(resp_upload.status_code, 403)
+        self.assertEqual(YaldaEntry.objects.filter(section=golden, user=student).count(), 0)
+
+        # Chess GET hides form, direct POST returns 403 and creates no signup.
+        chess_page = self.client.get('/quantum-yalda/chess/')
+        self.assertContains(chess_page, 'ثبت‌نام شطرنج بسته شد')
+        self.assertNotContains(chess_page, 'action="/quantum-yalda/chess/"')
+        resp_chess = self.client.post('/quantum-yalda/chess/', {})
+        self.assertEqual(resp_chess.status_code, 403)
+        self.assertEqual(YaldaSignup.objects.filter(user=student).count(), 0)
+
+        # Existing visible entry cannot be voted on when section is locked.
+        entry = YaldaEntry.objects.create(section=golden, user=student, title='existing')
+        resp_vote = self.client.post(f'/quantum-yalda/golden/{entry.pk}/vote/')
+        self.assertEqual(resp_vote.status_code, 403)
+        self.assertEqual(YaldaVote.objects.filter(entry=entry).count(), 0)
+
+        # ProgramBlock day1 lock renders blur overlay on home page.
+        day1 = ProgramBlock.objects.get(slot='day1')
+        day1.is_published = True
+        day1.is_locked = True
+        day1.lock_message = 'برنامه روز اول غیرفعال شد'
+        day1.save()
+        home = self.client.get('/')
+        self.assertContains(home, 'section-locked-blur')
+        self.assertContains(home, 'برنامه روز اول غیرفعال شد')

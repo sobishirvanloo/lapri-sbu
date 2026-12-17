@@ -62,6 +62,17 @@ class ProgramBlock(Illustrated):
         help_text='در صورت آپلود، به‌جای جدول برنامه به‌صورت کامل و فیت‌شده نمایش داده می‌شود.',
     )
     is_published = models.BooleanField('منتشر شود', default=False)
+    is_locked = models.BooleanField(
+        'غیرفعال و محو (بلندر) شود',
+        default=False,
+        help_text='با فعال‌سازی، این بخش روی سایت محو و قفل می‌شود و پیام زیر روی آن نمایش داده می‌شود.',
+    )
+    lock_message = models.CharField(
+        'متن پیام روی بخش غیرفعال',
+        max_length=240,
+        blank=True,
+        default='مهلت استفاده از این بخش به پایان رسیده است.',
+    )
 
     class Meta:
         verbose_name = 'بخش برنامه'
@@ -100,6 +111,17 @@ class YaldaSection(Illustrated):
     poster = models.ImageField('پوستر مسابقه', blank=True, upload_to=background_path,
                                validators=[validate_background])
     is_published = models.BooleanField('منتشر شود', default=True)
+    is_locked = models.BooleanField(
+        'غیرفعال و محو (بلندر) شود',
+        default=False,
+        help_text='با فعال‌سازی، بخش روی سایت محو و قفل می‌شود و تمام عملیات ثبت‌نام/ارسال/رأی در سرور مسدود می‌گردد.',
+    )
+    lock_message = models.CharField(
+        'متن پیام روی بخش غیرفعال',
+        max_length=240,
+        blank=True,
+        default='مهلت استفاده از این بخش به پایان رسیده است.',
+    )
     submissions_open = models.BooleanField('ارسال اثر یا ثبت‌نام شطرنج باز است', default=True)
     voting_open = models.BooleanField('رأی‌گیری باز است', default=True)
 

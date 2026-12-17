@@ -1,6 +1,6 @@
-<section data-award="{{ section.key }}" id="{{ section.key }}-photon-section" class="py-14 sm:py-20 border-b-2 border-[#003566] bg-[#000814]">
+<section data-award="{{ section.key }}" id="{{ section.key }}-photon-section" class="py-14 sm:py-20 border-b-2 border-[#003566] bg-[#000814]{% if section.is_locked %} section-locked-wrap{% endif %}">
   {% include 'content/_backdrop.html' with item=section %}
-  <div class="max-w-7xl mx-auto px-4 sm:px-8 space-y-10">
+  <div class="max-w-7xl mx-auto px-4 sm:px-8 space-y-10{% if section.is_locked %} section-locked-blur{% endif %}">
 
     <!-- سربرگ بخش عکاسی -->
     <div class="flex flex-wrap items-center justify-between gap-4 border-b border-[#003566] pb-6">
@@ -96,6 +96,8 @@
             {% endif %}
           </div>
           {% endwith %}
+          {% elif section.is_locked %}
+          <p class="text-sm text-slate-300 my-5">{{ section.lock_message|default:'مهلت استفاده از این بخش به پایان رسیده است.' }}</p>
           {% elif not section.submissions_open %}
           {% if section.words.closed %}<p>{{ section.words.closed }}</p>{% endif %}
           {% else %}
@@ -148,11 +150,16 @@
         {% endif %}
       </div>
       {% endif %}
+      {% if not section.is_locked %}
       <a href="{% url 'content:yalda_gallery' section.key %}" class="w-full md:w-auto shrink-0 px-7 py-4 rounded-2xl award-button text-xs sm:text-sm font-extrabold shadow-xl transition flex items-center justify-center gap-3 cursor-pointer ">
         <span>{{ section.words.gallery_link }}</span>
         <span class="text-base">←</span>
       </a>
+      {% endif %}
     </div>
 
   </div>
+  {% if section.is_locked %}
+  <div class="section-locked-overlay"><div class="section-locked-card">{{ section.lock_message|default:'مهلت استفاده از این بخش به پایان رسیده است.' }}</div></div>
+  {% endif %}
 </section>

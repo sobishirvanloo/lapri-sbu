@@ -51,9 +51,9 @@
     {% if section.key == 'golden' or section.key == 'yalda' %}
       {% include 'content/yalda_photo.html' %}
     {% elif section.key == 'chess' %}
-    <section id="optical-chess-section" class="py-14 sm:py-20 border-b-2 border-[#003566] bg-[#000814]">
+    <section id="optical-chess-section" class="py-14 sm:py-20 border-b-2 border-[#003566] bg-[#000814]{% if section.is_locked %} section-locked-wrap{% endif %}">
       {% include 'content/_backdrop.html' with item=section %}
-      <div class="max-w-7xl mx-auto px-4 sm:px-8 space-y-10">
+      <div class="max-w-7xl mx-auto px-4 sm:px-8 space-y-10{% if section.is_locked %} section-locked-blur{% endif %}">
 
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
 
@@ -102,12 +102,14 @@
             </div>
             {% endif %}
 
+            {% if not section.is_locked %}
             <div class="pt-2">
               <a href="{% url 'content:yalda_chess' %}" target="_blank" rel="noopener" class="px-8 py-4 rounded-2xl bg-[#10B981] hover:bg-emerald-400 text-[#000814] text-xs sm:text-sm font-extrabold shadow-xl transition inline-flex items-center gap-3 cursor-pointer">
                 <span>{{ section.words.cta }}</span>
                 <span class="text-base">←</span>
               </a>
             </div>
+            {% endif %}
           </div>
 
           <!-- شماتیک بصری صفحه بازی شطرنج نوری -->
@@ -164,11 +166,14 @@
         </div>
 
       </div>
+      {% if section.is_locked %}
+      <div class="section-locked-overlay"><div class="section-locked-card">{{ section.lock_message|default:'مهلت استفاده از این بخش به پایان رسیده است.' }}</div></div>
+      {% endif %}
     </section>
     {% elif section.key == 'innovation' %}
-    <section id="innovation-challenge-section" class="py-14 sm:py-20 bg-[#001D3D]/25">
+    <section id="innovation-challenge-section" class="py-14 sm:py-20 bg-[#001D3D]/25{% if section.is_locked %} section-locked-wrap{% endif %}">
       {% include 'content/_backdrop.html' with item=section %}
-      <div class="max-w-7xl mx-auto px-4 sm:px-8 space-y-8">
+      <div class="max-w-7xl mx-auto px-4 sm:px-8 space-y-8{% if section.is_locked %} section-locked-blur{% endif %}">
 
         {% if section.eyebrow or section.title or section.description or section.words.ceremony %}
         <div class="flex flex-wrap items-center justify-between gap-4 border-b border-[#003566] pb-6">
@@ -214,6 +219,9 @@
         </div>
 
       </div>
+      {% if section.is_locked %}
+      <div class="section-locked-overlay"><div class="section-locked-card">{{ section.lock_message|default:'مهلت استفاده از این بخش به پایان رسیده است.' }}</div></div>
+      {% endif %}
     </section>
     {% endif %}
     {% endfor %}

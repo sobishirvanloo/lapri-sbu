@@ -75,14 +75,24 @@ def _section(key, *, chess=False):
     return get_object_or_404(published_yalda_sections(), key=key)
 
 
+def _ensure_unlocked(yalda_block, section):
+    if yalda_block and yalda_block.is_locked:
+        raise PermissionDenied(yalda_block.lock_message or 'این بخش در حال حاضر غیرفعال است.')
+    if section and section.is_locked:
+        raise PermissionDenied(section.lock_message or 'مهلت استفاده از این بخش به پایان رسیده است.')
+
+
 def _lock(user, section):
     # Stable existing rows serialize even the first submission/vote. Recheck
     # permissions and CMS switches inside the transaction, after waiting.
     actor = get_object_or_404(User.objects.select_for_update(), pk=user.pk)
     _authorize(actor)
-    get_object_or_404(ProgramBlock.objects.select_for_update(), slot='yalda', is_published=True)
-    return get_object_or_404(YaldaSection.objects.select_for_update(), pk=section.pk,
-                             key=section.key, is_published=True)
+    yalda_block = get_object_or_404(ProgramBlock.objects.select_for_update(), slot='yalda', is_published=True)
+    locked_section = get_object_or_404(
+        YaldaSection.objects.select_for_update(), pk=section.pk, key=section.key, is_published=True
+    )
+    _ensure_unlocked(yalda_block, locked_section)
+    return locked_section
 
 
 def _published_entries():
@@ -223,10 +233,24 @@ def gallery(request, key=None, pk=None):
     for work in entries:
         work.section = by_id[work.section_id]
         work.voted = work.pk in work.section.voted_ids
+    current_section = photos.get(key)
+    yalda_ev = context.get('yalda_event')
+    gallery_locked = bool(
+        (yalda_ev and yalda_ev.is_locked)
+        or (current_section and current_section.is_locked)
+        or (not current_section and all(s.is_locked for s in active))
+    )
+    lock_message = (
+        (yalda_ev.lock_message if yalda_ev and yalda_ev.is_locked else '')
+        or (current_section.lock_message if current_section and current_section.is_locked else '')
+        or 'مهلت استفاده از این بخش به پایان رسیده است.'
+    )
     return render(request, 'content/yalda_gallery.html', dict(
-        context, entries=entries, selected=pk, q=q, sort=sort, section=photos.get(key),
+        context, entries=entries, selected=pk, q=q, sort=sort, section=current_section,
         tabs=list(photos.values()), gallery_url=reverse('content:yalda_gallery', args=[key] if key else []),
-        total_votes=sum(s.total_votes for s in active), voting_open=any(s.voting_open for s in active),
+        total_votes=sum(s.total_votes for s in active),
+        voting_open=(not gallery_locked) and any(s.voting_open and not s.is_locked for s in active),
+        gallery_locked=gallery_locked, lock_message=lock_message,
     ))
 
 
@@ -378,6 +402,7 @@ def chess(request):
 @login_required(login_url='student:login')
 def _signup(request, section):
     _authorize(request.user)
+    _ensure_unlocked(published_yalda_event().first(), section)
     fields = list(section.form_fields.filter(enabled=True))
     expected_version = _input_version(fields)
     posted_version = request.POST.get('input_version', '')
@@ -409,6 +434,7 @@ def _signup(request, section):
 def upload(request, key):
     _authorize(request.user)
     section = _section(key)
+    _ensure_unlocked(published_yalda_event().first(), section)
     if not section.submissions_open:
         messages.error(request, 'ارسال اثر بسته است.')
         return redirect('content:yalda')
@@ -452,6 +478,7 @@ def upload(request, key):
 def delete(request, key, pk):
     _authorize(request.user)
     section = _section(key)
+    _ensure_unlocked(published_yalda_event().first(), section)
     with transaction.atomic():
         section = _lock(request.user, section)
         work = get_object_or_404(section.entries.select_for_update(), pk=pk, user=request.user)
@@ -468,6 +495,7 @@ def delete(request, key, pk):
 def vote(request, key, pk):
     _authorize(request.user)
     section = _section(key)
+    _ensure_unlocked(published_yalda_event().first(), section)
     try:
         with transaction.atomic():
             section = _lock(request.user, section)

@@ -2,7 +2,8 @@
     {% if site_copy.home_page.program_heading %}<h2>{{ site_copy.home_page.program_heading }}</h2>{% endif %}
     <div class="days">
         {% for key, name, block, items in days %}
-        <article class="day-poster illustrated">
+        <article class="day-poster illustrated{% if block and block.is_locked %} section-locked-wrap{% endif %}">
+            <div class="{% if block and block.is_locked %}section-locked-blur{% endif %}">
             {% include 'content/_backdrop.html' with item=block %}
             <div class="day-card-head">
                 <strong class="day-badge">{{ name }}</strong>
@@ -41,6 +42,10 @@
                     <p>{{ site_copy.home_page.program_empty }}</p>
                 {% endif %}
             {% endif %}
+            </div>
+            {% if block and block.is_locked %}
+            <div class="section-locked-overlay"><div class="section-locked-card">{{ block.lock_message|default:'مهلت استفاده از این بخش به پایان رسیده است.' }}</div></div>
+            {% endif %}
         </article>
         {% endfor %}
     </div>
@@ -50,7 +55,8 @@
     {% if site_copy.home_page.schedule_heading %}<h2>{{ site_copy.home_page.schedule_heading }}</h2>{% endif %}
     <div class="schedule" tabindex="0" role="region" aria-label="زمان‌بندی ارائه‌ها">
         {% for key, name, block, events in slides %}
-        <article class="session-slide illustrated" data-category="{{ key }}">
+        <article class="session-slide illustrated{% if block and block.is_locked %} section-locked-wrap{% endif %}" data-category="{{ key }}">
+            <div class="{% if block and block.is_locked %}section-locked-blur{% endif %}">
             <h3>{{ name }}</h3>
             {% include 'content/_block.html' %}
             {% for event in events %}
@@ -63,6 +69,10 @@
             {% empty %}
                 {% if not block and site_copy.home_page.schedule_empty %}<p>{{ site_copy.home_page.schedule_empty }}</p>{% endif %}
             {% endfor %}
+            </div>
+            {% if block and block.is_locked %}
+            <div class="section-locked-overlay"><div class="section-locked-card">{{ block.lock_message|default:'مهلت استفاده از این بخش به پایان رسیده است.' }}</div></div>
+            {% endif %}
         </article>
         {% endfor %}
     </div>

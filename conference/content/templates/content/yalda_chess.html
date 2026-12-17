@@ -8,9 +8,9 @@
 {% block content %}
 <div id="yalda" dir="rtl">
 {% if yalda_event %}
-  <section id="view-chess" class="relative min-h-screen bg-[#000814] py-10 sm:py-14">
+  <section id="view-chess" class="relative min-h-screen bg-[#000814] py-10 sm:py-14{% if section.is_locked or yalda_event.is_locked %} section-locked-wrap{% endif %}">
     {% include 'content/_backdrop.html' with item=section %}
-    <div class="max-w-7xl mx-auto px-4 sm:px-8 space-y-10">
+    <div class="max-w-7xl mx-auto px-4 sm:px-8 space-y-10{% if section.is_locked or yalda_event.is_locked %} section-locked-blur{% endif %}">
 
       <!-- نوار بالای صفحه مسابقه شطرنج نوری و دکمه بازگشت -->
       <div class="flex flex-wrap items-center justify-between gap-4 bg-[#001D3D] p-5 sm:p-6 rounded-3xl border border-[#003566] shadow-xl">
@@ -101,6 +101,8 @@
 
           {% if registered %}
           {% if section.words.registered %}<p class="font-bold text-[#10B981]">{{ section.words.registered }}</p>{% endif %}
+          {% elif section.is_locked or yalda_event.is_locked %}
+          <p class="text-sm text-slate-300">{{ section.lock_message|default:yalda_event.lock_message|default:'مهلت استفاده از این بخش به پایان رسیده است.' }}</p>
           {% elif not section.submissions_open %}
           {% if section.words.closed %}<p>{{ section.words.closed }}</p>{% endif %}
           {% elif can_participate %}
@@ -137,6 +139,9 @@
       </div>
 
     </div>
+    {% if section.is_locked or yalda_event.is_locked %}
+    <div class="section-locked-overlay"><div class="section-locked-card">{% if yalda_event.is_locked %}{{ yalda_event.lock_message|default:'این بخش در حال حاضر غیرفعال است.' }}{% else %}{{ section.lock_message|default:'مهلت استفاده از این بخش به پایان رسیده است.' }}{% endif %}</div></div>
+    {% endif %}
   </section>
 {% include 'content/yalda_overlays.html' %}
 {% else %}

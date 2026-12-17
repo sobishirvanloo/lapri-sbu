@@ -169,6 +169,17 @@ article { flex:0 0 calc((100% - 36px)/3); min-width:0; scroll-snap-align:start; 
 .footer-credit a:hover { text-decoration:underline; }
 .footer-heart { color:#ef4444; font-size:15px; line-height:1; }
 @media (max-width:840px) { .footer-grid { grid-template-columns:1fr; gap:20px; } }
+.section-locked-wrap { position:relative; overflow:hidden; }
+.section-locked-blur { filter:blur(8px); pointer-events:none; user-select:none; opacity:.45; }
+.section-locked-overlay {
+    position:absolute; inset:0; z-index:15; display:flex; align-items:center; justify-content:center;
+    padding:20px; background:rgba(0,8,20,.55); backdrop-filter:blur(3px);
+}
+.section-locked-card {
+    max-width:460px; text-align:center; padding:20px 26px; border-radius:20px;
+    background:rgba(0,29,61,.95); border:2px solid var(--gold); color:#fff;
+    font-size:15px; font-weight:800; line-height:1.9; box-shadow:0 20px 50px rgba(0,0,0,.7);
+}
 .session-slide > h3:first-child { font-size:21px; color:var(--gold); }
 .event { padding:14px 0; border-top:1px solid var(--line); }
 .event:has(.backdrop) { padding-inline:12px; }

@@ -33,9 +33,9 @@ from content.yalda_models import FORM_SECTIONS
 
 @admin.register(ProgramBlock, site=creator_admin_site)
 class ProgramBlockAdmin(AuditAdminMixin, admin.ModelAdmin):
-    list_display = ('slot', 'title', 'is_published')
+    list_display = ('slot', 'title', 'is_published', 'is_locked')
     readonly_fields = ('slot',)
-    list_editable = ('is_published',)
+    list_editable = ('is_published', 'is_locked')
 
     def get_exclude(self, request, obj=None):
         excluded = []
@@ -154,8 +154,9 @@ class YaldaFieldInline(admin.TabularInline):
 
 @admin.register(YaldaSection, site=creator_admin_site)
 class YaldaSectionAdmin(AuditAdminMixin, admin.ModelAdmin):
-    list_display = ('key', 'title', 'is_published')
+    list_display = ('key', 'title', 'is_published', 'is_locked')
     readonly_fields = ('key',)
+    list_editable = ('is_published', 'is_locked')
     inlines = (YaldaWinnerInline, YaldaFieldInline)
 
     def get_inlines(self, request, obj):
