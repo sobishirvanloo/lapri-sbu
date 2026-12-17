@@ -727,3 +727,4 @@ class ChatWidgetSettingsTests(TestCase):
         self.assertContains(home, "/student/login/")
         self.assertContains(home, "/professor/login/")
         self.assertContains(home, "/reviewer/login/")
+        self.assertContains(home, 'href="/contact/"')
