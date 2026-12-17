@@ -43,7 +43,7 @@ class YaldaCmsTests(TestCase):
         positions = [html.index(f'id="{name}"') for name in ids]
         self.assertEqual(positions, sorted(positions))
         self.assertContains(page, 'data-rank=', count=12)
-        self.assertContains(page, 'href="/quantum-yalda/chess/" target="_blank"')
+        self.assertContains(page, 'href="/quantum-yalda/opto-mouse-maze/" target="_blank"')
         for key in ('golden', 'yalda'):
             self.assertContains(page, f'href="/quantum-yalda/{key}/gallery/"')
             for field in ('author', 'org', 'title', 'desc', 'file'):
@@ -203,11 +203,11 @@ class YaldaCmsTests(TestCase):
         self.assertEqual(resp_upload.status_code, 403)
         self.assertEqual(YaldaEntry.objects.filter(section=golden, user=student).count(), 0)
 
-        # Chess GET hides form, direct POST returns 403 and creates no signup.
-        chess_page = self.client.get('/quantum-yalda/chess/')
+        # Locked Opto-Mouse Maze GET hides form, direct POST returns 403 and creates no signup.
+        chess_page = self.client.get('/quantum-yalda/opto-mouse-maze/')
         self.assertContains(chess_page, 'ثبت‌نام شطرنج بسته شد')
-        self.assertNotContains(chess_page, 'action="/quantum-yalda/chess/"')
-        resp_chess = self.client.post('/quantum-yalda/chess/', {})
+        self.assertNotContains(chess_page, 'action="/quantum-yalda/opto-mouse-maze/"')
+        resp_chess = self.client.post('/quantum-yalda/opto-mouse-maze/', {})
         self.assertEqual(resp_chess.status_code, 403)
         self.assertEqual(YaldaSignup.objects.filter(user=student).count(), 0)
 
@@ -232,7 +232,9 @@ class YaldaCmsTests(TestCase):
         from tests.helpers import make_student
 
         student = make_student('maze-player')
-        page = self.client.get('/quantum-yalda/chess/')
+        legacy_redir = self.client.get('/quantum-yalda/chess/')
+        self.assertRedirects(legacy_redir, '/quantum-yalda/opto-mouse-maze/', fetch_redirect_response=False)
+        page = self.client.get('/quantum-yalda/opto-mouse-maze/')
         self.assertContains(page, 'opto-maze-root')
         self.assertContains(page, '/assets/img/game_mous.png')
         self.assertContains(page, '/assets/img/game_operator_stylized.png')
@@ -241,7 +243,7 @@ class YaldaCmsTests(TestCase):
 
         # Unauthenticated score submission is rejected.
         anon_resp = self.client.post(
-            '/quantum-yalda/chess/score/',
+            '/quantum-yalda/opto-mouse-maze/score/',
             data='{"level":1,"time_ms":5000,"pulses":8,"deaths":0}',
             content_type='application/json',
         )
@@ -249,7 +251,7 @@ class YaldaCmsTests(TestCase):
 
         self.client.force_login(student)
         ok_resp = self.client.post(
-            '/quantum-yalda/chess/score/',
+            '/quantum-yalda/opto-mouse-maze/score/',
             data='{"level":1,"time_ms":5000,"pulses":8,"deaths":0,"optical_saved":true}',
             content_type='application/json',
         )
@@ -260,16 +262,16 @@ class YaldaCmsTests(TestCase):
         self.assertEqual(len(payload['top3']), 1)
         self.assertEqual(OptoMazeScore.objects.get(user=student).max_level, 1)
 
-        board_resp = self.client.get('/quantum-yalda/chess/leaderboard/')
+        board_resp = self.client.get('/quantum-yalda/opto-mouse-maze/leaderboard/')
         self.assertEqual(board_resp.status_code, 200)
         self.assertEqual(board_resp.json()['top3'][0]['total_score'], payload['total_score'])
 
-        # Locked chess section rejects score API on server with 403.
+        # Locked section rejects score API on server with 403.
         chess = YaldaSection.objects.get(key='chess')
         chess.is_locked = True
         chess.save()
         locked_resp = self.client.post(
-            '/quantum-yalda/chess/score/',
+            '/quantum-yalda/opto-mouse-maze/score/',
             data='{"level":2,"time_ms":6000,"pulses":10,"deaths":0}',
             content_type='application/json',
         )

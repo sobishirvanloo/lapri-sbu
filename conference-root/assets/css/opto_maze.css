@@ -5,11 +5,11 @@
 }
 
 .opto-page-shell {
-    width: min(1320px, 95vw);
+    width: min(1580px, 98vw);
     margin-inline: auto;
     display: flex;
     flex-direction: column;
-    gap: 24px;
+    gap: 18px;
 }
 
 .opto-topbar {
@@ -196,6 +196,92 @@
     background: #001d3d;
     border-color: #38bdf8;
     color: #ffd60a;
+}
+
+#view-chess .opto-btn.danger.active {
+    background: #dc2626;
+    border-color: #f87171;
+    color: #ffffff;
+}
+
+#view-chess .opto-gate-pill {
+    background: #ecfdf5;
+    border-color: #10b981;
+    color: #065f46;
+}
+
+#view-chess .opto-gate-pill[hidden] {
+    display: none;
+}
+
+#view-chess .opto-level-hint {
+    margin-top: 10px;
+    padding: 8px 12px;
+    border-radius: 12px;
+    background: #f0f9ff;
+    border: 1px solid #bae6fd;
+    color: #0c4a6e;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+/* Full-Frame / Fullscreen Mode */
+#view-chess .opto-stage.is-fullframe {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    width: 100vw;
+    height: 100dvh;
+    max-width: none;
+    border-radius: 0;
+    border: 0;
+    padding: 10px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    overflow: hidden;
+}
+
+#view-chess .opto-stage.is-fullframe .opto-hud {
+    margin-bottom: 0;
+    gap: 8px;
+}
+
+#view-chess .opto-stage.is-fullframe .opto-live-cam,
+#view-chess .opto-stage.is-fullframe .opto-mouse-card {
+    height: 102px;
+    width: 106px;
+}
+
+#view-chess .opto-stage.is-fullframe .opto-mouse-mascot {
+    width: 58px;
+    height: 58px;
+}
+
+#view-chess .opto-stage.is-fullframe .opto-canvas-wrap {
+    flex: 1 1 auto;
+    min-height: 220px;
+    height: auto;
+}
+
+#view-chess .opto-stage.is-fullframe .opto-toolbar,
+#view-chess .opto-stage.is-fullframe .opto-levels,
+#view-chess .opto-stage.is-fullframe .opto-level-hint {
+    margin-top: 0;
+}
+
+#view-chess .opto-stage.is-fullframe .opto-levels {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 2px;
+}
+
+#view-chess .opto-stage.is-fullframe .opto-lvl-btn {
+    flex-shrink: 0;
+}
+
+#view-chess .opto-stage.is-fullframe .opto-legend-grid {
+    display: none;
 }
 
 /* LIVE Operator Camera Frame + Animated Mouse Telemetry */
@@ -415,16 +501,22 @@
     padding: 2px 5px;
 }
 
-/* Large, Playable 3D WebGL Viewport */
+/* Large, Full-Frame 3D WebGL Viewport */
 .opto-canvas-wrap {
     position: relative;
     width: 100%;
-    height: clamp(460px, 64vh, 700px);
+    height: clamp(510px, 72vh, 840px);
     background: #ffffff;
     border-radius: 20px;
     border: 1px solid #cbd5e1;
     overflow: hidden;
     box-shadow: inset 0 0 32px rgba(15, 23, 42, 0.04);
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.opto-canvas-wrap.is-hit {
+    border-color: #ef4444;
+    box-shadow: inset 0 0 42px rgba(239, 68, 68, 0.28), 0 0 0 3px rgba(239, 68, 68, 0.35);
 }
 
 #opto-maze-canvas {
@@ -731,7 +823,20 @@
 @media (max-width: 720px) {
     #view-chess { padding: 84px 0 48px !important; }
     .opto-stage { padding: 12px; border-radius: 20px; }
-    .opto-canvas-wrap { height: clamp(320px, 50vh, 440px); }
+    .opto-canvas-wrap { height: clamp(360px, 56vh, 490px); }
+    #view-chess .opto-stage.is-fullframe { padding: 6px 8px; gap: 5px; }
+    #view-chess .opto-stage.is-fullframe .opto-hud-title,
+    #view-chess .opto-stage.is-fullframe .opto-level-hint { display: none; }
+    #view-chess .opto-stage.is-fullframe .opto-hud-left { gap: 5px; }
+    #view-chess .opto-stage.is-fullframe .opto-stats { gap: 4px; }
+    #view-chess .opto-stage.is-fullframe .opto-pill { padding: 4px 7px; font-size: 10.5px; }
+    #view-chess .opto-stage.is-fullframe .opto-btn { padding: 5px 8px; font-size: 11px; }
+    #view-chess .opto-stage.is-fullframe .opto-dpad { grid-template-columns: repeat(3, 36px); grid-template-rows: repeat(2, 36px); }
+    #view-chess .opto-stage.is-fullframe .opto-live-cam,
+    #view-chess .opto-stage.is-fullframe .opto-mouse-card { height: 64px; width: 68px; border-radius: 12px; }
+    #view-chess .opto-stage.is-fullframe .opto-mouse-mascot { width: 34px; height: 34px; }
+    #view-chess .opto-stage.is-fullframe .opto-mouse-state,
+    #view-chess .opto-stage.is-fullframe .opto-live-caption { font-size: 8px; padding: 1px 4px; }
     .opto-cam-hint { top: 8px; bottom: auto; left: 8px; right: 8px; text-align: center; font-size: 10px; padding: 4px 8px; }
     .opto-cam-stack { width: 100%; justify-content: flex-end; }
     .opto-live-cam { width: 126px; height: 122px; }

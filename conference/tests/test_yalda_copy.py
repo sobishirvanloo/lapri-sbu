@@ -21,7 +21,7 @@ class YaldaCopyTests(TestCase):
             self.assertContains(page, text)
         self.assertContains(page, 'data-image-error="تصویر باید JPG، PNG یا WebP و حداکثر ۴ مگابایت باشد."', count=2)
         self.assertContains(self.client.get('/quantum-yalda/gallery/'), 'اثری برای نمایش وجود ندارد.')
-        chess = self.client.get('/quantum-yalda/chess/')
+        chess = self.client.get('/quantum-yalda/opto-mouse-maze/')
         self.assertContains(chess, '╱╲ آینه چرخان')
         self.assertContains(chess, 'data-mirror-label="تغییر زاویه آینه"')
 
@@ -67,7 +67,7 @@ class YaldaCopyTests(TestCase):
         override_copy('board', mirror_label=unsafe, hit='Target reached', legend_target='')
         override_copy('chess', login_prompt='Sign in for chess')
         override_copy('gallery', empty='No results', search_hint=unsafe)
-        chess = self.client.get('/quantum-yalda/chess/')
+        chess = self.client.get('/quantum-yalda/opto-mouse-maze/')
         self.assertContains(chess, f'data-mirror-label="{escape(unsafe)}"')
         self.assertContains(chess, 'Target reached')
         self.assertContains(chess, 'Sign in for chess')

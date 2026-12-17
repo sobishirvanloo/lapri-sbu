@@ -3,10 +3,10 @@
 {% block extra_head %}
 <link rel="stylesheet" href="/assets/css/yalda-utilities.css">
 <link rel="stylesheet" href="/assets/css/yalda.css?v=5">
-<link rel="stylesheet" href="/assets/css/opto_maze.css?v=4">
+<link rel="stylesheet" href="/assets/css/opto_maze.css?v=6">
 <script defer src="/assets/js/yalda.js?v=4"></script>
 <script defer src="/assets/js/vendor/three.min.js"></script>
-<script defer src="/assets/js/opto_maze.js?v=3"></script>
+<script defer src="/assets/js/opto_maze.js?v=5"></script>
 {% endblock %}
 {% block content %}
 <div id="yalda" dir="rtl">
@@ -51,6 +51,7 @@
             <div class="opto-hud-title-row">
               <h2 class="opto-hud-title">هزارتوی اپتوژنتیک (Opto-Mouse Maze Pro 3D)</h2>
               <div class="opto-hud-actions">
+                <button type="button" id="opto-fullscreen-btn" class="opto-btn primary" title="نمایش تمام‌صفحه">⛶ تمام‌صفحه</button>
                 <button type="button" id="opto-zoom-in" class="opto-btn" title="بزرگ‌نمایی">+</button>
                 <button type="button" id="opto-zoom-out" class="opto-btn" title="کوچک‌نمایی">−</button>
                 <button type="button" id="opto-cam-reset" class="opto-btn">🎥 بازنشانی دوربین</button>
@@ -60,8 +61,11 @@
             <div class="opto-stats">
               <span class="opto-pill">مرحله: <strong id="hud-level">1 / 10</strong></span>
               <span class="opto-pill">زمان: <strong id="hud-time">0.0s</strong></span>
+              <span class="opto-pill">سنسور: <strong id="hud-detectors">0 / 1</strong></span>
               <span class="opto-pill">پالس نوری: <strong id="hud-pulses">0</strong></span>
-              <span class="opto-pill">مجموع امتیاز: <strong id="hud-score">0</strong></span>
+              <span class="opto-pill">برخورد: <strong id="hud-deaths">0</strong></span>
+              <span class="opto-pill">امتیاز کل: <strong id="hud-score">0</strong></span>
+              <span class="opto-pill opto-gate-pill" id="hud-gate-pill" hidden>دروازه زرد: <strong id="hud-gate">0.0s</strong></span>
             </div>
           </div>
 
@@ -90,7 +94,7 @@
         <!-- بوم سه‌بعدی WebGL میز اپتیکی -->
         <div class="opto-canvas-wrap">
           <canvas id="opto-maze-canvas"></canvas>
-          <span class="opto-cam-hint">چرخش دوربین: کشیدن موس · زوم: اسکرول · حرکت: WASD / جهت‌نما</span>
+          <span class="opto-cam-hint">نصب/چرخش المان: کلیک روی حفره M6 (یا R) · چرخش دوربین: کشیدن · حرکت: WASD / جهت‌نما</span>
           <div id="opto-overlay" class="opto-overlay-msg" hidden>
             <div class="opto-overlay-card">
               <h3 id="opto-overlay-title"></h3>
@@ -112,6 +116,9 @@
             <button type="button" data-dir="right" aria-label="راست">→</button>
           </div>
         </div>
+
+        <!-- نوار راهنمای تاکتیکی مرحله -->
+        <div id="opto-level-hint" class="opto-level-hint"></div>
 
         <!-- انتخاب مراحل ۱ تا ۱۰ -->
         <div id="opto-level-bar" class="opto-levels"></div>

@@ -19,11 +19,17 @@
     var overlayBtn = document.getElementById("opto-overlay-btn");
     var levelBarEl = document.getElementById("opto-level-bar");
     var toolsEl = document.getElementById("opto-tools");
+    var levelHintEl = document.getElementById("opto-level-hint");
 
     var hudLevel = document.getElementById("hud-level");
     var hudTime = document.getElementById("hud-time");
+    var hudDetectors = document.getElementById("hud-detectors");
     var hudPulses = document.getElementById("hud-pulses");
+    var hudDeaths = document.getElementById("hud-deaths");
     var hudScore = document.getElementById("hud-score");
+    var hudGatePill = document.getElementById("hud-gate-pill");
+    var hudGate = document.getElementById("hud-gate");
+    var fullScreenBtn = document.getElementById("opto-fullscreen-btn");
     var soundBtn = document.getElementById("opto-sound-btn");
     var camResetBtn = document.getElementById("opto-cam-reset");
     var zoomInBtn = document.getElementById("opto-zoom-in");
@@ -70,240 +76,719 @@
     // 10 Mathematically Verified Solvable Progressive Levels
     var LEVELS = [
         {
-            id: 1,
-            name: "آشنایی با فیبر نوری",
-            hint: "با کلیدهای جهت‌نما یا WASD موش را به اتاقک سبز ببرید و از لیزرهای پالسی عبور کنید.",
-            map: [
+            "id": 1,
+            "name": "آغاز در آزمایشگاه قفل‌شده",
+            "hint": "با آینه پرتو بالا را به سنسور سمت راست برسانید، مسیر لیزر پایین را با مسدودکننده ببندید و از پالس سریع بگذرید.",
+            "map": [
                 "##############",
-                "#S..#........#",
-                "#...#..####..#",
-                "#......#.....#",
-                "#####..#..####",
+                "#S...#.......#",
+                "#....#..###..#",
+                "#....#....D..#",
+                "####.###.##..#",
                 "#.........#..#",
                 "#..#####..#..#",
                 "#...........E#",
                 "##############"
             ],
-            lasers: [
-                { type: "static", x: 8.5, y: 1, dx: 0, dy: 1 },
-                { type: "pulsing", x: 6.5, y: 5, dx: 0, dy: 1, period: 2.8, duty: 0.45, phase: 0 },
-                { type: "pulsing", x: 9.5, y: 6, dx: 0, dy: 1, period: 3.0, duty: 0.45, phase: 1.5 }
+            "lasers": [
+                {
+                    "type": "static",
+                    "x": 6.5,
+                    "y": 1.5,
+                    "dx": 0,
+                    "dy": 1
+                },
+                {
+                    "type": "static",
+                    "x": 1.5,
+                    "y": 7.5,
+                    "dx": 1,
+                    "dy": 0
+                },
+                {
+                    "type": "pulsing",
+                    "x": 9.5,
+                    "y": 7.5,
+                    "dx": 0,
+                    "dy": -1,
+                    "period": 1.45,
+                    "duty": 0.56,
+                    "phase": 0
+                }
             ],
-            plates: [],
-            detectors: [],
-            inventory: {}
+            "plates": [],
+            "detectors": [
+                {
+                    "x": 10.5,
+                    "y": 3.5
+                }
+            ],
+            "inventory": {
+                "mirror": 1,
+                "blocker": 1
+            }
         },
         {
-            id: 2,
-            name: "ریتم فوتون‌ها",
-            hint: "به خط‌چین هشدار طلایی قبل از روشن شدن لیزرهای پالسی دقت کنید.",
-            map: [
+            "id": 2,
+            "name": "فیلتر امن و ریتم تند",
+            "hint": "فیلتر کاهنده را روی گذرگاه میانی بگذارید تا لیزر آبی و ایمن شود؛ سپس با آینه سنسور بالا-راست را روشن کرده از دو پالس تند عبور کنید.",
+            "map": [
                 "##############",
-                "#S.....#.....#",
-                "####...#..#..#",
-                "#......#..#..#",
-                "#..#####..#..#",
-                "#............#",
-                "#..####..###.#",
-                "#.....#.....E#",
+                "#S....#......#",
+                "#.###.#..##..#",
+                "#.....#...#D.#",
+                "#####.######.#",
+                "#.........#..#",
+                "#..#####.##..#",
+                "#...........E#",
                 "##############"
             ],
-            lasers: [
-                { type: "pulsing", x: 4.5, y: 1, dx: 0, dy: 1, period: 2.4, duty: 0.45, phase: 0 },
-                { type: "pulsing", x: 6.5, y: 5, dx: 0, dy: 1, period: 2.4, duty: 0.45, phase: 1.2 },
-                { type: "pulsing", x: 10.5, y: 5, dx: 0, dy: 1, period: 2.6, duty: 0.45, phase: 0.6 }
+            "lasers": [
+                {
+                    "type": "static",
+                    "x": 5.5,
+                    "y": 1.5,
+                    "dx": 0,
+                    "dy": 1
+                },
+                {
+                    "type": "static",
+                    "x": 8.5,
+                    "y": 1.5,
+                    "dx": 1,
+                    "dy": 0
+                },
+                {
+                    "type": "pulsing",
+                    "x": 9.5,
+                    "y": 7.5,
+                    "dx": 0,
+                    "dy": -1,
+                    "period": 1.3,
+                    "duty": 0.58,
+                    "phase": 0
+                },
+                {
+                    "type": "pulsing",
+                    "x": 11.5,
+                    "y": 7.5,
+                    "dx": 0,
+                    "dy": -1,
+                    "period": 1.3,
+                    "duty": 0.58,
+                    "phase": 0.65
+                }
             ],
-            plates: [],
-            detectors: [],
-            inventory: {}
+            "plates": [],
+            "detectors": [
+                {
+                    "x": 11.5,
+                    "y": 3.5
+                }
+            ],
+            "inventory": {
+                "attenuator": 1,
+                "mirror": 1
+            }
         },
         {
-            id: 3,
-            name: "کلیدهای فشاری",
-            hint: "روی کلید زرد کف زمین بروید تا دروازه لیزری خروجی موقتاً خاموش شود.",
-            map: [
+            "id": 3,
+            "name": "رادار چرخان و دروازه زمانی",
+            "hint": "نور گذرگاه کلید را با فیلتر کاهنده ایمن کنید، با آینه سنسور بالا را بزنید و پس از فشردن کلید زرد پیش از ۵ ثانیه به خروجی برسید!",
+            "map": [
                 "##############",
                 "#S..#........#",
                 "#...#..####..#",
-                "#P..#........#",
-                "#...######...#",
-                "#............#",
-                "#####...######",
-                "#...........E#",
-                "##############"
-            ],
-            lasers: [
-                { type: "static", x: 11.5, y: 7, dx: 0, dy: 1, gateId: "g1" },
-                { type: "pulsing", x: 7.5, y: 5, dx: 0, dy: 1, period: 2.6, duty: 0.45, phase: 0 }
-            ],
-            plates: [{ x: 1.5, y: 3.5, targetGate: "g1", duration: 9.0 }],
-            detectors: [],
-            inventory: {}
-        },
-        {
-            id: 4,
-            name: "اولین مسدودکننده",
-            hint: "مسدودکننده پرتو را انتخاب کرده و روی حفره M6 مسیر لیزر ثابت کلیک کنید تا راه باز شود.",
-            map: [
-                "##############",
-                "#S...........#",
-                "#............#",
-                "###.##########",
-                "#............#",
-                "#..########..#",
+                "#P..#.......D#",
+                "#......##.####",
+                "#####..##.####",
                 "#............#",
                 "#...........E#",
                 "##############"
             ],
-            lasers: [
-                { type: "static", x: 1.5, y: 3.5, dx: 1, dy: 0 },
-                { type: "pulsing", x: 10.5, y: 6, dx: 0, dy: 1, period: 2.5, duty: 0.45, phase: 0 }
+            "lasers": [
+                {
+                    "type": "static",
+                    "x": 3.5,
+                    "y": 2.5,
+                    "dx": -1,
+                    "dy": 0
+                },
+                {
+                    "type": "static",
+                    "x": 6.5,
+                    "y": 1.5,
+                    "dx": 1,
+                    "dy": 0
+                },
+                {
+                    "type": "sweeping",
+                    "x": 8.5,
+                    "y": 3.5,
+                    "angle": 0,
+                    "speed": 1.45
+                },
+                {
+                    "type": "static",
+                    "x": 10.5,
+                    "y": 6.5,
+                    "dx": 0,
+                    "dy": 1,
+                    "gateId": "g3"
+                },
+                {
+                    "type": "pulsing",
+                    "x": 4.5,
+                    "y": 6.5,
+                    "dx": 0,
+                    "dy": 1,
+                    "period": 1.35,
+                    "duty": 0.58,
+                    "phase": 0
+                }
             ],
-            plates: [],
-            detectors: [],
-            inventory: { blocker: 1 }
+            "plates": [
+                {
+                    "x": 1.5,
+                    "y": 3.5,
+                    "targetGate": "g3",
+                    "duration": 5.2
+                }
+            ],
+            "detectors": [
+                {
+                    "x": 12.5,
+                    "y": 3.5
+                }
+            ],
+            "inventory": {
+                "attenuator": 1,
+                "mirror": 1
+            }
         },
         {
-            id: 5,
-            name: "رادار لیزری",
-            hint: "از پناهگاه‌های دیواری و مسدودکننده برای عبور از لیزر چرخان استفاده کنید.",
-            map: [
-                "##############",
-                "#S..#........#",
-                "#...#........#",
-                "#............#",
-                "#.....##.....#",
-                "#............#",
-                "#...#....#...#",
-                "#...#....#..E#",
-                "##############"
-            ],
-            lasers: [
-                { type: "sweeping", x: 7.0, y: 4.5, angle: 0, speed: 0.95 },
-                { type: "static", x: 11.5, y: 5, dx: 0, dy: 1 }
-            ],
-            plates: [],
-            detectors: [],
-            inventory: { blocker: 1 }
-        },
-        {
-            id: 6,
-            name: "بازتاب نور",
-            hint: "آینه چرخان را در مسیر لیزر قرار دهید تا پرتو را به سنسور نوری بتاباند و خروجی باز شود.",
-            map: [
-                "##############",
-                "#S...........#",
-                "#..####......#",
-                "#.....#......#",
-                "#.....#...D..#",
-                "#.....#......#",
-                "#.......###..#",
-                "#...........E#",
-                "##############"
-            ],
-            lasers: [
-                { type: "static", x: 7.5, y: 1, dx: 0, dy: 1 }
-            ],
-            plates: [],
-            detectors: [{ x: 10.5, y: 4.5 }],
-            inventory: { mirror: 1 }
-        },
-        {
-            id: 7,
-            name: "تقاطع دوگانه",
-            hint: "از کلید کف زمین و مسدودکننده/فیلتر کاهنده برای عبور ایمن از تقاطع لیزری استفاده کنید.",
-            map: [
-                "##############",
-                "#S..#........#",
-                "#P..#..####..#",
-                "#............#",
-                "####..####...#",
-                "#............#",
-                "#..#####..####",
-                "#...........E#",
-                "##############"
-            ],
-            lasers: [
-                { type: "static", x: 5.5, y: 3, dx: 0, dy: 1 },
-                { type: "static", x: 9.5, y: 5, dx: 0, dy: 1, gateId: "g2" },
-                { type: "pulsing", x: 3.5, y: 5, dx: 0, dy: 1, period: 2.0, duty: 0.5, phase: 0 }
-            ],
-            plates: [{ x: 1.5, y: 2.5, targetGate: "g2", duration: 8.5 }],
-            detectors: [],
-            inventory: { blocker: 1, attenuator: 1 }
-        },
-        {
-            id: 8,
-            name: "معمای منشور و سنسور",
-            hint: "با تقسیم‌کننده پرتو و آینه، هر دو سنسور نوری را هم‌زمان روشن کنید.",
-            map: [
+            "id": 4,
+            "name": "منشور دوگانه در رگبار پالس",
+            "hint": "با تقسیم‌کننده پرتو یک لیزر را به سنسور اول و شاخه دیگر را با آینه به سنسور دوم بتابانید؛ سپس پرتو پایینی را مسدود کنید.",
+            "map": [
                 "##############",
                 "#S...........#",
                 "#..###..###..#",
-                "#............#",
-                "#.........D#.#",
-                "#.#D.........#",
-                "#..###..###..#",
+                "#..D.........#",
+                "#....#.##.#..#",
+                "#...........D#",
+                "#.##..###.##.#",
                 "#...........E#",
                 "##############"
             ],
-            lasers: [
-                { type: "static", x: 6.5, y: 1, dx: 0, dy: 1 }
+            "lasers": [
+                {
+                    "type": "static",
+                    "x": 6.5,
+                    "y": 1.5,
+                    "dx": 0,
+                    "dy": 1
+                },
+                {
+                    "type": "static",
+                    "x": 2.5,
+                    "y": 7.5,
+                    "dx": 1,
+                    "dy": 0
+                },
+                {
+                    "type": "pulsing",
+                    "x": 11.5,
+                    "y": 1.5,
+                    "dx": 0,
+                    "dy": 1,
+                    "period": 1.25,
+                    "duty": 0.6,
+                    "phase": 0
+                },
+                {
+                    "type": "sweeping",
+                    "x": 4.5,
+                    "y": 5.5,
+                    "angle": 0,
+                    "speed": 1.45
+                }
             ],
-            plates: [],
-            detectors: [{ x: 10.5, y: 4.5 }, { x: 3.5, y: 5.5 }],
-            inventory: { splitter: 1, mirror: 1 }
+            "plates": [],
+            "detectors": [
+                {
+                    "x": 3.5,
+                    "y": 3.5
+                },
+                {
+                    "x": 12.5,
+                    "y": 5.5
+                }
+            ],
+            "inventory": {
+                "splitter": 1,
+                "mirror": 1,
+                "blocker": 1
+            }
         },
         {
-            id: 9,
-            name: "دالان چرخان",
-            hint: "ترکیب دو لیزر چرخان و ابزارهای اپتیکی برای رسیدن به اتاقک سبز.",
-            map: [
+            "id": 5,
+            "name": "دوئل رادارها و انعکاس مضاعف",
+            "hint": "با منشور و آینه هر دو سنسور را روشن کرده و گذرگاه پایین را با مسدودکننده امن کنید (مواظب رادارهای معکوس باشید).",
+            "map": [
                 "##############",
-                "#S..#........#",
-                "#...#...##...#",
+                "#S...........#",
+                "#.###.....D..#",
+                "#..D#........#",
+                "#....####....#",
                 "#............#",
-                "#..##....##..#",
-                "#............#",
-                "#...##...#...#",
-                "#........#..E#",
+                "#...#.....#.##",
+                "#...#.......E#",
                 "##############"
             ],
-            lasers: [
-                { type: "sweeping", x: 4.5, y: 3.5, angle: 0, speed: 1.05 },
-                { type: "sweeping", x: 9.5, y: 5.5, angle: 1.5, speed: -1.05 },
-                { type: "static", x: 11.5, y: 6, dx: 0, dy: 1 }
+            "lasers": [
+                {
+                    "type": "static",
+                    "x": 1.5,
+                    "y": 5.5,
+                    "dx": 1,
+                    "dy": 0
+                },
+                {
+                    "type": "sweeping",
+                    "x": 5.5,
+                    "y": 2.5,
+                    "angle": 0,
+                    "speed": 1.55
+                },
+                {
+                    "type": "sweeping",
+                    "x": 9.5,
+                    "y": 4.5,
+                    "angle": 1.5,
+                    "speed": -1.55
+                },
+                {
+                    "type": "static",
+                    "x": 5.5,
+                    "y": 7.5,
+                    "dx": 1,
+                    "dy": 0
+                }
             ],
-            plates: [],
-            detectors: [],
-            inventory: { blocker: 1, mirror: 1, attenuator: 1 }
+            "plates": [],
+            "detectors": [
+                {
+                    "x": 10.5,
+                    "y": 2.5
+                },
+                {
+                    "x": 3.5,
+                    "y": 3.5
+                }
+            ],
+            "inventory": {
+                "splitter": 1,
+                "mirror": 1,
+                "blocker": 1
+            }
         },
         {
-            id: 10,
-            name: "آزمون نهایی اپتوژنتیک",
-            hint: "هر دو سنسور نوری را فعال کرده، کلید کف زمین را بفشارید و از لیزر چرخان عبور کنید!",
-            map: [
+            "id": 6,
+            "name": "تونل کاهنده و قفل دوقلو",
+            "hint": "تونل میانی را با فیلتر کاهنده ایمن کنید تا پرتو آبی هر دو سنسور را هم‌زمان روشن کند؛ سپس کلید زرد را بزنید و سریع از گذرگاه پایین به خروجی برسید!",
+            "map": [
                 "##############",
-                "#S..#........#",
-                "#P..#.....D#.#",
-                "#............#",
-                "###...##...###",
-                "#............#",
-                "#..#.D.....#.#",
+                "#S...........#",
+                "#.##.#..##.###",
+                "#P...........#",
+                "######.#######",
+                "#..........D.#",
+                "#..D...#######",
                 "#...........E#",
                 "##############"
             ],
-            lasers: [
-                { type: "static", x: 8.5, y: 1, dx: 0, dy: 1 },
-                { type: "sweeping", x: 5.0, y: 5.5, angle: 0, speed: 1.0 },
-                { type: "static", x: 11.5, y: 6, dx: 0, dy: 1, gateId: "g10" }
+            "lasers": [
+                {
+                    "type": "static",
+                    "x": 6.5,
+                    "y": 1.5,
+                    "dx": 0,
+                    "dy": 1
+                },
+                {
+                    "type": "sweeping",
+                    "x": 8.5,
+                    "y": 3.5,
+                    "angle": 0.4,
+                    "speed": 1.65
+                },
+                {
+                    "type": "static",
+                    "x": 9.5,
+                    "y": 7.5,
+                    "dx": 1,
+                    "dy": 0,
+                    "gateId": "g6"
+                },
+                {
+                    "type": "pulsing",
+                    "x": 4.5,
+                    "y": 7.5,
+                    "dx": 0,
+                    "dy": -1,
+                    "period": 1.25,
+                    "duty": 0.6,
+                    "phase": 0
+                }
             ],
-            plates: [{ x: 1.5, y: 2.5, targetGate: "g10", duration: 10.0 }],
-            detectors: [{ x: 10.5, y: 2.5 }, { x: 5.5, y: 6.5 }],
-            inventory: { mirror: 2, splitter: 1, blocker: 1 }
+            "plates": [
+                {
+                    "x": 1.5,
+                    "y": 3.5,
+                    "targetGate": "g6",
+                    "duration": 6.0
+                }
+            ],
+            "detectors": [
+                {
+                    "x": 11.5,
+                    "y": 5.5
+                },
+                {
+                    "x": 3.5,
+                    "y": 6.5
+                }
+            ],
+            "inventory": {
+                "attenuator": 1,
+                "splitter": 1,
+                "mirror": 1
+            }
+        },
+        {
+            "id": 7,
+            "name": "آینه‌های متقاطع و رگبار دوطرفه",
+            "hint": "پرتو افقی بالا را با منشور و دو آینه به دو سنسور دور برسانید و هم‌زمان لیزر ردیف پایین را برای باز کردن مسیر خروج مسدود کنید.",
+            "map": [
+                "##############",
+                "#S...#.......#",
+                "#....#..#..D.#",
+                "#............#",
+                "#.##..########",
+                "#............#",
+                "#.D..###.....#",
+                "#...........E#",
+                "##############"
+            ],
+            "lasers": [
+                {
+                    "type": "static",
+                    "x": 4.5,
+                    "y": 1.5,
+                    "dx": 0,
+                    "dy": 1
+                },
+                {
+                    "type": "static",
+                    "x": 12.5,
+                    "y": 5.5,
+                    "dx": -1,
+                    "dy": 0
+                },
+                {
+                    "type": "pulsing",
+                    "x": 6.5,
+                    "y": 1.5,
+                    "dx": 0,
+                    "dy": 1,
+                    "period": 1.2,
+                    "duty": 0.62,
+                    "phase": 0
+                },
+                {
+                    "type": "pulsing",
+                    "x": 9.5,
+                    "y": 7.5,
+                    "dx": 0,
+                    "dy": -1,
+                    "period": 1.2,
+                    "duty": 0.62,
+                    "phase": 0.55
+                },
+                {
+                    "type": "sweeping",
+                    "x": 6.5,
+                    "y": 5.5,
+                    "angle": 0,
+                    "speed": 1.65
+                }
+            ],
+            "plates": [],
+            "detectors": [
+                {
+                    "x": 2.5,
+                    "y": 6.5
+                },
+                {
+                    "x": 11.5,
+                    "y": 2.5
+                }
+            ],
+            "inventory": {
+                "splitter": 1,
+                "mirror": 2,
+                "blocker": 1
+            }
+        },
+        {
+            "id": 8,
+            "name": "کمربند راداری سه‌لایه",
+            "hint": "نور را به دو سنسور برسانید، پرتو مسدودکننده گذرگاه را آبی کنید و پس از فشردن کلید، از میان دو رادار سریع بگذرید.",
+            "map": [
+                "##############",
+                "#S....#......#",
+                "#.P...#..##..#",
+                "#.........D..#",
+                "###.######.###",
+                "#............#",
+                "#...D###..####",
+                "#...........E#",
+                "##############"
+            ],
+            "lasers": [
+                {
+                    "type": "static",
+                    "x": 3.5,
+                    "y": 1.5,
+                    "dx": 0,
+                    "dy": 1
+                },
+                {
+                    "type": "static",
+                    "x": 11.5,
+                    "y": 5.5,
+                    "dx": -1,
+                    "dy": 0
+                },
+                {
+                    "type": "sweeping",
+                    "x": 5.5,
+                    "y": 2.5,
+                    "angle": 0.2,
+                    "speed": 1.75
+                },
+                {
+                    "type": "sweeping",
+                    "x": 7.5,
+                    "y": 5.5,
+                    "angle": 1.1,
+                    "speed": -1.75
+                },
+                {
+                    "type": "static",
+                    "x": 9.5,
+                    "y": 7.5,
+                    "dx": 1,
+                    "dy": 0,
+                    "gateId": "g8"
+                }
+            ],
+            "plates": [
+                {
+                    "x": 2.5,
+                    "y": 2.5,
+                    "targetGate": "g8",
+                    "duration": 5.0
+                }
+            ],
+            "detectors": [
+                {
+                    "x": 10.5,
+                    "y": 3.5
+                },
+                {
+                    "x": 4.5,
+                    "y": 6.5
+                }
+            ],
+            "inventory": {
+                "attenuator": 1,
+                "splitter": 1,
+                "mirror": 1
+            }
+        },
+        {
+            "id": 9,
+            "name": "شبکه سه‌گانه موج پیاپی",
+            "hint": "با دو منشور و یک آینه هر ۳ سنسور نوری را یکجا روشن کنید، پرتو سدکننده ردیف پایین را مسدود کرده و از موج پالس‌ها بگذرید!",
+            "map": [
+                "##############",
+                "#S..#........#",
+                "#...#..####..#",
+                "#..D.......D.#",
+                "#....###D.#..#",
+                "#............#",
+                "#..####....###",
+                "#...........E#",
+                "##############"
+            ],
+            "lasers": [
+                {
+                    "type": "static",
+                    "x": 2.5,
+                    "y": 5.5,
+                    "dx": 1,
+                    "dy": 0
+                },
+                {
+                    "type": "static",
+                    "x": 8.5,
+                    "y": 7.5,
+                    "dx": 1,
+                    "dy": 0
+                },
+                {
+                    "type": "pulsing",
+                    "x": 5.5,
+                    "y": 1.5,
+                    "dx": 0,
+                    "dy": 1,
+                    "period": 1.15,
+                    "duty": 0.62,
+                    "phase": 0
+                },
+                {
+                    "type": "pulsing",
+                    "x": 7.5,
+                    "y": 7.5,
+                    "dx": 0,
+                    "dy": -1,
+                    "period": 1.15,
+                    "duty": 0.62,
+                    "phase": 0.55
+                },
+                {
+                    "type": "sweeping",
+                    "x": 8.5,
+                    "y": 3.5,
+                    "angle": 0,
+                    "speed": 1.8
+                }
+            ],
+            "plates": [],
+            "detectors": [
+                {
+                    "x": 3.5,
+                    "y": 3.5
+                },
+                {
+                    "x": 11.5,
+                    "y": 3.5
+                },
+                {
+                    "x": 8.5,
+                    "y": 4.5
+                }
+            ],
+            "inventory": {
+                "splitter": 2,
+                "mirror": 1,
+                "blocker": 1
+            }
+        },
+        {
+            "id": 10,
+            "name": "آزمون نهایی استاد اپتوژنتیک",
+            "hint": "اوج چالش: هر ۳ سنسور نوری را فعال کنید، تونل میانی را با فیلتر کاهنده ایمن سازید، کلید زمانی را بزنید و از میان ۲ رادار سریع بگذرید!",
+            "map": [
+                "##############",
+                "#S..#........#",
+                "#P..#..D...D.#",
+                "#............#",
+                "#####.####.###",
+                "#............#",
+                "#..D..####.###",
+                "#...........E#",
+                "##############"
+            ],
+            "lasers": [
+                {
+                    "type": "static",
+                    "x": 5.5,
+                    "y": 1.5,
+                    "dx": 0,
+                    "dy": 1
+                },
+                {
+                    "type": "static",
+                    "x": 6.5,
+                    "y": 3.5,
+                    "dx": 1,
+                    "dy": 0
+                },
+                {
+                    "type": "sweeping",
+                    "x": 8.5,
+                    "y": 3.5,
+                    "angle": 0.2,
+                    "speed": 1.85
+                },
+                {
+                    "type": "sweeping",
+                    "x": 8.5,
+                    "y": 5.5,
+                    "angle": 1.6,
+                    "speed": -1.8
+                },
+                {
+                    "type": "static",
+                    "x": 10.5,
+                    "y": 7.5,
+                    "dx": 1,
+                    "dy": 0,
+                    "gateId": "g10"
+                },
+                {
+                    "type": "pulsing",
+                    "x": 10.5,
+                    "y": 5.5,
+                    "dx": 0,
+                    "dy": -1,
+                    "period": 1.15,
+                    "duty": 0.62,
+                    "phase": 0
+                }
+            ],
+            "plates": [
+                {
+                    "x": 1.5,
+                    "y": 2.5,
+                    "targetGate": "g10",
+                    "duration": 6.5
+                }
+            ],
+            "detectors": [
+                {
+                    "x": 7.5,
+                    "y": 2.5
+                },
+                {
+                    "x": 11.5,
+                    "y": 2.5
+                },
+                {
+                    "x": 3.5,
+                    "y": 6.5
+                }
+            ],
+            "inventory": {
+                "attenuator": 1,
+                "splitter": 1,
+                "mirror": 2
+            }
         }
     ];
-
     var TOOL_NAMES = {
         blocker: "مسدودکننده پرتو",
         mirror: "آینه چرخان",
@@ -325,6 +810,10 @@
         post: { x: 0.4, y: 1.5 },
         placed: [],
         selectedTool: null,
+        removeMode: false,
+        ghostAngle: 45,
+        hoverCell: null,
+        lastEditedOptic: null,
         platesState: {},
         pulses: 0,
         pulseAnims: [],
@@ -337,15 +826,15 @@
         lastTs: 0,
         detectorsLit: {},
         shockwave: 0,
-        cam: { theta: 0, phi: 0.72, radius: 11.6, manualZoom: false }
+        cam: { theta: 0, phi: 0.62, radius: 11.4, manualZoom: false }
     };
 
     function getDefaultRadius(aspect) {
         var tanHalf = Math.tan((42 * Math.PI / 180) / 2);
         var a = Math.max(0.65, aspect || 1.5);
         var rHoriz = 7.7 / (tanHalf * a);
-        var rVert = (4.8 * Math.cos(0.72) + 0.9) / tanHalf;
-        return Math.max(10.8, Math.min(25, Math.max(rHoriz, rVert)));
+        var rVert = (4.8 * Math.cos(0.62) + 0.85) / tanHalf;
+        return Math.max(10.6, Math.min(25, Math.max(rHoriz, rVert)));
     }
 
     // -----------------------------------------------------------------------
@@ -485,15 +974,85 @@
         tableGroup.add(ring);
     });
 
-    // Hover highlight ring on M6 hole
+    // Hover highlight ring + translucent 3D optical ghost preview on M6 hole
+    var hoverRingMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide, transparent: true, opacity: 0.85 });
     var hoverRing = new THREE.Mesh(
-        new THREE.RingGeometry(0.22, 0.32, 24),
-        new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
+        new THREE.RingGeometry(0.22, 0.34, 24),
+        hoverRingMat
     );
     hoverRing.rotation.x = -Math.PI / 2;
     hoverRing.position.y = 0.015;
     hoverRing.visible = false;
     scene.add(hoverRing);
+
+    var ghostGroup = new THREE.Group();
+    ghostGroup.visible = false;
+    scene.add(ghostGroup);
+
+    function canPlaceCell(cx, cy) {
+        if (isWall(cx, cy)) return false;
+        var lvl = LEVELS[state.levelIdx];
+        var ch = lvl.map[cy][cx];
+        if (ch === "S" || ch === "E" || ch === "D" || ch === "P") return false;
+        if (lvl.lasers.some(function (ls) { return Math.floor(ls.x) === cx && Math.floor(ls.y) === cy; })) return false;
+        if (Math.hypot(state.mouse.x - (cx + 0.5), state.mouse.y - (cy + 0.5)) < 0.42) return false;
+        return true;
+    }
+
+    function updateGhostPreview() {
+        while (ghostGroup.children.length) ghostGroup.remove(ghostGroup.children[0]);
+        var hc = state.hoverCell;
+        if (!hc || isWall(hc.cx, hc.cy)) {
+            hoverRing.visible = false;
+            ghostGroup.visible = false;
+            return;
+        }
+        hoverRing.visible = true;
+        hoverRing.position.x = toWorldX(hc.cx + 0.5);
+        hoverRing.position.z = toWorldZ(hc.cy + 0.5);
+
+        var existing = state.placed.find(function (p) { return p.cx === hc.cx && p.cy === hc.cy; });
+        if (existing) {
+            hoverRingMat.color.setHex(state.removeMode ? 0xef4444 : 0xf59e0b);
+            ghostGroup.visible = false;
+            return;
+        }
+        if (state.removeMode || !canPlaceCell(hc.cx, hc.cy)) {
+            hoverRingMat.color.setHex(0xef4444);
+            ghostGroup.visible = false;
+            return;
+        }
+        var lvl = LEVELS[state.levelIdx];
+        var maxCount = state.selectedTool ? ((lvl.inventory && lvl.inventory[state.selectedTool]) || 0) : 0;
+        var left = state.selectedTool ? (maxCount - countPlaced(state.selectedTool)) : 0;
+        if (!state.selectedTool || left <= 0) {
+            hoverRingMat.color.setHex(0x38bdf8);
+            ghostGroup.visible = false;
+            return;
+        }
+
+        hoverRingMat.color.setHex(0x10b981);
+        ghostGroup.visible = true;
+        ghostGroup.position.set(toWorldX(hc.cx + 0.5), 0, toWorldZ(hc.cy + 0.5));
+        ghostGroup.rotation.y = (state.selectedTool === "mirror" || state.selectedTool === "splitter")
+            ? (-state.ghostAngle * Math.PI / 180)
+            : 0;
+
+        var gColor = state.selectedTool === "blocker" ? 0x0f172a
+            : (state.selectedTool === "attenuator" ? 0x38bdf8
+            : (state.selectedTool === "splitter" ? 0x0ea5e9 : 0x10b981));
+        var gGeo = state.selectedTool === "blocker"
+            ? new THREE.BoxGeometry(0.56, 0.52, 0.24)
+            : (state.selectedTool === "attenuator"
+                ? new THREE.BoxGeometry(0.54, 0.5, 0.14)
+                : new THREE.BoxGeometry(0.68, 0.52, 0.08));
+        var gMesh = new THREE.Mesh(
+            gGeo,
+            new THREE.MeshBasicMaterial({ color: gColor, transparent: true, opacity: 0.45 })
+        );
+        gMesh.position.y = 0.32;
+        ghostGroup.add(gMesh);
+    }
 
     // -----------------------------------------------------------------------
     // 3D Articulated White Lab Mouse + Optogenetic Implant + Tail + 4 Legs
@@ -639,14 +1198,14 @@
                 if (lvl.map[y][x] === "#") {
                     var wx = toWorldX(x + 0.5);
                     var wz = toWorldZ(y + 0.5);
-                    var wall = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.72, 0.96), wallMat);
-                    wall.position.set(wx, 0.36, wz);
+                    var wall = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.48, 0.96), wallMat);
+                    wall.position.set(wx, 0.24, wz);
                     wall.castShadow = true;
                     wall.receiveShadow = true;
                     levelGroup.add(wall);
 
                     var cap = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.05, 0.98), wallTrimMat);
-                    cap.position.set(wx, 0.74, wz);
+                    cap.position.set(wx, 0.50, wz);
                     levelGroup.add(cap);
                 }
             }
@@ -725,33 +1284,57 @@
 
             if (opt.kind === "blocker") {
                 var blk = new THREE.Mesh(
-                    new THREE.BoxGeometry(0.56, 0.52, 0.24),
-                    new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.8, roughness: 0.3 })
+                    new THREE.BoxGeometry(0.56, 0.48, 0.26),
+                    new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.7, roughness: 0.35 })
                 );
-                blk.position.y = 0.32;
+                blk.position.y = 0.29;
                 blk.castShadow = true;
                 grp.add(blk);
+                var blkCap = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.58, 0.07, 0.28),
+                    new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xef4444, emissiveIntensity: 0.6 })
+                );
+                blkCap.position.y = 0.56;
+                grp.add(blkCap);
             } else if (opt.kind === "attenuator") {
                 var att = new THREE.Mesh(
-                    new THREE.BoxGeometry(0.54, 0.5, 0.14),
-                    new THREE.MeshStandardMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.55, emissive: 0x0284c7, emissiveIntensity: 0.4 })
+                    new THREE.BoxGeometry(0.56, 0.48, 0.16),
+                    new THREE.MeshStandardMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.72, emissive: 0x0284c7, emissiveIntensity: 0.65 })
                 );
-                att.position.y = 0.32;
+                att.position.y = 0.30;
                 grp.add(att);
+                var attRim = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.60, 0.06, 0.20),
+                    new THREE.MeshStandardMaterial({ color: 0xffd60a, emissive: 0xffd60a, emissiveIntensity: 0.5 })
+                );
+                attRim.position.y = 0.56;
+                grp.add(attRim);
             } else {
-                // Mirror or Beam Splitter rotated by opt.angle
+                // High-contrast Mirror (emerald-coated chrome) or Beam Splitter (cyan optical prism)
                 grp.rotation.y = -opt.angle * Math.PI / 180;
                 var glassMat = new THREE.MeshStandardMaterial({
-                    color: opt.kind === "splitter" ? 0x38bdf8 : 0xf8fafc,
-                    metalness: opt.kind === "splitter" ? 0.3 : 0.95,
-                    roughness: 0.08,
+                    color: opt.kind === "splitter" ? 0x38bdf8 : 0xecfdf5,
+                    emissive: opt.kind === "splitter" ? 0x0284c7 : 0x10b981,
+                    emissiveIntensity: opt.kind === "splitter" ? 0.55 : 0.42,
+                    metalness: opt.kind === "splitter" ? 0.25 : 0.75,
+                    roughness: 0.12,
                     transparent: opt.kind === "splitter",
-                    opacity: opt.kind === "splitter" ? 0.72 : 1.0
+                    opacity: opt.kind === "splitter" ? 0.78 : 1.0
                 });
-                var plate = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.52, 0.08), glassMat);
-                plate.position.y = 0.32;
+                var plate = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.50, 0.09), glassMat);
+                plate.position.y = 0.30;
                 plate.castShadow = true;
                 grp.add(plate);
+                var topTrim = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.74, 0.06, 0.11),
+                    new THREE.MeshStandardMaterial({
+                        color: opt.kind === "splitter" ? 0x0ea5e9 : 0x10b981,
+                        emissive: opt.kind === "splitter" ? 0x0ea5e9 : 0x10b981,
+                        emissiveIntensity: 0.7
+                    })
+                );
+                topTrim.position.y = 0.57;
+                grp.add(topTrim);
             }
             placedGroup.add(grp);
         });
@@ -768,8 +1351,13 @@
     function loadLevel(idx) {
         state.levelIdx = idx;
         var lvl = LEVELS[idx];
+        var invKeys = Object.keys(lvl.inventory || {});
         state.placed = [];
-        state.selectedTool = null;
+        state.selectedTool = invKeys.length ? invKeys[0] : null;
+        state.removeMode = false;
+        state.ghostAngle = 45;
+        state.hoverCell = null;
+        state.lastEditedOptic = null;
         state.platesState = {};
         state.pulses = 0;
         state.pulseAnims = [];
@@ -779,6 +1367,7 @@
         state.running = true;
         state.paused = false;
         state.shockwave = 0;
+        state.detectorsLit = {};
 
         for (var y = 0; y < ROWS; y++) {
             for (var x = 0; x < COLS; x++) {
@@ -795,8 +1384,12 @@
         hideOverlay();
         buildLevel3D();
         rebuildPlaced3D();
+        updateGhostPreview();
         renderLevelButtons();
         renderToolbar();
+        if (levelHintEl) {
+            levelHintEl.textContent = "💡 " + lvl.name + " — " + lvl.hint;
+        }
         updateHud();
         setMouseTelemetry("آماده به حرکت", false, null);
     }
@@ -822,43 +1415,112 @@
         return state.placed.filter(function (p) { return p.kind === kind; }).length;
     }
 
+    function rotateActiveOptic() {
+        var target = null;
+        if (state.hoverCell) {
+            target = state.placed.find(function (p) {
+                return p.cx === state.hoverCell.cx && p.cy === state.hoverCell.cy;
+            }) || null;
+        }
+        if (!target && state.lastEditedOptic && state.placed.indexOf(state.lastEditedOptic) >= 0) {
+            target = state.lastEditedOptic;
+        }
+        if (target && (target.kind === "mirror" || target.kind === "splitter")) {
+            target.angle = (target.angle + 45) % 180;
+            playTone(540, 0.06, "triangle", 0.05);
+            rebuildPlaced3D();
+            renderToolbar();
+            return;
+        }
+        state.ghostAngle = (state.ghostAngle + 45) % 180;
+        playTone(500, 0.05, "triangle", 0.04);
+        updateGhostPreview();
+        renderToolbar();
+    }
+
     function renderToolbar() {
         if (!toolsEl) return;
         toolsEl.innerHTML = "";
         var lvl = LEVELS[state.levelIdx];
         var keys = Object.keys(lvl.inventory || {});
-        if (keys.length === 0) {
-            var info = document.createElement("span");
-            info.className = "opto-pill";
-            info.textContent = "💡 " + lvl.hint;
-            toolsEl.appendChild(info);
-            return;
-        }
         keys.forEach(function (kind) {
             var maxCount = lvl.inventory[kind] || 0;
             var left = maxCount - countPlaced(kind);
             var btn = document.createElement("button");
             btn.type = "button";
-            btn.className = "opto-btn" + (state.selectedTool === kind ? " active" : "");
+            btn.className = "opto-btn" + (!state.removeMode && state.selectedTool === kind ? " active" : "");
             btn.textContent = TOOL_NAMES[kind] + " (" + left + "/" + maxCount + ")";
             btn.addEventListener("click", function () {
-                state.selectedTool = state.selectedTool === kind ? null : kind;
+                state.removeMode = false;
+                state.selectedTool = kind;
+                updateGhostPreview();
                 renderToolbar();
             });
             toolsEl.appendChild(btn);
         });
-        var hint = document.createElement("span");
-        hint.style.fontSize = "11px";
-        hint.style.color = "#475569";
-        hint.textContent = "کلیک روی حفره: نصب/چرخش | راست‌کلیک: حذف";
-        toolsEl.appendChild(hint);
+
+        var rotBtn = document.createElement("button");
+        rotBtn.type = "button";
+        rotBtn.className = "opto-btn";
+        rotBtn.title = "کلید میانبر R";
+        rotBtn.textContent = "↻ چرخش (" + state.ghostAngle + "°)";
+        rotBtn.addEventListener("click", rotateActiveOptic);
+        toolsEl.appendChild(rotBtn);
+
+        var rmBtn = document.createElement("button");
+        rmBtn.type = "button";
+        rmBtn.className = "opto-btn danger" + (state.removeMode ? " active" : "");
+        rmBtn.textContent = state.removeMode ? "🗑 حالت حذف: روشن" : "🗑 حذف المان";
+        rmBtn.addEventListener("click", function () {
+            state.removeMode = !state.removeMode;
+            updateGhostPreview();
+            renderToolbar();
+        });
+        toolsEl.appendChild(rmBtn);
+
+        if (state.placed.length > 0) {
+            var clearBtn = document.createElement("button");
+            clearBtn.type = "button";
+            clearBtn.className = "opto-btn";
+            clearBtn.textContent = "↺ جمع‌آوری همه";
+            clearBtn.addEventListener("click", function () {
+                state.placed = [];
+                state.lastEditedOptic = null;
+                state.removeMode = false;
+                var invKeys = Object.keys(lvl.inventory || {});
+                if (invKeys.length) state.selectedTool = invKeys[0];
+                playTone(320, 0.07, "triangle", 0.05);
+                rebuildPlaced3D();
+                updateGhostPreview();
+                renderToolbar();
+            });
+            toolsEl.appendChild(clearBtn);
+        }
     }
 
     function updateHud() {
-        if (hudLevel) hudLevel.textContent = (state.levelIdx + 1) + " / 10";
+        var lvl = LEVELS[state.levelIdx];
+        if (hudLevel) hudLevel.textContent = (state.levelIdx + 1) + " / " + LEVELS.length;
         if (hudTime) hudTime.textContent = (state.elapsedMs / 1000).toFixed(1) + "s";
+        if (hudDetectors) {
+            var litCount = Object.keys(state.detectorsLit || {}).filter(function (k) { return !!state.detectorsLit[k]; }).length;
+            hudDetectors.textContent = litCount + " / " + (lvl.detectors ? lvl.detectors.length : 0);
+        }
         if (hudPulses) hudPulses.textContent = String(state.pulses);
+        if (hudDeaths) hudDeaths.textContent = String(state.deaths);
         if (hudScore) hudScore.textContent = String(state.totalScore);
+        if (hudGatePill && hudGate) {
+            var maxGate = 0;
+            Object.keys(state.platesState || {}).forEach(function (g) {
+                if (state.platesState[g] > maxGate) maxGate = state.platesState[g];
+            });
+            if (maxGate > 0) {
+                hudGatePill.removeAttribute("hidden");
+                hudGate.textContent = maxGate.toFixed(1) + "s";
+            } else {
+                hudGatePill.setAttribute("hidden", "");
+            }
+        }
     }
 
     function showOverlay(title, desc, btnText, onBtn) {
@@ -929,9 +1591,50 @@
         KeyA: "left", ArrowLeft: "left", "ش": "left",
         KeyD: "right", ArrowRight: "right", "ی": "right"
     };
+    function setFullFrame(on) {
+        root.classList.toggle("is-fullframe", on);
+        if (fullScreenBtn) {
+            fullScreenBtn.textContent = on ? "✕ خروج از تمام‌صفحه" : "⛶ تمام‌صفحه";
+        }
+        setTimeout(resizeRenderer, 40);
+    }
+
+    if (fullScreenBtn) {
+        fullScreenBtn.addEventListener("click", function () {
+            var next = !root.classList.contains("is-fullframe");
+            setFullFrame(next);
+            try {
+                if (next && root.requestFullscreen && !document.fullscreenElement) {
+                    Promise.resolve(root.requestFullscreen()).catch(function () {});
+                } else if (!next && document.fullscreenElement && document.exitFullscreen) {
+                    Promise.resolve(document.exitFullscreen()).catch(function () {});
+                }
+            } catch (e) {}
+        });
+    }
+
+    document.addEventListener("fullscreenchange", function () {
+        if (!document.fullscreenElement && root.classList.contains("is-fullframe")) {
+            setFullFrame(false);
+        }
+        setTimeout(resizeRenderer, 40);
+    });
+
     window.addEventListener("keydown", function (e) {
         var tag = e.target && e.target.tagName;
         if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+        if (e.code === "Escape" && root.classList.contains("is-fullframe")) {
+            setFullFrame(false);
+            if (document.fullscreenElement && document.exitFullscreen) {
+                try { Promise.resolve(document.exitFullscreen()).catch(function () {}); } catch (err) {}
+            }
+            return;
+        }
+        if (e.code === "KeyR" || e.key === "ر" || e.key === "r" || e.key === "R") {
+            e.preventDefault();
+            rotateActiveOptic();
+            return;
+        }
         var dir = KEY_MAP[e.code] || KEY_MAP[e.key];
         if (dir) {
             if (e.code.indexOf("Arrow") === 0) e.preventDefault();
@@ -995,7 +1698,7 @@
     if (camResetBtn) {
         camResetBtn.addEventListener("click", function () {
             state.cam.theta = 0;
-            state.cam.phi = 0.72;
+            state.cam.phi = 0.62;
             state.cam.manualZoom = false;
             state.cam.radius = getDefaultRadius(camera.aspect);
             updateCamera();
@@ -1051,14 +1754,13 @@
             moveOrbit(e.clientX, e.clientY);
             return;
         }
-        var cell = pickBoardCell(e.clientX, e.clientY);
-        if (cell && !isWall(cell.cx, cell.cy)) {
-            hoverRing.visible = true;
-            hoverRing.position.x = toWorldX(cell.cx + 0.5);
-            hoverRing.position.z = toWorldZ(cell.cy + 0.5);
-        } else {
-            hoverRing.visible = false;
-        }
+        state.hoverCell = pickBoardCell(e.clientX, e.clientY);
+        updateGhostPreview();
+    });
+
+    canvas.addEventListener("mouseleave", function () {
+        state.hoverCell = null;
+        updateGhostPreview();
     });
 
     canvas.addEventListener("touchmove", function (e) {
@@ -1083,6 +1785,7 @@
             state.placed.splice(idx, 1);
             playTone(320, 0.06, "triangle", 0.05);
             rebuildPlaced3D();
+            updateGhostPreview();
             renderToolbar();
         }
     });
@@ -1093,38 +1796,78 @@
         if (!cell || isWall(cell.cx, cell.cy)) return;
         var existing = state.placed.find(function (p) { return p.cx === cell.cx && p.cy === cell.cy; });
         if (existing) {
-            if (existing.kind === "mirror" || existing.kind === "splitter") {
+            if (!state.removeMode && (existing.kind === "mirror" || existing.kind === "splitter")) {
                 existing.angle = (existing.angle + 45) % 180;
+                state.lastEditedOptic = existing;
                 playTone(540, 0.06, "triangle", 0.05);
                 rebuildPlaced3D();
+                updateGhostPreview();
             } else {
+                if (state.lastEditedOptic === existing) state.lastEditedOptic = null;
                 state.placed = state.placed.filter(function (p) { return p !== existing; });
                 playTone(320, 0.06, "triangle", 0.05);
                 rebuildPlaced3D();
+                updateGhostPreview();
                 renderToolbar();
             }
             return;
         }
-        if (!state.selectedTool) return;
+        if (state.removeMode || !state.selectedTool || !canPlaceCell(cell.cx, cell.cy)) return;
         var lvl = LEVELS[state.levelIdx];
         var maxCount = (lvl.inventory && lvl.inventory[state.selectedTool]) || 0;
         if (countPlaced(state.selectedTool) >= maxCount) return;
-        state.placed.push({ cx: cell.cx, cy: cell.cy, kind: state.selectedTool, angle: 45 });
+        var placedOpt = { cx: cell.cx, cy: cell.cy, kind: state.selectedTool, angle: state.ghostAngle };
+        state.placed.push(placedOpt);
+        state.lastEditedOptic = placedOpt;
+        if (countPlaced(state.selectedTool) >= maxCount) {
+            var keys = Object.keys(lvl.inventory || {});
+            var nextTool = keys.find(function (k) { return (lvl.inventory[k] || 0) - countPlaced(k) > 0; });
+            if (nextTool) state.selectedTool = nextTool;
+        }
         playTone(640, 0.07, "triangle", 0.06);
         rebuildPlaced3D();
+        updateGhostPreview();
         renderToolbar();
     });
 
-    // Ray-tracing
-    function traceRay(ox, oy, dx, dy, safe, depth, segments, lit) {
-        if (depth > 8) return;
+    // Ray-tracing with accurate rotated optical element hit detection & detector absorption
+    function hitOptic(px, py, opt) {
+        var ox = opt.cx + 0.5;
+        var oy = opt.cy + 0.5;
+        if (opt.kind === "mirror" || opt.kind === "splitter") {
+            var rad = opt.angle * Math.PI / 180;
+            var tx = Math.cos(rad), ty = Math.sin(rad);
+            var dx = px - ox, dy = py - oy;
+            var along = Math.abs(dx * tx + dy * ty);
+            var perp = Math.abs(-dx * ty + dy * tx);
+            return along <= 0.38 && perp <= 0.14;
+        }
+        return Math.hypot(px - ox, py - oy) <= 0.34;
+    }
+
+    function traceWarningRay(ox, oy, dx, dy, segments) {
         var step = 0.08;
         var x = ox, y = oy;
+        for (var i = 1; i <= 140; i++) {
+            x += dx * step;
+            y += dy * step;
+            var cx = Math.floor(x);
+            var cy = Math.floor(y);
+            if (isWall(cx, cy)) break;
+            var opt = state.placed.find(function (p) { return p.cx === cx && p.cy === cy; });
+            if (opt && hitOptic(x, y, opt) && opt.kind === "blocker") break;
+        }
+        segments.push({ x1: ox, y1: oy, x2: x, y2: y, warning: true });
+    }
+
+    function traceRay(ox, oy, dx, dy, safe, depth, segments, lit, ignoreCell) {
+        if (depth > 10) return;
+        var step = 0.06;
+        var x = ox, y = oy;
         var startX = ox, startY = oy;
-        var hitCell = null;
         var lvl = LEVELS[state.levelIdx];
 
-        for (var i = 1; i <= 260; i++) {
+        for (var i = 1; i <= 360; i++) {
             x += dx * step;
             y += dy * step;
             var cx = Math.floor(x);
@@ -1135,17 +1878,20 @@
             }
             for (var d = 0; d < lvl.detectors.length; d++) {
                 var det = lvl.detectors[d];
-                if (Math.hypot(x - det.x, y - det.y) < 0.28) lit[d] = true;
+                if (Math.hypot(x - det.x, y - det.y) < 0.28) {
+                    lit[d] = true;
+                    segments.push({ x1: startX, y1: startY, x2: det.x, y2: det.y, safe: safe });
+                    return;
+                }
             }
             var key = cx + "," + cy;
-            if (key !== hitCell) {
+            if (key !== ignoreCell) {
                 var opt = state.placed.find(function (p) { return p.cx === cx && p.cy === cy; });
-                if (opt && Math.hypot(x - (cx + 0.5), y - (cy + 0.5)) < 0.25) {
-                    hitCell = key;
+                if (opt && hitOptic(x, y, opt)) {
                     segments.push({ x1: startX, y1: startY, x2: cx + 0.5, y2: cy + 0.5, safe: safe });
                     if (opt.kind === "blocker") return;
                     if (opt.kind === "attenuator") {
-                        traceRay(cx + 0.5, cy + 0.5, dx, dy, true, depth + 1, segments, lit);
+                        traceRay(cx + 0.5, cy + 0.5, dx, dy, true, depth + 1, segments, lit, key);
                         return;
                     }
                     if (opt.kind === "mirror" || opt.kind === "splitter") {
@@ -1154,8 +1900,8 @@
                         var dot = dx * nx + dy * ny;
                         var rdx = dx - 2 * dot * nx, rdy = dy - 2 * dot * ny;
                         var norm = Math.hypot(rdx, rdy) || 1;
-                        traceRay(cx + 0.5, cy + 0.5, rdx / norm, rdy / norm, safe, depth + 1, segments, lit);
-                        if (opt.kind === "splitter") traceRay(cx + 0.5, cy + 0.5, dx, dy, safe, depth + 1, segments, lit);
+                        traceRay(cx + 0.5, cy + 0.5, rdx / norm, rdy / norm, safe, depth + 1, segments, lit, key);
+                        if (opt.kind === "splitter") traceRay(cx + 0.5, cy + 0.5, dx, dy, safe, depth + 1, segments, lit, key);
                         return;
                     }
                 }
@@ -1187,7 +1933,7 @@
         var rawX = (state.keys.right ? 1 : 0) - (state.keys.left ? 1 : 0);
         var rawZ = (state.keys.down ? 1 : 0) - (state.keys.up ? 1 : 0);
         var len = Math.hypot(rawX, rawZ);
-        var speed = 3.6;
+        var speed = 4.1;
 
         // Camera-relative movement direction
         var cosT = Math.cos(state.cam.theta);
@@ -1436,15 +2182,15 @@
                 var cyc = (state.timeAcc + (ls.phase || 0)) % ls.period;
                 var onEnd = ls.period * ls.duty;
                 active = cyc < onEnd;
-                warning = !active && cyc > ls.period - 0.55;
+                warning = !active && cyc > ls.period - 0.38;
             } else if (ls.type === "sweeping") {
                 var ang = (ls.angle || 0) + state.timeAcc * (ls.speed || 1);
                 dx = Math.cos(ang); dy = Math.sin(ang);
             }
             if (active) {
-                traceRay(ls.x, ls.y, dx, dy, false, 0, segments, lit);
+                traceRay(ls.x, ls.y, dx, dy, false, 0, segments, lit, null);
             } else if (warning) {
-                segments.push({ x1: ls.x, y1: ls.y, x2: ls.x + dx * 6, y2: ls.y + dy * 6, warning: true });
+                traceWarningRay(ls.x, ls.y, dx, dy, segments);
             }
         });
         state.detectorsLit = lit;
@@ -1468,10 +2214,16 @@
         for (var s = 0; s < segments.length; s++) {
             var seg = segments[s];
             if (seg.warning || seg.safe) continue;
-            if (distPointToSeg(state.mouse.x, state.mouse.y, seg.x1, seg.y1, seg.x2, seg.y2) < 0.20) {
+            if (distPointToSeg(state.mouse.x, state.mouse.y, seg.x1, seg.y1, seg.x2, seg.y2) < 0.21) {
                 state.deaths += 1;
                 triggerOperatorReaction("alert");
                 setMouseTelemetry("برخورد با لیزر!", false, "alert");
+                if (canvas.parentElement) {
+                    canvas.parentElement.classList.remove("is-hit");
+                    void canvas.parentElement.offsetWidth;
+                    canvas.parentElement.classList.add("is-hit");
+                    setTimeout(function () { canvas.parentElement && canvas.parentElement.classList.remove("is-hit"); }, 280);
+                }
                 playTone(170, 0.22, "sawtooth", 0.08);
                 state.mouse.x = state.start.x;
                 state.mouse.y = state.start.y;
