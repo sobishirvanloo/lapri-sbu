@@ -1,0 +1,325 @@
+/* Opto-Mouse Maze Pro — Studio White & Light Frosted Glass UI */
+.opto-stage {
+    background: linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%);
+    color: #0f172a;
+    border-radius: 28px;
+    border: 2px solid #cbd5e1;
+    box-shadow: 0 24px 64px rgba(0, 8, 20, 0.35);
+    padding: 18px;
+    font-family: 'Vazirmatn', sans-serif;
+}
+
+.opto-glass {
+    background: rgba(255, 255, 255, 0.84);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(148, 163, 184, 0.45);
+    box-shadow: 0 10px 28px rgba(15, 23, 42, 0.08);
+}
+
+.opto-hud {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 14px;
+    align-items: center;
+    margin-bottom: 14px;
+}
+
+.opto-stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+}
+
+.opto-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 12px;
+    border-radius: 12px;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    font-size: 12px;
+    font-weight: 800;
+    color: #0f172a;
+}
+
+.opto-pill strong {
+    color: #0284c7;
+    font-size: 13px;
+}
+
+.opto-btn {
+    padding: 8px 14px;
+    border-radius: 12px;
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #0f172a;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+    transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
+}
+
+.opto-btn:hover {
+    background: #e0f2fe;
+    border-color: #38bdf8;
+}
+
+.opto-btn.primary {
+    background: #0284c7;
+    border-color: #0369a1;
+    color: #ffffff;
+}
+
+.opto-btn.primary:hover {
+    background: #0369a1;
+}
+
+.opto-btn.active {
+    background: #001d3d;
+    border-color: #38bdf8;
+    color: #ffd60a;
+}
+
+/* LIVE Operator Camera Frame */
+.opto-live-cam {
+    position: relative;
+    width: 156px;
+    height: 118px;
+    border-radius: 18px;
+    overflow: hidden;
+    background: #001d3d;
+    border: 2px solid #38bdf8;
+    box-shadow: 0 10px 26px rgba(0, 29, 61, 0.28), 0 0 0 3px rgba(56, 189, 248, 0.2);
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    flex-shrink: 0;
+}
+
+.opto-live-cam.is-pulse {
+    border-color: #ffd60a;
+    box-shadow: 0 0 24px rgba(255, 214, 10, 0.75), 0 0 0 3px rgba(255, 214, 10, 0.45);
+}
+
+.opto-live-cam.is-alert {
+    border-color: #ef4444;
+    box-shadow: 0 0 24px rgba(239, 68, 68, 0.8), 0 0 0 3px rgba(239, 68, 68, 0.45);
+}
+
+@keyframes opBreathe {
+    0%, 100% { transform: scale(1.06) translateY(0px); }
+    50% { transform: scale(1.09) translateY(-2px); }
+}
+
+.opto-live-img-wrap {
+    width: 100%;
+    height: 100%;
+    transition: transform 0.12s ease-out;
+}
+
+.opto-live-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 22%;
+    animation: opBreathe 4s ease-in-out infinite;
+    filter: contrast(1.05) saturate(1.08);
+    display: block;
+}
+
+.opto-live-tint {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, rgba(0, 29, 61, 0.1) 0%, rgba(0, 53, 102, 0.28) 100%);
+    pointer-events: none;
+}
+
+.opto-live-blink {
+    position: absolute;
+    left: 34%;
+    top: 28%;
+    width: 32%;
+    height: 12%;
+    background: rgba(18, 32, 56, 0.85);
+    border-radius: 999px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.06s linear;
+}
+
+.opto-live-cam.is-blinking .opto-live-blink {
+    opacity: 1;
+}
+
+.opto-live-badge {
+    position: absolute;
+    top: 7px;
+    right: 8px;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: rgba(0, 8, 20, 0.78);
+    border: 1px solid rgba(56, 189, 248, 0.55);
+    color: #ffffff;
+    font-size: 9.5px;
+    font-weight: 800;
+    letter-spacing: 0.5px;
+}
+
+.opto-live-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #ef4444;
+    animation: pulseLive 1.2s infinite;
+}
+
+@keyframes pulseLive {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.4; transform: scale(0.75); }
+}
+
+.opto-live-caption {
+    position: absolute;
+    bottom: 0;
+    inset-x: 0;
+    padding: 3px 8px;
+    background: rgba(0, 29, 61, 0.82);
+    color: #bae6fd;
+    font-size: 9.5px;
+    font-weight: 700;
+    text-align: center;
+}
+
+/* Canvas & Controls */
+.opto-canvas-wrap {
+    position: relative;
+    width: 100%;
+    background: #ffffff;
+    border-radius: 20px;
+    border: 1px solid #cbd5e1;
+    overflow: hidden;
+    box-shadow: inset 0 0 32px rgba(15, 23, 42, 0.05);
+}
+
+#opto-maze-canvas {
+    width: 100%;
+    height: auto;
+    display: block;
+    touch-action: none;
+    cursor: crosshair;
+}
+
+.opto-overlay-msg {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(255, 255, 255, 0.82);
+    backdrop-filter: blur(6px);
+    z-index: 5;
+    padding: 20px;
+}
+
+.opto-overlay-msg[hidden] {
+    display: none;
+}
+
+.opto-overlay-card {
+    max-width: 420px;
+    width: 100%;
+    background: #ffffff;
+    border: 2px solid #38bdf8;
+    border-radius: 22px;
+    padding: 22px;
+    text-align: center;
+    box-shadow: 0 20px 50px rgba(0, 29, 61, 0.18);
+}
+
+.opto-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 12px;
+}
+
+.opto-tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+}
+
+.opto-dpad {
+    display: grid;
+    grid-template-columns: repeat(3, 42px);
+    grid-template-rows: repeat(2, 42px);
+    gap: 5px;
+    direction: ltr;
+}
+
+.opto-dpad button {
+    border-radius: 11px;
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #0f172a;
+    font-weight: 800;
+    font-size: 16px;
+    cursor: pointer;
+    user-select: none;
+    touch-action: manipulation;
+}
+
+.opto-dpad button:active {
+    background: #0284c7;
+    color: #ffffff;
+}
+
+.opto-levels {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 12px;
+}
+
+.opto-lvl-btn {
+    padding: 5px 10px;
+    border-radius: 10px;
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 800;
+    color: #334155;
+    cursor: pointer;
+}
+
+.opto-lvl-btn.active {
+    background: #0284c7;
+    border-color: #0369a1;
+    color: #ffffff;
+}
+
+.opto-lvl-btn.cleared {
+    background: #ecfdf5;
+    border-color: #10b981;
+    color: #047857;
+}
+
+.opto-lvl-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+@media (max-width: 640px) {
+    .opto-stage { padding: 12px; border-radius: 20px; }
+    .opto-hud { grid-template-columns: 1fr; }
+    .opto-live-cam { width: 132px; height: 98px; margin-inline-start: auto; }
+}

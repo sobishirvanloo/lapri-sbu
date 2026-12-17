@@ -14,7 +14,7 @@ from django.core.files.base import ContentFile
 from django.core.paginator import Paginator
 from django.db import IntegrityError, transaction
 from django.db.models import Count, Prefetch, Q
-from django.http import FileResponse, Http404
+from django.http import FileResponse, Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.cache import never_cache
@@ -30,7 +30,7 @@ from content.views import (
     published_yalda_sections,
 )
 from content.yalda_copy import YALDA_COPY, resolve_copy
-from content.yalda_models import YaldaEntry, YaldaField, YaldaSignup
+from content.yalda_models import OptoMazeScore, YaldaEntry, YaldaField, YaldaSignup
 
 PHOTO_KEYS = ('golden', 'yalda')
 MAX_BYTES = 4 * 1024 * 1024
@@ -167,6 +167,15 @@ def _decorate(section, user, copy):
             for rank, work in enumerate(_works([section]).filter(score__gt=0)[:3], 1):
                 leaders[rank] = SimpleNamespace(rank=rank, name=work.display_name,
                                                detail=f'{work.title} — {work.score} رأی', background='')
+    elif section.key == 'chess' and not leaders:
+        for rank, rec in enumerate(OptoMazeScore.objects.select_related('user').filter(total_score__gt=0)[:3], 1):
+            full_name = rec.user.get_full_name().strip() or rec.user.username
+            leaders[rank] = SimpleNamespace(
+                rank=rank,
+                name=full_name,
+                detail=f'{rec.total_score} امتیاز · مرحله {rec.max_level}',
+                background='',
+            )
     section.leaders = [leaders.get(i) or SimpleNamespace(rank=i, name='', detail='', background='')
                        for i in range(1, 4)]
     return section
@@ -395,7 +404,17 @@ def _form_error_message(form):
 def chess(request):
     section = _section('chess', chess=True)
     if request.method == 'GET':
-        return render(request, 'content/yalda_chess.html', _context(request, section))
+        ctx = _context(request, section)
+        user_rec = None
+        if _participant(request.user):
+            user_rec = OptoMazeScore.objects.filter(user=request.user).first()
+        ctx['maze_progress'] = {
+            'total_score': user_rec.total_score if user_rec else 0,
+            'max_level': user_rec.max_level if user_rec else 0,
+            'level_scores': user_rec.level_scores if user_rec else {},
+        }
+        ctx['maze_leaderboard'] = _maze_leaderboard_data(request.user)
+        return render(request, 'content/yalda_chess.html', ctx)
     return _signup(request, section)
 
 
@@ -514,3 +533,86 @@ def vote(request, key, pk):
     except IntegrityError:
         messages.error(request, 'ثبت رأی تکراری مجاز نیست.')
     return redirect('content:yalda_work', key, pk)
+
+
+def _maze_leaderboard_data(user=None):
+    rows = list(OptoMazeScore.objects.select_related('user').filter(total_score__gt=0)[:100])
+    board = []
+    my_rank = None
+    my_score = 0
+    for idx, rec in enumerate(rows, 1):
+        name = rec.user.get_full_name().strip() or rec.user.username
+        item = {
+            'rank': idx,
+            'name': name,
+            'total_score': rec.total_score,
+            'max_level': rec.max_level,
+            'best_time_s': round(rec.best_time_ms / 1000.0, 1) if rec.best_time_ms else 0,
+        }
+        board.append(item)
+        if user and user.is_authenticated and rec.user_id == user.pk:
+            my_rank = idx
+            my_score = rec.total_score
+    return {'top3': board[:3], 'leaderboard': board, 'my_rank': my_rank, 'my_score': my_score}
+
+
+@require_GET
+def chess_leaderboard(request):
+    _section('chess', chess=True)
+    return JsonResponse(_maze_leaderboard_data(request.user))
+
+
+@require_POST
+@login_required(login_url='student:login')
+def chess_score(request):
+    _authorize(request.user)
+    section = _section('chess', chess=True)
+    _ensure_unlocked(published_yalda_event().first(), section)
+    try:
+        payload = json.loads(request.body.decode('utf-8') or '{}')
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return JsonResponse({'ok': False, 'error': 'invalid_json'}, status=400)
+
+    try:
+        level = int(payload.get('level', 0))
+        time_ms = int(payload.get('time_ms', 0))
+        pulses = int(payload.get('pulses', 0))
+        deaths = int(payload.get('deaths', 0))
+    except (TypeError, ValueError):
+        return JsonResponse({'ok': False, 'error': 'invalid_numbers'}, status=400)
+
+    if not (1 <= level <= 10) or time_ms < 800 or time_ms > 3600000 or pulses < 1 or deaths < 0:
+        return JsonResponse({'ok': False, 'error': 'out_of_range'}, status=400)
+
+    optical_saved = bool(payload.get('optical_saved', False))
+    difficulty = 1.0 + (level - 1) * (2.0 / 9.0)
+    base = round(1000 * difficulty)
+    par_time_s = 12 + level * 6
+    time_bonus = max(0, round((par_time_s - (time_ms / 1000.0)) * 18))
+    par_pulses = 10 + level * 4
+    pulse_bonus = max(0, (par_pulses - pulses) * 12)
+    optical_bonus = 300 if optical_saved else 0
+    no_death_bonus = 250 if deaths == 0 else 0
+    level_score = base + time_bonus + pulse_bonus + optical_bonus + no_death_bonus
+
+    with transaction.atomic():
+        _lock(request.user, section)
+        record, _ = OptoMazeScore.objects.select_for_update().get_or_create(user=request.user)
+        scores = dict(record.level_scores or {})
+        prev = int(scores.get(str(level), 0))
+        if level_score > prev:
+            scores[str(level)] = level_score
+        record.level_scores = scores
+        record.total_score = sum(int(v) for v in scores.values())
+        record.max_level = max([int(k) for k in scores.keys()] or [0])
+        if record.best_time_ms == 0 or time_ms < record.best_time_ms:
+            record.best_time_ms = time_ms
+        record.save()
+
+    return JsonResponse({
+        'ok': True,
+        'level_score': level_score,
+        'total_score': record.total_score,
+        'max_level': record.max_level,
+        **_maze_leaderboard_data(request.user),
+    })

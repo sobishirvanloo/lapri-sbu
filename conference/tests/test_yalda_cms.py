@@ -226,3 +226,49 @@ class YaldaCmsTests(TestCase):
         home = self.client.get('/')
         self.assertContains(home, 'section-locked-blur')
         self.assertContains(home, 'برنامه روز اول غیرفعال شد')
+
+    def test_opto_maze_page_and_score_leaderboard_api(self):
+        from content.models import OptoMazeScore
+        from tests.helpers import make_student
+
+        student = make_student('maze-player')
+        page = self.client.get('/quantum-yalda/chess/')
+        self.assertContains(page, 'opto-maze-root')
+        self.assertContains(page, '/assets/img/game_mous.png')
+        self.assertContains(page, '/assets/img/game_operator.png')
+
+        # Unauthenticated score submission is rejected.
+        anon_resp = self.client.post(
+            '/quantum-yalda/chess/score/',
+            data='{"level":1,"time_ms":5000,"pulses":8,"deaths":0}',
+            content_type='application/json',
+        )
+        self.assertEqual(anon_resp.status_code, 302)
+
+        self.client.force_login(student)
+        ok_resp = self.client.post(
+            '/quantum-yalda/chess/score/',
+            data='{"level":1,"time_ms":5000,"pulses":8,"deaths":0,"optical_saved":true}',
+            content_type='application/json',
+        )
+        self.assertEqual(ok_resp.status_code, 200)
+        payload = ok_resp.json()
+        self.assertTrue(payload['ok'])
+        self.assertGreater(payload['total_score'], 1000)
+        self.assertEqual(len(payload['top3']), 1)
+        self.assertEqual(OptoMazeScore.objects.get(user=student).max_level, 1)
+
+        board_resp = self.client.get('/quantum-yalda/chess/leaderboard/')
+        self.assertEqual(board_resp.status_code, 200)
+        self.assertEqual(board_resp.json()['top3'][0]['total_score'], payload['total_score'])
+
+        # Locked chess section rejects score API on server with 403.
+        chess = YaldaSection.objects.get(key='chess')
+        chess.is_locked = True
+        chess.save()
+        locked_resp = self.client.post(
+            '/quantum-yalda/chess/score/',
+            data='{"level":2,"time_ms":6000,"pulses":10,"deaths":0}',
+            content_type='application/json',
+        )
+        self.assertEqual(locked_resp.status_code, 403)

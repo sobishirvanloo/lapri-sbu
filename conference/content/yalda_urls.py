@@ -5,6 +5,8 @@ from content import yalda
 urlpatterns = [
     path('', yalda.landing, name='yalda'),
     path('chess/', yalda.chess, name='yalda_chess'),
+    path('chess/score/', yalda.chess_score, name='yalda_chess_score'),
+    path('chess/leaderboard/', yalda.chess_leaderboard, name='yalda_chess_leaderboard'),
     path('image/<uuid:pk>/', yalda.image, name='yalda_image'),
     path('gallery/', yalda.gallery, name='yalda_gallery'),
     path('<slug:key>/gallery/', yalda.gallery, name='yalda_gallery'),

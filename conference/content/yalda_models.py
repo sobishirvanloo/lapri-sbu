@@ -196,3 +196,25 @@ class YaldaVote(models.Model):
             raise ValueError('Votes must be new and belong to the same competition.')
         kwargs['force_insert'] = True
         super().save(*args, **kwargs)
+
+
+class OptoMazeScore(models.Model):
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='opto_maze_score',
+        verbose_name='بازیکن',
+    )
+    total_score = models.PositiveIntegerField('مجموع امتیاز', default=0, db_index=True)
+    max_level = models.PositiveSmallIntegerField('بالاترین مرحله', default=0)
+    best_time_ms = models.PositiveIntegerField('بهترین زمان (میلی‌ثانیه)', default=0)
+    level_scores = models.JSONField('امتیاز هر مرحله', default=dict, blank=True)
+    updated_at = models.DateTimeField('آخرین ثبت', auto_now=True)
+
+    class Meta:
+        verbose_name = 'رکورد هزارتوی اپتوژنتیک'
+        verbose_name_plural = 'جدول امتیازات هزارتوی اپتوژنتیک'
+        ordering = ('-total_score', '-max_level', 'best_time_ms', 'pk')
+
+    def __str__(self):
+        return f"{self.user.get_full_name() or self.user.username}: {self.total_score}"
