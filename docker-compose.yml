@@ -115,6 +115,18 @@ services:
     volumes:
       # Uploaded site files (images, PDFs) managed by the creator panel.
       - media_data:/app/media
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import os, urllib.request; req = urllib.request.Request('http://127.0.0.1:8000/', headers={'Host': f\"conference.{os.environ['DOMAIN']}\"}); urllib.request.urlopen(req, timeout=4).read(1)",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 45s
     networks:
       - web
 
