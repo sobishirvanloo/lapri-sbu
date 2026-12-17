@@ -8,11 +8,5 @@
         {% if site_copy.public_chrome.portals_review %}<strong>{{ site_copy.public_chrome.portals_review }}</strong>{% endif %}
         {% if site_copy.public_chrome.portals_reviewer %}<a href="{% if user.is_reviewer or user.is_superuser %}{% url 'reviewer:dashboard' %}{% else %}{% url 'reviewer:login' %}{% endif %}">{{ site_copy.public_chrome.portals_reviewer }}</a>{% endif %}
         {% if site_copy.public_chrome.portals_reviewer_note %}<small>{{ site_copy.public_chrome.portals_reviewer_note }}</small>{% endif %}
-        {% if site_copy.public_chrome.portals_management %}<strong>{{ site_copy.public_chrome.portals_management }}</strong>{% endif %}
-        {% if site_copy.public_chrome.portals_student_admin %}<a href="{% if user.is_student_admin %}{% url 'student_admin:index' %}{% else %}{% url 'student_admin:login' %}{% endif %}">{{ site_copy.public_chrome.portals_student_admin }}</a>{% endif %}
-        {% if site_copy.public_chrome.portals_reviewer_admin %}<a href="{% if user.is_reviewer_admin %}{% url 'reviewer_admin:index' %}{% else %}{% url 'reviewer_admin:login' %}{% endif %}">{{ site_copy.public_chrome.portals_reviewer_admin }}</a>{% endif %}
-        {% if site_copy.public_chrome.portals_creator_admin %}<a href="{% if user.is_creator_admin %}{% url 'creator:dashboard' %}{% else %}{% url 'creator:login' %}{% endif %}">{{ site_copy.public_chrome.portals_creator_admin }}</a>{% endif %}
-        {% if site_copy.public_chrome.portals_superadmin %}<a href="{% if user.is_superuser %}{% url 'creator_admin:index' %}{% else %}{% url 'creator_admin:login' %}{% endif %}">{{ site_copy.public_chrome.portals_superadmin }}</a>{% endif %}
-        {% if site_copy.public_chrome.portals_superadmin_note %}<small>{{ site_copy.public_chrome.portals_superadmin_note }}</small>{% endif %}
     </div>
 </details>

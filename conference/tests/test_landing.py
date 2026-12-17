@@ -10,10 +10,11 @@ class LandingTests(TestCase):
         page = self.client.get('/')
         for device in ('mobile', 'desktop'):
             self.assertContains(page, f'final_banner_{device}.jpeg')
-        for area in ('professor', 'student', 'reviewer', 'creator'):
+        for area in ('professor', 'student', 'reviewer'):
             self.assertContains(page, f'href="{reverse(area + ":login")}"')
+        self.assertNotContains(page, f'href="{reverse("creator:login")}"')
         for area in ('student', 'reviewer', 'creator'):
-            self.assertContains(page, f'href="{reverse(area + "_admin:login")}"')
+            self.assertNotContains(page, f'href="{reverse(area + "_admin:login")}"')
         self.assertNotContains(page, 'id="registration"')
         self.assertNotContains(page, '/register/')
         self.assertNotContains(page, 'method="dialog"')

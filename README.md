@@ -12,6 +12,22 @@
 
 ---
 
+## مسیرهای پنل‌های مدیریت و پشتیبانی (مخفی از منوی عمومی)
+
+برای جلوگیری از نمایش لینک‌های مدیریتی به کاربران عادی، لینک‌های ورود و پنل‌های مدیریتی از منوی «ورود و ثبت‌نام» صفحهٔ عمومی حذف شده‌اند. مسیرهای دقیق هر پنل روی دامنهٔ `conference.<DOMAIN>` عبارت‌اند از:
+
+| نقش / بخش | مسیر ورود | مسیر پنل / داشبورد |
+|---|---|---|
+| سوپر ادمین (دسترسی کامل به کل سامانه و تیکت‌های فنی) | `/creator/admin/login/` | `/creator/admin/` ، `/reviewer/admin/` ، `/student/admin/` |
+| مدیر محتوا (`creator_admin`) | `/creator/login/` یا `/creator/admin/login/` | `/creator/` و `/creator/admin/` |
+| تنظیمات ویجت و صفحهٔ چت آنلاین (در پنل مدیر محتوا) | `/creator/admin/login/` | `/creator/admin/content/chatwidgetsettings/` |
+| مدیر شرکت‌کنندگان (`student_admin` + تیکت‌های اجرایی) | `/student/admin/login/` | `/student/admin/` |
+| مدیریت ادمین‌های پاسخگوی چت (توسط مدیر شرکت‌کنندگان) | `/student/admin/login/` | `/student/admin/accounts/user/support-agents/` |
+| مدیر داوری (`reviewer_admin`) | `/reviewer/admin/login/` | `/reviewer/admin/` |
+| ادمین پاسخگوی چت آنلاین (`support_agent`) | `/support/login/` | `/support/` |
+
+---
+
 ## تغییرات سامانهٔ کنفرانس پس از `d61e3fc`
 
 یلدای کوانتومی در `/quantum-yalda/` در نصب تازه بدون ورود و بدون تنظیم دستی مدیر نمایش داده می‌شود. در ارتقا فقط جایگاه اولیهٔ دست‌نخورده فعال می‌شود. جزئیات در بخش «یلدای کوانتومی» آمده است.

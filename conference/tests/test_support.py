@@ -710,3 +710,20 @@ class ChatWidgetSettingsTests(TestCase):
         self.client.force_login(self.student)
         resp = self.client.get(reverse("creator_admin:content_chatwidgetsettings_changelist"))
         self.assertIn(resp.status_code, (302, 403))
+
+    def test_default_quick_replies_empty_and_management_links_hidden_from_public_menu(self):
+        from content.models import ChatWidgetSettings
+
+        cfg = ChatWidgetSettings.load()
+        self.assertEqual(cfg.quick_reply_list, [])
+
+        home = self.client.get(reverse("content:home"))
+        self.assertEqual(home.status_code, 200)
+        self.assertNotContains(home, "support-chat-chip")
+        self.assertNotContains(home, "/student/admin/")
+        self.assertNotContains(home, "/reviewer/admin/")
+        self.assertNotContains(home, "/creator/admin/")
+        self.assertNotContains(home, "/creator/login/")
+        self.assertContains(home, "/student/login/")
+        self.assertContains(home, "/professor/login/")
+        self.assertContains(home, "/reviewer/login/")
