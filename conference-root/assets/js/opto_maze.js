@@ -26,6 +26,8 @@
     var hudScore = document.getElementById("hud-score");
     var soundBtn = document.getElementById("opto-sound-btn");
     var camResetBtn = document.getElementById("opto-cam-reset");
+    var zoomInBtn = document.getElementById("opto-zoom-in");
+    var zoomOutBtn = document.getElementById("opto-zoom-out");
 
     var scoreUrl = root.dataset.scoreUrl || "";
     var leaderboardUrl = root.dataset.leaderboardUrl || "";
@@ -335,14 +337,33 @@
         lastTs: 0,
         detectorsLit: {},
         shockwave: 0,
-        cam: { theta: 0, phi: 0.88, radius: 13.8 }
+        cam: { theta: 0, phi: 0.72, radius: 11.6, manualZoom: false }
     };
+
+    function getDefaultRadius(aspect) {
+        var tanHalf = Math.tan((42 * Math.PI / 180) / 2);
+        var a = Math.max(0.65, aspect || 1.5);
+        var rHoriz = 7.7 / (tanHalf * a);
+        var rVert = (4.8 * Math.cos(0.72) + 0.9) / tanHalf;
+        return Math.max(10.8, Math.min(25, Math.max(rHoriz, rVert)));
+    }
 
     // -----------------------------------------------------------------------
     // Three.js WebGL Scene Setup (Studio White + PBR Optical Table + Soft Shadows)
     // -----------------------------------------------------------------------
-    var renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, powerPreference: "high-performance" });
     var isLowPower = window.innerWidth < 720;
+    var renderer;
+    try {
+        renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, powerPreference: "high-performance" });
+    } catch (err) {
+        showOverlay(
+            "مرورگر شما از گرافیک سه‌بعدی WebGL پشتیبانی نمی‌کند",
+            "لطفاً شتاب‌دهنده سخت‌افزاری مرورگر را فعال کنید یا با مرورگر به‌روز وارد شوید.",
+            "تلاش مجدد",
+            function () { window.location.reload(); }
+        );
+        return;
+    }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isLowPower ? 1.5 : 2));
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -909,6 +930,8 @@
         KeyD: "right", ArrowRight: "right", "ی": "right"
     };
     window.addEventListener("keydown", function (e) {
+        var tag = e.target && e.target.tagName;
+        if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
         var dir = KEY_MAP[e.code] || KEY_MAP[e.key];
         if (dir) {
             if (e.code.indexOf("Arrow") === 0) e.preventDefault();
@@ -917,6 +940,8 @@
         }
     });
     window.addEventListener("keyup", function (e) {
+        var tag = e.target && e.target.tagName;
+        if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
         var dir = KEY_MAP[e.code] || KEY_MAP[e.key];
         if (dir) state.keys[dir] = false;
     });
@@ -949,11 +974,30 @@
         camera.lookAt(0, 0, 0);
     }
 
+    function setZoom(nextRadius) {
+        state.cam.manualZoom = true;
+        state.cam.radius = Math.max(7.5, Math.min(26, nextRadius));
+        updateCamera();
+    }
+
+    if (zoomInBtn) {
+        zoomInBtn.addEventListener("click", function () {
+            setZoom(state.cam.radius - 1.5);
+        });
+    }
+
+    if (zoomOutBtn) {
+        zoomOutBtn.addEventListener("click", function () {
+            setZoom(state.cam.radius + 1.5);
+        });
+    }
+
     if (camResetBtn) {
         camResetBtn.addEventListener("click", function () {
             state.cam.theta = 0;
-            state.cam.phi = 0.88;
-            state.cam.radius = 13.8;
+            state.cam.phi = 0.72;
+            state.cam.manualZoom = false;
+            state.cam.radius = getDefaultRadius(camera.aspect);
             updateCamera();
         });
     }
@@ -981,16 +1025,30 @@
         dragState.sphi = state.cam.phi;
     });
 
+    canvas.addEventListener("touchstart", function (e) {
+        if (e.touches.length !== 1) return;
+        dragState.active = true;
+        dragState.moved = false;
+        dragState.sx = e.touches[0].clientX;
+        dragState.sy = e.touches[0].clientY;
+        dragState.stheta = state.cam.theta;
+        dragState.sphi = state.cam.phi;
+    }, { passive: true });
+
+    function moveOrbit(clientX, clientY) {
+        var dx = clientX - dragState.sx;
+        var dy = clientY - dragState.sy;
+        if (Math.hypot(dx, dy) > 10) dragState.moved = true;
+        if (dragState.moved) {
+            state.cam.theta = dragState.stheta - dx * 0.006;
+            state.cam.phi = Math.max(0.45, Math.min(1.22, dragState.sphi - dy * 0.005));
+            updateCamera();
+        }
+    }
+
     window.addEventListener("mousemove", function (e) {
         if (dragState.active) {
-            var dx = e.clientX - dragState.sx;
-            var dy = e.clientY - dragState.sy;
-            if (Math.hypot(dx, dy) > 6) dragState.moved = true;
-            if (dragState.moved) {
-                state.cam.theta = dragState.stheta - dx * 0.006;
-                state.cam.phi = Math.max(0.45, Math.min(1.22, dragState.sphi - dy * 0.005));
-                updateCamera();
-            }
+            moveOrbit(e.clientX, e.clientY);
             return;
         }
         var cell = pickBoardCell(e.clientX, e.clientY);
@@ -1003,12 +1061,17 @@
         }
     });
 
+    canvas.addEventListener("touchmove", function (e) {
+        if (!dragState.active || e.touches.length !== 1) return;
+        moveOrbit(e.touches[0].clientX, e.touches[0].clientY);
+    }, { passive: true });
+
     window.addEventListener("mouseup", function () { dragState.active = false; });
+    window.addEventListener("touchend", function () { dragState.active = false; });
 
     canvas.addEventListener("wheel", function (e) {
         e.preventDefault();
-        state.cam.radius = Math.max(9.5, Math.min(22, state.cam.radius + e.deltaY * 0.008));
-        updateCamera();
+        setZoom(state.cam.radius + e.deltaY * 0.008);
     }, { passive: false });
 
     canvas.addEventListener("contextmenu", function (e) {
@@ -1253,20 +1316,20 @@
             var medals = ["🥇", "🥈", "🥉"];
             top3El.innerHTML = [0, 1, 2].map(function (i) {
                 var row = data.top3[i];
-                return '<div class="rounded-2xl bg-[#000814]/80 border border-[#38BDF8]/35 p-4 text-center">' +
-                    '<div class="text-2xl mb-1">' + medals[i] + '</div>' +
-                    '<div class="font-extrabold text-sm text-white">' + (row ? escapeHtml(row.name) : "—") + '</div>' +
-                    '<div class="text-xs text-[#FFD60A] font-bold mt-1">' + (row ? (row.total_score + " امتیاز · مرحله " + row.max_level) : "در انتظار رکورد") + '</div>' +
+                return '<div class="opto-podium-item">' +
+                    '<div class="opto-podium-medal">' + medals[i] + '</div>' +
+                    '<div class="opto-podium-name">' + (row ? escapeHtml(row.name) : "—") + '</div>' +
+                    '<div class="opto-podium-score">' + (row ? (row.total_score + " امتیاز · مرحله " + row.max_level) : "در انتظار رکورد") + '</div>' +
                     '</div>';
             }).join("");
         }
         if (boardBody && data.leaderboard) {
             boardBody.innerHTML = data.leaderboard.slice(0, 20).map(function (row) {
-                return '<tr class="border-b border-[#003566]/60">' +
-                    '<td class="py-2 px-3 font-extrabold text-[#FFD60A]">' + row.rank + '</td>' +
-                    '<td class="py-2 px-3 text-white font-bold">' + escapeHtml(row.name) + '</td>' +
-                    '<td class="py-2 px-3 text-[#38BDF8] font-bold">' + row.max_level + '</td>' +
-                    '<td class="py-2 px-3 text-[#10B981] font-extrabold">' + row.total_score + '</td>' +
+                return '<tr>' +
+                    '<td style="color:#FFD60A;font-weight:800;">' + row.rank + '</td>' +
+                    '<td style="color:#fff;font-weight:700;">' + escapeHtml(row.name) + '</td>' +
+                    '<td style="color:#38BDF8;font-weight:700;">' + row.max_level + '</td>' +
+                    '<td style="color:#10B981;font-weight:800;">' + row.total_score + '</td>' +
                     '</tr>';
             }).join("");
         }
@@ -1437,13 +1500,25 @@
         updateHud();
     }
 
+    var lastW = 0, lastH = 0, lastDpr = 0;
+
     function resizeRenderer() {
-        var w = canvas.clientWidth || 800;
-        var h = canvas.clientHeight || 500;
-        if (canvas.width !== w || canvas.height !== h) {
+        var wrap = canvas.parentElement;
+        var w = Math.max(1, canvas.clientWidth || (wrap ? wrap.clientWidth : 800));
+        var h = Math.max(1, canvas.clientHeight || (wrap ? wrap.clientHeight : 500));
+        var dpr = Math.min(window.devicePixelRatio || 1, w < 720 ? 1.5 : 2);
+        if (w !== lastW || h !== lastH || dpr !== lastDpr) {
+            lastW = w;
+            lastH = h;
+            lastDpr = dpr;
+            renderer.setPixelRatio(dpr);
             renderer.setSize(w, h, false);
             camera.aspect = w / h;
             camera.updateProjectionMatrix();
+            if (!state.cam.manualZoom) {
+                state.cam.radius = getDefaultRadius(camera.aspect);
+                updateCamera();
+            }
         }
     }
 
@@ -1457,6 +1532,8 @@
         requestAnimationFrame(loop);
     }
 
+    window.addEventListener("resize", resizeRenderer);
+    resizeRenderer();
     updateCamera();
     loadLevel(0);
     refreshLeaderboard();

@@ -2,179 +2,176 @@
 {% block title %}{% if copy.chess.page_title %}{{ copy.chess.page_title }} | {% endif %}{% if yalda_event.title or copy.festival.page_title %}{{ yalda_event.title|default:copy.festival.page_title }} | {% endif %}{{ site_settings.short_title }}{% endblock %}
 {% block extra_head %}
 <link rel="stylesheet" href="/assets/css/yalda-utilities.css">
-<link rel="stylesheet" href="/assets/css/yalda.css?v=4">
-<link rel="stylesheet" href="/assets/css/opto_maze.css?v=2">
+<link rel="stylesheet" href="/assets/css/yalda.css?v=5">
+<link rel="stylesheet" href="/assets/css/opto_maze.css?v=4">
 <script defer src="/assets/js/yalda.js?v=4"></script>
 <script defer src="/assets/js/vendor/three.min.js"></script>
-<script defer src="/assets/js/opto_maze.js?v=2"></script>
+<script defer src="/assets/js/opto_maze.js?v=3"></script>
 {% endblock %}
 {% block content %}
 <div id="yalda" dir="rtl">
 {% if yalda_event %}
-  <section id="view-chess" class="relative min-h-screen bg-[#000814] py-10 sm:py-14{% if section.is_locked or yalda_event.is_locked %} section-locked-wrap{% endif %}">
+  <section id="view-chess" class="relative min-h-screen bg-[#000814]{% if section.is_locked or yalda_event.is_locked %} section-locked-wrap{% endif %}">
     {% include 'content/_backdrop.html' with item=section %}
-    <div class="max-w-7xl mx-auto px-4 sm:px-8 space-y-10{% if section.is_locked or yalda_event.is_locked %} section-locked-blur{% endif %}">
+    <div class="opto-page-shell{% if section.is_locked or yalda_event.is_locked %} section-locked-blur{% endif %}">
 
-      <!-- نوار بالای صفحه مسابقه شطرنج نوری و دکمه بازگشت -->
-      <div class="flex flex-wrap items-center justify-between gap-4 bg-[#001D3D] p-5 sm:p-6 rounded-3xl border border-[#003566] shadow-xl">
+      <!-- نوار بالای صفحه بازی -->
+      <div class="opto-topbar">
         {% if section.words.page_badge or section.title or section.words.page_intro %}
         <div>
           {% if section.words.page_badge %}
-          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#10B981]/15 border border-[#10B981]/50 text-[#10B981] text-[11px] font-extrabold mb-2">
+          <div class="opto-topbar-badge">
             <span>{{ section.words.page_badge }}</span>
           </div>
           {% endif %}
-          {% if section.title %}<h1 class="text-xl sm:text-3xl font-extrabold text-white">{{ section.title }}</h1>{% endif %}
-          {% if section.words.page_intro %}<p class="text-xs sm:text-sm text-slate-300 mt-1">{{ section.words.page_intro }}</p>{% endif %}
+          {% if section.title %}<h1>{{ section.title }}</h1>{% endif %}
+          {% if section.words.page_intro %}<p>{{ section.words.page_intro }}</p>{% endif %}
         </div>
         {% endif %}
 
-        <a href="{% url 'content:yalda' %}#optical-chess-section" class="px-5 py-3 rounded-2xl bg-[#003566] hover:bg-[#D90429] text-white text-xs sm:text-sm font-extrabold border border-[#FF4D6D]/40 transition flex items-center gap-2 cursor-pointer">
+        <a href="{% url 'content:yalda' %}#optical-chess-section" class="opto-back-btn">
           <span>{{ copy.shared.back }}</span>
         </a>
       </div>
 
-      <!-- ردیف اصلی: مینی‌بورد تعاملی شطرنج نوری (راست) + فرم ثبت‌نام در مسابقه (چپ) -->
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+      <!-- صحنه تمام‌عرض بازی هزارتوی اپتوژنتیک -->
+      <div id="opto-maze-root"
+           class="opto-stage"
+           data-mouse-img="/assets/img/game_mous.png"
+           data-authenticated="{% if can_participate %}1{% else %}0{% endif %}"
+           data-score-url="{% url 'content:yalda_chess_score' %}"
+           data-leaderboard-url="{% url 'content:yalda_chess_leaderboard' %}"
+           data-progress='{{ maze_progress|default:"{}"|escape }}'
+           data-mirror-label="{{ copy.board.mirror_label }}"
+           data-hit="{{ copy.board.hit }}">
 
-        <!-- ستون راست (۸ ستون): بازی هزارتوی اپتوژنتیک (Opto-Mouse Maze Pro) -->
-        <div class="lg:col-span-8">
-          <div id="opto-maze-root"
-               class="opto-stage"
-               data-mouse-img="/assets/img/game_mous.png"
-               data-authenticated="{% if can_participate %}1{% else %}0{% endif %}"
-               data-score-url="{% url 'content:yalda_chess_score' %}"
-               data-leaderboard-url="{% url 'content:yalda_chess_leaderboard' %}"
-               data-progress='{{ maze_progress|default:"{}"|escape }}'
-               data-mirror-label="{{ copy.board.mirror_label }}"
-               data-hit="{{ copy.board.hit }}">
-
-            <!-- نوار وضعیت بالا + قاب زنده اپراتور و موش -->
-            <div class="opto-hud">
-              <div class="space-y-2">
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                  <h2 class="text-base sm:text-xl font-extrabold text-[#001D3D]">هزارتوی اپتوژنتیک (Opto-Mouse Maze Pro 3D)</h2>
-                  <div class="flex items-center gap-1.5">
-                    <button type="button" id="opto-cam-reset" class="opto-btn">🎥 بازنشانی دوربین</button>
-                    <button type="button" id="opto-sound-btn" class="opto-btn">🔊 صدا: روشن</button>
-                  </div>
-                </div>
-                <div class="opto-stats">
-                  <span class="opto-pill">مرحله: <strong id="hud-level">1 / 10</strong></span>
-                  <span class="opto-pill">زمان: <strong id="hud-time">0.0s</strong></span>
-                  <span class="opto-pill">پالس نوری: <strong id="hud-pulses">0</strong></span>
-                  <span class="opto-pill">مجموع امتیاز: <strong id="hud-score">0</strong></span>
-                </div>
-              </div>
-
-              <!-- قاب دوربین زنده اختصاصی اپراتور + کارت انیمیشنی موش آزمایشگاهی -->
-              <div class="opto-cam-stack">
-                <div id="opto-mouse-card" class="opto-mouse-card" aria-label="وضعیت انیمیشنی موش آزمایشگاهی">
-                  <img src="/assets/img/game_mous.png" alt="موش آزمایشگاهی اپتوژنتیک" class="opto-mouse-mascot">
-                  <span id="opto-mouse-state" class="opto-mouse-state">آماده به حرکت</span>
-                </div>
-
-                <div id="opto-live-cam" class="opto-live-cam" aria-label="دوربین زنده اپراتور آزمایشگاه">
-                  <div id="opto-live-img-wrap" class="opto-live-img-wrap">
-                    <img src="/assets/img/game_operator_stylized.png" alt="اپراتور آزمایشگاه اپتوژنتیک" class="opto-live-img">
-                    <div class="opto-eye-lid left" aria-hidden="true"></div>
-                    <div class="opto-eye-lid right" aria-hidden="true"></div>
-                    <div class="opto-lens-glint left" aria-hidden="true"><span class="opto-eye-pupil"></span></div>
-                    <div class="opto-lens-glint right" aria-hidden="true"><span class="opto-eye-pupil"></span></div>
-                  </div>
-                  <div class="opto-live-tint" aria-hidden="true"></div>
-                  <span class="opto-live-badge"><span class="opto-live-dot"></span> LIVE</span>
-                  <div class="opto-live-caption">اپراتور آزمایشگاه</div>
-                </div>
+        <!-- نوار وضعیت بالا + قاب زنده اپراتور و موش -->
+        <div class="opto-hud">
+          <div class="opto-hud-left">
+            <div class="opto-hud-title-row">
+              <h2 class="opto-hud-title">هزارتوی اپتوژنتیک (Opto-Mouse Maze Pro 3D)</h2>
+              <div class="opto-hud-actions">
+                <button type="button" id="opto-zoom-in" class="opto-btn" title="بزرگ‌نمایی">+</button>
+                <button type="button" id="opto-zoom-out" class="opto-btn" title="کوچک‌نمایی">−</button>
+                <button type="button" id="opto-cam-reset" class="opto-btn">🎥 بازنشانی دوربین</button>
+                <button type="button" id="opto-sound-btn" class="opto-btn">🔊 صدا: روشن</button>
               </div>
             </div>
-
-            <!-- بوم سه‌بعدی WebGL میز اپتیکی -->
-            <div class="opto-canvas-wrap">
-              <canvas id="opto-maze-canvas"></canvas>
-              <span class="opto-cam-hint">چرخش دوربین: کشیدن موس · زوم: اسکرول · حرکت: WASD / جهت‌نما</span>
-              <div id="opto-overlay" class="opto-overlay-msg" hidden>
-                <div class="opto-overlay-card">
-                  <h3 id="opto-overlay-title" class="text-lg font-extrabold text-[#001D3D] mb-2"></h3>
-                  <p id="opto-overlay-desc" class="text-xs sm:text-sm text-slate-600 mb-4"></p>
-                  <button type="button" id="opto-overlay-btn" class="opto-btn primary"></button>
-                </div>
-              </div>
-            </div>
-
-            <!-- نوار ابزار المان‌های اپتیکی + کنترل لمسی موبایل -->
-            <div class="opto-toolbar">
-              <div id="opto-tools" class="opto-tools"></div>
-              <div class="opto-dpad" aria-label="کنترل جهت موش">
-                <span></span>
-                <button type="button" data-dir="up" aria-label="بالا">↑</button>
-                <span></span>
-                <button type="button" data-dir="left" aria-label="چپ">←</button>
-                <button type="button" data-dir="down" aria-label="پایین">↓</button>
-                <button type="button" data-dir="right" aria-label="راست">→</button>
-              </div>
-            </div>
-
-            <!-- انتخاب مراحل ۱ تا ۱۰ -->
-            <div id="opto-level-bar" class="opto-levels"></div>
-
-            <!-- راهنمای المان‌ها -->
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[10px] sm:text-[11px] text-center pt-3">
-              {% if copy.board.legend_source %}<div class="p-2 rounded-xl bg-white border border-slate-200 text-emerald-700 font-bold">{{ copy.board.legend_source }}</div>{% endif %}
-              {% if copy.board.legend_mirror %}<div class="p-2 rounded-xl bg-white border border-slate-200 text-amber-700 font-bold">{{ copy.board.legend_mirror }}</div>{% endif %}
-              {% if copy.board.legend_obstacle %}<div class="p-2 rounded-xl bg-white border border-slate-200 text-slate-600 font-bold">{{ copy.board.legend_obstacle }}</div>{% endif %}
-              {% if copy.board.legend_target %}<div class="p-2 rounded-xl bg-white border border-slate-200 text-rose-700 font-bold">{{ copy.board.legend_target }}</div>{% endif %}
+            <div class="opto-stats">
+              <span class="opto-pill">مرحله: <strong id="hud-level">1 / 10</strong></span>
+              <span class="opto-pill">زمان: <strong id="hud-time">0.0s</strong></span>
+              <span class="opto-pill">پالس نوری: <strong id="hud-pulses">0</strong></span>
+              <span class="opto-pill">مجموع امتیاز: <strong id="hud-score">0</strong></span>
             </div>
           </div>
 
-          <!-- جدول زنده ۳ نفر برتر و رتبه‌بندی -->
-          <div class="mt-6 bg-[#001D3D] rounded-3xl border border-[#003566] p-5 sm:p-6 shadow-xl space-y-4">
-            <div class="flex items-center justify-between">
-              <h3 class="text-sm sm:text-base font-extrabold text-[#FFD60A]">🏆 ۳ نفر برتر لحظه‌ای هزارتوی اپتوژنتیک</h3>
-              <span class="text-[11px] text-[#38BDF8] font-bold">به‌روزرسانی زنده</span>
+          <!-- قاب دوربین زنده اختصاصی اپراتور + کارت انیمیشنی موش آزمایشگاهی -->
+          <div class="opto-cam-stack">
+            <div id="opto-mouse-card" class="opto-mouse-card" aria-label="وضعیت انیمیشنی موش آزمایشگاهی">
+              <img src="/assets/img/game_mous.png" alt="موش آزمایشگاهی اپتوژنتیک" class="opto-mouse-mascot">
+              <span id="opto-mouse-state" class="opto-mouse-state">آماده به حرکت</span>
             </div>
-            <div id="opto-top3-grid" class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              {% for row in maze_leaderboard.top3 %}
-              <div class="rounded-2xl bg-[#000814]/80 border border-[#38BDF8]/35 p-4 text-center">
-                <div class="text-2xl mb-1">{% if row.rank == 1 %}🥇{% elif row.rank == 2 %}🥈{% else %}🥉{% endif %}</div>
-                <div class="font-extrabold text-sm text-white">{{ row.name }}</div>
-                <div class="text-xs text-[#FFD60A] font-bold mt-1">{{ row.total_score }} امتیاز · مرحله {{ row.max_level }}</div>
+
+            <div id="opto-live-cam" class="opto-live-cam" aria-label="دوربین زنده اپراتور آزمایشگاه">
+              <div id="opto-live-img-wrap" class="opto-live-img-wrap">
+                <img src="/assets/img/game_operator_stylized.png" alt="اپراتور آزمایشگاه اپتوژنتیک" class="opto-live-img">
+                <div class="opto-eye-lid left" aria-hidden="true"></div>
+                <div class="opto-eye-lid right" aria-hidden="true"></div>
+                <div class="opto-lens-glint left" aria-hidden="true"><span class="opto-eye-pupil"></span></div>
+                <div class="opto-lens-glint right" aria-hidden="true"><span class="opto-eye-pupil"></span></div>
               </div>
-              {% empty %}
-              <p class="text-xs text-slate-300 col-span-3 text-center">هنوز رکوردی ثبت نشده است؛ اولین نفر باشید!</p>
-              {% endfor %}
-            </div>
-            <div class="overflow-x-auto">
-              <table class="w-full text-xs text-right">
-                <thead>
-                  <tr class="text-slate-300 border-b border-[#003566]">
-                    <th class="py-2 px-3">رتبه</th>
-                    <th class="py-2 px-3">نام بازیکن</th>
-                    <th class="py-2 px-3">مرحله</th>
-                    <th class="py-2 px-3">امتیاز کل</th>
-                  </tr>
-                </thead>
-                <tbody id="opto-board-body">
-                  {% for row in maze_leaderboard.leaderboard|slice:":20" %}
-                  <tr class="border-b border-[#003566]/60">
-                    <td class="py-2 px-3 font-extrabold text-[#FFD60A]">{{ row.rank }}</td>
-                    <td class="py-2 px-3 text-white font-bold">{{ row.name }}</td>
-                    <td class="py-2 px-3 text-[#38BDF8] font-bold">{{ row.max_level }}</td>
-                    <td class="py-2 px-3 text-[#10B981] font-extrabold">{{ row.total_score }}</td>
-                  </tr>
-                  {% endfor %}
-                </tbody>
-              </table>
+              <div class="opto-live-tint" aria-hidden="true"></div>
+              <span class="opto-live-badge"><span class="opto-live-dot"></span> LIVE</span>
+              <div class="opto-live-caption">اپراتور آزمایشگاه</div>
             </div>
           </div>
         </div>
 
-        <!-- ستون چپ (۴ ستون): ثبت‌نام در مسابقه -->
-        <div class="lg:col-span-4 bg-[#001D3D] rounded-3xl border border-[#003566] p-5 sm:p-7 shadow-xl space-y-5">
+        <!-- بوم سه‌بعدی WebGL میز اپتیکی -->
+        <div class="opto-canvas-wrap">
+          <canvas id="opto-maze-canvas"></canvas>
+          <span class="opto-cam-hint">چرخش دوربین: کشیدن موس · زوم: اسکرول · حرکت: WASD / جهت‌نما</span>
+          <div id="opto-overlay" class="opto-overlay-msg" hidden>
+            <div class="opto-overlay-card">
+              <h3 id="opto-overlay-title"></h3>
+              <p id="opto-overlay-desc"></p>
+              <button type="button" id="opto-overlay-btn" class="opto-btn primary"></button>
+            </div>
+          </div>
+        </div>
+
+        <!-- نوار ابزار المان‌های اپتیکی + کنترل لمسی موبایل -->
+        <div class="opto-toolbar">
+          <div id="opto-tools" class="opto-tools"></div>
+          <div class="opto-dpad" aria-label="کنترل جهت موش">
+            <span></span>
+            <button type="button" data-dir="up" aria-label="بالا">↑</button>
+            <span></span>
+            <button type="button" data-dir="left" aria-label="چپ">←</button>
+            <button type="button" data-dir="down" aria-label="پایین">↓</button>
+            <button type="button" data-dir="right" aria-label="راست">→</button>
+          </div>
+        </div>
+
+        <!-- انتخاب مراحل ۱ تا ۱۰ -->
+        <div id="opto-level-bar" class="opto-levels"></div>
+
+        <!-- راهنمای المان‌ها -->
+        <div class="opto-legend-grid">
+          {% if copy.board.legend_source %}<div class="opto-legend-item">{{ copy.board.legend_source }}</div>{% endif %}
+          {% if copy.board.legend_mirror %}<div class="opto-legend-item">{{ copy.board.legend_mirror }}</div>{% endif %}
+          {% if copy.board.legend_obstacle %}<div class="opto-legend-item">{{ copy.board.legend_obstacle }}</div>{% endif %}
+          {% if copy.board.legend_target %}<div class="opto-legend-item">{{ copy.board.legend_target }}</div>{% endif %}
+        </div>
+      </div>
+
+      <!-- ردیف پایین: جدول رتبه‌بندی زنده + ثبت‌نام بازیکن -->
+      <div class="opto-bottom-grid">
+        <div class="opto-panel-card">
+          <div class="opto-panel-head">
+            <h3>🏆 ۳ نفر برتر لحظه‌ای هزارتوی اپتوژنتیک</h3>
+            <span class="opto-live-tag">به‌روزرسانی زنده</span>
+          </div>
+          <div id="opto-top3-grid" class="opto-podium-grid">
+            {% for row in maze_leaderboard.top3 %}
+            <div class="opto-podium-item">
+              <div class="opto-podium-medal">{% if row.rank == 1 %}🥇{% elif row.rank == 2 %}🥈{% else %}🥉{% endif %}</div>
+              <div class="opto-podium-name">{{ row.name }}</div>
+              <div class="opto-podium-score">{{ row.total_score }} امتیاز · مرحله {{ row.max_level }}</div>
+            </div>
+            {% empty %}
+            <p class="text-xs text-slate-300" style="grid-column: 1 / -1; text-align: center;">هنوز رکوردی ثبت نشده است؛ اولین نفر باشید!</p>
+            {% endfor %}
+          </div>
+          <div class="opto-board-scroll">
+            <table class="opto-board-table">
+              <thead>
+                <tr>
+                  <th>رتبه</th>
+                  <th>نام بازیکن</th>
+                  <th>مرحله</th>
+                  <th>امتیاز کل</th>
+                </tr>
+              </thead>
+              <tbody id="opto-board-body">
+                {% for row in maze_leaderboard.leaderboard|slice:":20" %}
+                <tr>
+                  <td style="color:#FFD60A;font-weight:800;">{{ row.rank }}</td>
+                  <td style="color:#fff;font-weight:700;">{{ row.name }}</td>
+                  <td style="color:#38BDF8;font-weight:700;">{{ row.max_level }}</td>
+                  <td style="color:#10B981;font-weight:800;">{{ row.total_score }}</td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="opto-panel-card">
           {% if section.words.signup_badge or section.words.signup_title or section.words.signup_hint %}
           <div>
             {% if section.words.signup_badge %}
-            <span class="inline-block px-3 py-1 rounded-full bg-[#D90429]/20 border border-[#FF4D6D]/50 text-[#FF4D6D] text-[11px] font-extrabold mb-2">
+            <span class="opto-panel-badge">
               {{ section.words.signup_badge }}
             </span>
             {% endif %}
@@ -198,7 +195,7 @@
             {% csrf_token %}
             {% include 'content/yalda_inputs.html' %}
 
-            <button type="submit" class="w-full py-3.5 rounded-xl bg-[#D90429] hover:bg-[#FF4D6D] text-white text-xs sm:text-sm font-extrabold shadow-lg transition cursor-pointer crimson-glow">
+            <button type="submit" class="opto-submit-btn">
               {{ section.words.submit }}
             </button>
           </form>
@@ -211,7 +208,7 @@
       </div>
 
       <!-- قوانین بازی و رنکینگ ۳ نفر برتر در صفحه شطرنج نوری -->
-      <div class="bg-[#001D3D]/80 rounded-3xl border border-[#003566] p-5 sm:p-7">
+      <div class="opto-leaders-card">
         {% if section.words.page_leaders_title or section.words.page_leaders_hint or section.words.page_leaders_badge %}
         <div class="flex flex-wrap items-center justify-between gap-2 mb-6">
           {% if section.words.page_leaders_title or section.words.page_leaders_hint %}

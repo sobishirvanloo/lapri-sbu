@@ -2,7 +2,7 @@
 {% block title %}{% if yalda_event.title or copy.festival.page_title %}{{ yalda_event.title|default:copy.festival.page_title }} | {% endif %}{{ site_settings.short_title }}{% endblock %}
 {% block extra_head %}
 <link rel="stylesheet" href="/assets/css/yalda-utilities.css">
-<link rel="stylesheet" href="/assets/css/yalda.css?v=4">
+<link rel="stylesheet" href="/assets/css/yalda.css?v=5">
 <script defer src="/assets/js/yalda.js?v=4"></script>
 {% endblock %}
 {% block content %}
@@ -122,13 +122,13 @@
             {% endif %}
 
             <!-- پیش‌نمایش هزارتوی اپتوژنتیک (موش و اپراتور آزمایشگاه) -->
-            <div class="aspect-square max-w-[300px] mx-auto rounded-2xl bg-white border-2 border-[#38BDF8] p-3 relative overflow-hidden flex flex-col items-center justify-between">
-              <div class="w-full flex items-center justify-between">
-                <span class="px-2 py-0.5 rounded-full bg-[#001D3D] text-[#38BDF8] text-[10px] font-extrabold">هزارتوی اپتوژنتیک</span>
-                <img src="/assets/img/game_operator_stylized.png" alt="اپراتور آزمایشگاه" class="w-12 h-12 rounded-xl object-cover border-2 border-[#38BDF8] shadow-md">
+            <div class="opto-landing-preview">
+              <div class="opto-landing-head">
+                <span class="opto-landing-badge">هزارتوی اپتوژنتیک</span>
+                <img src="/assets/img/game_operator_stylized.png" alt="اپراتور آزمایشگاه" class="opto-landing-op">
               </div>
-              <img src="/assets/img/game_mous.png" alt="موش آزمایشگاهی اپتوژنتیک" class="w-44 h-44 object-contain">
-              <span class="text-[11px] font-extrabold text-[#001D3D]">۱۰ مرحله سه‌بعدی · جدول امتیازات زنده</span>
+              <img src="/assets/img/game_mous.png" alt="موش آزمایشگاهی اپتوژنتیک" class="opto-landing-mouse">
+              <span class="opto-landing-foot">۱۰ مرحله سه‌بعدی · جدول امتیازات زنده</span>
             </div>
           </div>
 
