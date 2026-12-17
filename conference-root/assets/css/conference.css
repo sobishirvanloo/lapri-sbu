@@ -141,6 +141,8 @@ article { flex:0 0 calc((100% - 36px)/3); min-width:0; scroll-snap-align:start; 
 .day-time { color:var(--gold); font-weight:800; white-space:nowrap; }
 .day-title { font-weight:700; color:#fff; }
 .day-detail { color:#cbd5e1; font-size:13px; }
+.contact-map { grid-column:1 / -1; margin-top:8px; border:1px solid var(--line); border-radius:16px; overflow:hidden; background:var(--navy); }
+.contact-map iframe { width:100%; height:clamp(260px, 34vw, 400px); display:block; border:0; }
 .session-slide > h3:first-child { font-size:21px; color:var(--gold); }
 .event { padding:14px 0; border-top:1px solid var(--line); }
 .event:has(.backdrop) { padding-inline:12px; }

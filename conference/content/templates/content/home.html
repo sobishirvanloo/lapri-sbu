@@ -74,5 +74,8 @@
             {% if not site_settings.contact_email and not site_settings.contact_phone and site_copy.home_page.contact_empty %}<p>{{ site_copy.home_page.contact_empty }}</p>{% endif %}
             <a class="link" href="{% url 'support:contact' %}">ثبت و پیگیری تیکت پشتیبانی ←</a>
         </div>
+        <div class="contact-map">
+            <iframe title="موقعیت پژوهشکده لیزر و پلاسما روی نقشه" src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d966.7385938765478!2d51.393458806599384!3d35.80485481700757!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x3f8e08819206895d%3A0xafc88ba14f4c88e6!2sLaser%20and%20Plasma%20Research%20Institute!5e0!3m2!1sen!2suk!4v1797535416838!5m2!1sen!2suk" width="600" height="450" style="border:0;" allowfullscreen="" loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe>
+        </div>
     </section>
 {% endblock %}
