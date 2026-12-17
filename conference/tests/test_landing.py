@@ -34,3 +34,11 @@ class LandingTests(TestCase):
         for area in ('reviewer', 'professor'):
             self.assertContains(home, f'href="/{area}/"')
         self.assertNotContains(home, 'href="/student/admin/"')
+
+    def test_custom_error_templates_load_and_render(self):
+        from django.template.loader import get_template
+
+        for code in ('400', '401', '403', '404', '429', '500', '502', '503'):
+            tpl = get_template(f'{code}.html')
+            rendered = tpl.render({})
+            self.assertIn(code, rendered)

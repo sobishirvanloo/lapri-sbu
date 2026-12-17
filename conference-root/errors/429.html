@@ -1,0 +1,1495 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>خطای 429 — محدودیت تعداد درخواست | پژوهشکده لیزر و پلاسما</title>
+  <!-- بارگذاری Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- فونت فارسی وزیرمتن هماهنگ با صفحات قبلی پژوهشکده -->
+  <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet" type="text/css" />
+
+  <style>
+    :root {
+      /* پالت رنگی ثابت پژوهشکده لیزر و پلاسما */
+      --bg-deep: #000814;
+      --bg-surface: #001D3D;
+      --bg-elevated: #003566;
+      --hot-crimson: #D90429;
+      --hot-ruby: #FF4D6D;
+      --warm-amber: #FFC300;
+      --warm-gold: #FFD60A;
+      --cool-emerald: #10B981;
+      --cool-cyan: #38BDF8;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: 'Vazirmatn', sans-serif;
+      background-color: var(--bg-deep);
+      color: #f8fafc;
+      margin: 0;
+      padding: 0;
+      height: 100dvh;
+      width: 100%;
+      overflow: hidden;
+    }
+
+    .mono-code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      direction: ltr;
+    }
+
+    /* الگوی میز اپتیک یکپارچه با صفحات 404، 403 و 401 همراه با هاله حرارتی دور خود لیزر */
+    .optical-chamber-bg {
+      background-color: #000814;
+      background-image:
+        radial-gradient(circle at 26% 52%, rgba(217, 4, 41, 0.16) 0%, rgba(0, 53, 102, 0.24) 40%, rgba(0, 8, 20, 0.98) 74%),
+        radial-gradient(rgba(0, 53, 102, 0.55) 1.2px, transparent 1.2px);
+      background-size: 100% 100%, 28px 28px;
+      transition: background-image 0.6s ease;
+    }
+
+    /* گذار نرم رنگ و متن عدد بزرگ 429 در پس‌زمینه */
+    #bg-429-watermark {
+      transition: fill 0.45s ease, fill-opacity 0.45s ease, stroke 0.45s ease, stroke-opacity 0.45s ease;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    /* انیمیشن حرکت پالس انرژی روی پرتوها */
+    @keyframes beamPulseFlow {
+      from { stroke-dashoffset: 0; }
+      to { stroke-dashoffset: -140; }
+    }
+
+    @keyframes beamGlowBreath {
+      0%, 100% { opacity: 0.34; }
+      50% { opacity: 0.64; }
+    }
+
+    @keyframes thermalBlink {
+      0%, 100% { opacity: 0.28; }
+      50% { opacity: 1; }
+    }
+
+    @keyframes dustDrift {
+      0%, 100% { transform: translate(0, 0); opacity: 0.22; }
+      50% { transform: translate(10px, -6px); opacity: 0.72; }
+    }
+
+    /* لرزش ظریف هنگام ارسال درخواست اضافی (Spam Pulse) در زمان داغ بودن کاواک */
+    @keyframes overheatShake {
+      0%, 100% { transform: translateX(0); }
+      18% { transform: translateX(-5px); }
+      36% { transform: translateX(5px); }
+      54% { transform: translateX(-4px); }
+      72% { transform: translateX(3px); }
+      88% { transform: translateX(-1px); }
+    }
+
+    .anim-beam-flow {
+      stroke-dasharray: 22 38;
+      animation: beamPulseFlow 0.72s linear infinite;
+    }
+
+    .anim-beam-flow-calm {
+      stroke-dasharray: 26 46;
+      animation: beamPulseFlow 1.25s linear infinite;
+    }
+
+    .anim-beam-breath {
+      animation: beamGlowBreath 1.5s ease-in-out infinite;
+    }
+
+    .anim-thermal-led {
+      animation: thermalBlink 0.9s ease-in-out infinite;
+    }
+
+    .anim-dust-1 { animation: dustDrift 4.1s ease-in-out infinite; }
+    .anim-dust-2 { animation: dustDrift 5.3s ease-in-out infinite reverse; }
+
+    /* جریان مداوم مایع خنک‌کننده داخل لوله‌های زیر کاواک لیزر */
+    @keyframes coolantFlowUp {
+      from { stroke-dashoffset: 0; }
+      to { stroke-dashoffset: -18; }
+    }
+
+    .anim-coolant-flow {
+      stroke-dasharray: 5 4;
+      animation: coolantFlowUp 0.55s linear infinite;
+    }
+
+    .shake-overheat {
+      animation: overheatShake 0.38s ease-out;
+    }
+
+    /* افکت درخشش ملایم متون */
+    .text-glow-ruby {
+      text-shadow: 0 0 22px rgba(255, 77, 109, 0.52);
+    }
+    .text-glow-gold {
+      text-shadow: 0 0 22px rgba(255, 214, 10, 0.45);
+    }
+    .text-glow-emerald {
+      text-shadow: 0 0 24px rgba(16, 185, 129, 0.55);
+    }
+
+    .chamber-interactive {
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    /* نوار درخشش آرام دمای بالا روی قاب */
+    #heat-flash-overlay {
+      transition: opacity 0.16s ease;
+    }
+  </style>
+</head>
+<body class="optical-chamber-bg selection:bg-[#D90429] selection:text-white">
+
+  <!-- بوم ذرات فوتون‌های محبوس، بخار خنک‌کننده، جرقه‌ها و امواج شوک (Retina) -->
+  <canvas id="cavity-fx-canvas" class="fixed inset-0 z-20 pointer-events-none"></canvas>
+
+  <!-- لایه فلش رنگی بسیار ملایم هنگام هشدار حرارتی یا پایان خنک‌سازی -->
+  <div id="heat-flash-overlay" class="fixed inset-0 z-40 pointer-events-none opacity-0 bg-[#D90429]"></div>
+
+  <!-- اعلان شناور (Toast Notification) — بدون استفاده از alert() -->
+  <div id="status-toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 translate-y-4 transition-all duration-200 w-[92%] max-w-md">
+    <div id="toast-box" class="px-4 py-3 rounded-2xl bg-[#001D3D]/95 border-2 border-[#FF4D6D] text-white shadow-2xl flex items-center justify-center gap-2.5 text-xs font-extrabold">
+      <span id="toast-dot" class="w-2.5 h-2.5 rounded-full bg-[#FF4D6D] animate-pulse shrink-0"></span>
+      <span id="toast-text">پیام سامانه</span>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       قاب واحد و تمام‌صفحه (بدون هدر و فوتر) هماهنگ با صفحات 404، 403 و 401
+       نوار پیشرفت حرارت بالا + پیام + لیزر سمت چپ + کاواک خنک‌شونده در وسط + دتکتور راست
+  ========================================================================== -->
+  <main id="unified-429-frame" class="relative w-full h-[100dvh] overflow-hidden flex items-center justify-center">
+
+    <!-- نوار بسیار باریک خنک‌سازی روی لبه بالایی صفحه -->
+    <div class="fixed top-0 inset-x-0 h-1 bg-[#001D3D]/85 z-30 pointer-events-none">
+      <div id="top-cooldown-bar" class="h-full bg-gradient-to-l from-[#10B981] via-[#FFD60A] to-[#D90429] w-0 transition-all duration-150"></div>
+    </div>
+
+    <!-- بخش متون، شمارنده معکوس زنده و دکمه‌های عملیاتی داخل قاب واحد -->
+    <div class="pointer-events-none absolute top-[5.5%] sm:top-[7%] inset-x-0 z-30 px-4 text-center flex flex-col items-center gap-2">
+      <h1 id="error-title-text" class="text-xl sm:text-3xl font-extrabold text-white drop-shadow-[0_4px_18px_rgba(0,8,20,0.95)] transition-colors duration-300">
+        تعداد درخواست‌ها بیش از حد مجاز است
+      </h1>
+
+      <p id="error-desc-text" class="text-xs sm:text-base font-bold text-[#FF4D6D] text-glow-ruby drop-shadow-[0_2px_12px_rgba(0,8,20,0.95)] transition-colors duration-300 max-w-xl">
+        کاواک لیزر داغ شده؛ چند لحظه صبر کنید تا خنک بشه
+      </p>
+
+      <!-- کپسول زنده دما و تایمر معکوس -->
+      <div id="telemetry-pill" class="mt-1 px-4 py-1.5 rounded-full bg-[#001D3D]/85 border border-[#FF4D6D]/55 backdrop-blur-sm flex flex-wrap items-center justify-center gap-3 text-[11px] sm:text-xs font-extrabold shadow-lg transition-colors duration-300">
+        <span class="flex items-center gap-1.5">
+          <span id="telemetry-dot" class="w-2 h-2 rounded-full bg-[#FF4D6D] animate-pulse"></span>
+          <span id="telemetry-status-label" class="text-slate-200">در حال خنک‌سازی:</span>
+          <span id="cooldown-timer-text" class="mono-code text-[#FFD60A] tracking-wider text-xs sm:text-sm">00:30</span>
+        </span>
+        <span class="w-px h-3.5 bg-[#003566]"></span>
+        <span class="text-slate-300">
+          دما: <strong id="cavity-temp-text" class="mono-code text-[#FF4D6D]">100%</strong>
+        </span>
+      </div>
+
+      <!-- ردیف دکمه‌های اصلی و ثانویه -->
+      <div class="mt-2 flex flex-wrap items-center justify-center gap-2.5">
+        <!-- دکمه تلاش مجدد: هنگام خنک‌سازی غیرفعال است و پس از اتمام شمارش سبز و فعال می‌شود -->
+        <button
+          type="button"
+          id="retry-action-btn"
+          disabled
+          onclick="handleRetryClick()"
+          class="pointer-events-auto px-6 py-2.5 rounded-full bg-[#003566]/90 text-slate-300 border border-[#FF4D6D]/45 text-xs sm:text-sm font-extrabold transition disabled:opacity-75 disabled:cursor-not-allowed flex items-center gap-2 cursor-pointer"
+        >
+          <svg id="retry-btn-icon" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          <span id="retry-btn-label">تلاش مجدد (۳۰ ثانیه)</span>
+        </button>
+
+        <button
+          type="button"
+          onclick="goToHomePage()"
+          class="pointer-events-auto px-5 py-2.5 rounded-full bg-[#001D3D]/80 hover:bg-[#FFC300] text-slate-200 hover:text-[#000814] border border-sky-400/35 hover:border-[#FFC300] text-xs sm:text-sm font-extrabold backdrop-blur-sm transition active:scale-95 flex items-center gap-2 cursor-pointer"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+          </svg>
+          <span>ورود به صفحه اصلی</span>
+        </button>
+
+        <!-- دکمه بازنشانی دمو (فقط پس از اتمام خنک‌سازی ظاهر می‌شود) -->
+        <button
+          type="button"
+          id="reset-demo-btn"
+          onclick="resetCooldownDemo()"
+          class="pointer-events-auto hidden px-5 py-2.5 rounded-full bg-[#003566] hover:bg-[#004A8F] text-white border border-[#10B981]/60 text-xs sm:text-sm font-extrabold transition cursor-pointer"
+        >
+          تست دوباره محدودیت ۴۲۹
+        </button>
+      </div>
+    </div>
+
+    <!-- =======================================================================
+         بوم SVG سراسری آزمایشگاه (هم‌مختصات دقیق صفحات 404، 403 و 401)
+         لیزر پالسی سمت چپ -> کاواک تشدید و سیستم خنک‌کننده وسط -> دتکتور راست
+    ======================================================================== -->
+    <svg
+      id="cavity-chamber-svg"
+      viewBox="0 0 860 360"
+      preserveAspectRatio="xMidYMid meet"
+      xmlns="http://www.w3.org/2000/svg"
+      class="relative z-10 w-full h-full max-w-[1600px] block select-none chamber-interactive"
+      style="overflow: visible;"
+      role="img"
+      aria-label="خطای 429 — کاواک داخلی خود لیزر داغ شده و در حال خنک‌سازی است"
+    >
+      <defs>
+        <!-- گرادیانت بدنه فلزی آنودایز لیزر، کاواک و دتکتور -->
+        <linearGradient id="metalBodyGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="#475569" />
+          <stop offset="18%" stop-color="#1E3A5F" />
+          <stop offset="48%" stop-color="#001D3D" />
+          <stop offset="82%" stop-color="#000D1F" />
+          <stop offset="100%" stop-color="#003566" />
+        </linearGradient>
+
+        <!-- گرادیانت پایه و میله فولادی -->
+        <linearGradient id="postSteelGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stop-color="#0F172A" />
+          <stop offset="35%" stop-color="#64748B" />
+          <stop offset="65%" stop-color="#334155" />
+          <stop offset="100%" stop-color="#0F172A" />
+        </linearGradient>
+
+        <!-- گرادیانت سطح میز اپتیک -->
+        <linearGradient id="opticalBenchGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="#002855" />
+          <stop offset="14%" stop-color="#001D3D" />
+          <stop offset="100%" stop-color="#000814" />
+        </linearGradient>
+
+        <!-- گرادیانت سطح شیشه‌ای فوتودیود دتکتور -->
+        <radialGradient id="sensorGlassGrad" cx="42%" cy="38%" r="65%">
+          <stop offset="0%" stop-color="#1A0E24" />
+          <stop offset="55%" stop-color="#050814" />
+          <stop offset="100%" stop-color="#00040A" />
+        </radialGradient>
+
+        <!-- گرادیانت کریستال فعال داخل کاواک لیزر (رنگ آن در JS بر اساس دما آپدیت می‌شود) -->
+        <linearGradient id="crystalGainGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop id="crystal-stop-top" offset="0%" stop-color="#FF4D6D" stop-opacity="0.38" />
+          <stop id="crystal-stop-mid" offset="50%" stop-color="#D90429" stop-opacity="0.62" />
+          <stop id="crystal-stop-bot" offset="100%" stop-color="#FF4D6D" stop-opacity="0.32" />
+        </linearGradient>
+
+        <!-- گرادیانت فرورفتگی پنجره برش‌خورده داخل بدنه لیزر -->
+        <linearGradient id="cutawayRecessGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="#020617" />
+          <stop offset="50%" stop-color="#071326" />
+          <stop offset="100%" stop-color="#020617" />
+        </linearGradient>
+
+        <!-- گرادیانت پالس ناپایدار خروجی هنگام ارسال درخواست اضافی (پیش از دتکتور محو می‌شود) -->
+        <linearGradient id="sputterBeamGrad" x1="364" y1="0" x2="545" y2="0" gradientUnits="userSpaceOnUse">
+          <stop id="sputter-stop-1" offset="0%" stop-color="#FF4D6D" stop-opacity="0.95" />
+          <stop id="sputter-stop-2" offset="55%" stop-color="#D90429" stop-opacity="0.52" />
+          <stop offset="100%" stop-color="#D90429" stop-opacity="0" />
+        </linearGradient>
+
+        <!-- گرادیانت آینه مقعر بازتاب‌دهنده سمت چپ و راست -->
+        <linearGradient id="mirrorGlassGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stop-color="#0F172A" />
+          <stop offset="45%" stop-color="#38BDF8" stop-opacity="0.85" />
+          <stop offset="75%" stop-color="#FFFFFF" stop-opacity="0.92" />
+          <stop offset="100%" stop-color="#0F172A" />
+        </linearGradient>
+
+        <!-- فیلترهای هاله و درخشش نوری -->
+        <filter id="beamOuterGlow" x="-40%" y="-400%" width="180%" height="900%">
+          <feGaussianBlur stdDeviation="5.5" result="blur" />
+          <feMerge>
+            <feMergeNode in="blur" />
+            <feMergeNode in="SourceGraphic" />
+          </feMerge>
+        </filter>
+
+        <filter id="cavityGlow" x="-35%" y="-40%" width="170%" height="180%">
+          <feGaussianBlur stdDeviation="7" result="blur" />
+          <feMerge>
+            <feMergeNode in="blur" />
+            <feMergeNode in="SourceGraphic" />
+          </feMerge>
+        </filter>
+
+        <filter id="softGlow" x="-40%" y="-40%" width="180%" height="180%">
+          <feGaussianBlur stdDeviation="3.2" result="blur" />
+          <feMerge>
+            <feMergeNode in="blur" />
+            <feMergeNode in="SourceGraphic" />
+          </feMerge>
+        </filter>
+
+        <!-- محوکنندگی نرم عدد بزرگ 429 در پس‌زمینه -->
+        <filter id="bg429Blur" x="-15%" y="-20%" width="130%" height="140%">
+          <feGaussianBlur stdDeviation="2.4" />
+        </filter>
+
+        <clipPath id="sensorApertureClip">
+          <ellipse cx="666" cy="186" rx="12.5" ry="33.5" />
+        </clipPath>
+
+        <!-- محدوده برش لوله کوارتزی کاواک داخلی درون بدنه خود لیزر -->
+        <clipPath id="cavityTubeClip">
+          <rect x="114" y="148" width="160" height="76" rx="8" />
+        </clipPath>
+
+        <!-- محدوده برش پره‌های فن خنک‌کننده زیر بدنه لیزر -->
+        <clipPath id="coolingFanClip">
+          <circle cx="194" cy="267" r="14.5" />
+        </clipPath>
+      </defs>
+
+      <!-- ۱. سطح میز اپتیک گسترده در کل عرض صفحه -->
+      <rect x="-1800" y="304" width="4460" height="900" fill="url(#opticalBenchGrad)" />
+      <line x1="-1800" y1="304" x2="2660" y2="304" stroke="#003566" stroke-width="2" />
+      <line id="bench-edge-accent" x1="-1800" y1="306" x2="2660" y2="306" stroke="#FF4D6D" stroke-width="0.7" opacity="0.28" />
+      <g fill="#000814" stroke="#003566" stroke-width="1">
+        <ellipse cx="-164" cy="322" rx="6" ry="2.6" />
+        <ellipse cx="-88" cy="322" rx="6" ry="2.6" />
+        <ellipse cx="-12" cy="322" rx="6" ry="2.6" />
+        <ellipse cx="64" cy="322" rx="6" ry="2.6" />
+        <ellipse cx="140" cy="322" rx="6" ry="2.6" />
+        <ellipse cx="216" cy="322" rx="6" ry="2.6" />
+        <ellipse cx="292" cy="322" rx="6" ry="2.6" />
+        <ellipse cx="368" cy="322" rx="6" ry="2.6" />
+        <ellipse cx="444" cy="322" rx="6" ry="2.6" />
+        <ellipse cx="520" cy="322" rx="6" ry="2.6" />
+        <ellipse cx="596" cy="322" rx="6" ry="2.6" />
+        <ellipse cx="672" cy="322" rx="6" ry="2.6" />
+        <ellipse cx="748" cy="322" rx="6" ry="2.6" />
+        <ellipse cx="820" cy="322" rx="6" ry="2.6" />
+        <ellipse cx="896" cy="322" rx="6" ry="2.6" />
+        <ellipse cx="972" cy="322" rx="6" ry="2.6" />
+        <ellipse cx="1048" cy="322" rx="6" ry="2.6" />
+      </g>
+
+      <!-- ۲. عدد بزرگ، قرمز و محو 429 دقیقاً پشت لیزر و دتکتور -->
+      <text
+        id="bg-429-watermark"
+        x="430"
+        y="258"
+        text-anchor="middle"
+        direction="ltr"
+        font-size="278"
+        font-weight="900"
+        letter-spacing="10"
+        fill="#D90429"
+        fill-opacity="0.28"
+        stroke="#FF4D6D"
+        stroke-width="2.5"
+        stroke-opacity="0.26"
+        filter="url(#bg429Blur)"
+        style="pointer-events: none; user-select: none;"
+      >429</text>
+
+      <!-- بازتاب هاله حرارتی زیر بدنه لیزر و کاواک داخلی روی میز اپتیک -->
+      <ellipse id="cavity-bench-glow" cx="194" cy="305" rx="115" ry="8.5" fill="#D90429" opacity="0.34" filter="url(#softGlow)" />
+
+      <!-- خط راهنمای محور اپتیکی در فضای کاملاً باز جلوی نازل تا دتکتور -->
+      <line x1="364" y1="186" x2="660" y2="186" stroke="#FF4D6D" stroke-width="1" stroke-dasharray="6 8" opacity="0.22" id="axis-guide-line" />
+
+      <!-- ۳. کابل برق منعطف پشت لیزر -->
+      <path id="laser-power-cable" d="M 52 186 C 12 192, 14 298, -110 304" fill="none" stroke="#0F172A" stroke-width="8" stroke-linecap="round" />
+      <path id="laser-power-cable-sheen" d="M 52 186 C 12 192, 14 298, -110 304" fill="none" stroke="#334155" stroke-width="2" stroke-linecap="round" opacity="0.65" />
+
+      <!-- ۴. کابل کواکسیال BNC خروجی دتکتور -->
+      <path d="M 762 186 C 804 186, 788 304, 838 304 L 1120 304" fill="none" stroke="#0F172A" stroke-width="7" stroke-linecap="round" />
+      <path d="M 762 186 C 804 186, 788 304, 838 304 L 1120 304" fill="none" stroke="#334155" stroke-width="1.8" stroke-linecap="round" opacity="0.65" />
+
+      <!-- ۵. پایه دوتایی و سیستم خنک‌کننده مستقر زیر بدنه لیزر -->
+      <g id="laser-mount-and-cooling">
+        <!-- سایه روی میز اپتیک -->
+        <ellipse cx="194" cy="305" rx="116" ry="6.5" fill="#000000" opacity="0.65" />
+
+        <!-- پایه فلزی مستحکم روی میز اپتیک -->
+        <rect x="88" y="286" width="212" height="18" rx="4" fill="#001D3D" stroke="#003566" stroke-width="1.8" />
+        <line x1="94" y1="288" x2="294" y2="288" stroke="#64748B" stroke-width="1" opacity="0.45" />
+        <circle cx="102" cy="295" r="3.4" fill="#334155" stroke="#000814" stroke-width="1" />
+        <circle cx="286" cy="295" r="3.4" fill="#334155" stroke="#000814" stroke-width="1" />
+
+        <!-- دو ستون فولادی نگه‌دارنده بدنه لیزر -->
+        <rect x="110" y="238" width="18" height="48" fill="url(#postSteelGrad)" stroke="#0F172A" stroke-width="1" />
+        <rect x="104" y="256" width="30" height="11" rx="2.5" fill="#001D3D" stroke="#334155" stroke-width="1.4" />
+        <circle cx="119" cy="261.5" r="2.2" fill="#64748B" />
+
+        <rect x="260" y="238" width="18" height="48" fill="url(#postSteelGrad)" stroke="#0F172A" stroke-width="1" />
+        <rect x="254" y="256" width="30" height="11" rx="2.5" fill="#001D3D" stroke="#334155" stroke-width="1.4" />
+        <circle cx="269" cy="261.5" r="2.2" fill="#64748B" />
+
+        <!-- لوله‌های انتقال مایع خنک‌کننده از فن مستقیم به کف کاواک داخلی لیزر -->
+        <path d="M 156 267 L 146 267 Q 140 267 140 261 L 140 236" fill="none" stroke="#0F172A" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" />
+        <path id="coolant-pipe-left" d="M 156 267 L 146 267 Q 140 267 140 261 L 140 236" fill="none" stroke="#38BDF8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="anim-coolant-flow" opacity="0.88" />
+        <rect x="135" y="233" width="10" height="6" rx="1.5" fill="#334155" stroke="#64748B" stroke-width="0.9" />
+
+        <path d="M 232 267 L 242 267 Q 248 267 248 261 L 248 236" fill="none" stroke="#0F172A" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" />
+        <path id="coolant-pipe-right" d="M 232 267 L 242 267 Q 248 267 248 261 L 248 236" fill="none" stroke="#38BDF8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="anim-coolant-flow" opacity="0.88" />
+        <rect x="243" y="233" width="10" height="6" rx="1.5" fill="#334155" stroke="#64748B" stroke-width="0.9" />
+
+        <!-- گردن اتصال مبدل حرارتی به کف بدنه لیزر -->
+        <rect x="170" y="238" width="48" height="10" rx="2" fill="#001D3D" stroke="#475569" stroke-width="1.2" />
+
+        <!-- محفظه فن تهویه مرکزی (Cooling Fan) زیر کاواک داخلی -->
+        <rect x="156" y="246" width="76" height="42" rx="8" fill="#001D3D" stroke="#475569" stroke-width="1.5" />
+        <!-- شیارهای مکش هوا روی طرفین فن -->
+        <g stroke="#334155" stroke-width="1.6" stroke-linecap="round">
+          <line x1="163" y1="256" x2="171" y2="256" />
+          <line x1="163" y1="262" x2="169" y2="262" />
+          <line x1="163" y1="272" x2="169" y2="272" />
+          <line x1="163" y1="278" x2="171" y2="278" />
+          <line x1="217" y1="256" x2="225" y2="256" />
+          <line x1="219" y1="262" x2="225" y2="262" />
+          <line x1="219" y1="272" x2="225" y2="272" />
+          <line x1="217" y1="278" x2="225" y2="278" />
+        </g>
+        <circle cx="194" cy="267" r="16" fill="#000814" stroke="#334155" stroke-width="1.5" />
+        <!-- پره‌های چرخان فن خنک‌کننده -->
+        <g clip-path="url(#coolingFanClip)">
+          <g id="cooling-fan-blades" transform="translate(194, 267) rotate(0)">
+            <path d="M 0 0 C -5.2 -4.2, -5.2 -12.5, 0 -13.5 C 4.2 -12.5, 5.2 -6.2, 0 0 Z" fill="#38BDF8" opacity="0.88" />
+            <path d="M 0 0 C 4.2 -5.2, 12.5 -5.2, 13.5 0 C 12.5 4.2, 6.2 5.2, 0 0 Z" fill="#38BDF8" opacity="0.88" />
+            <path d="M 0 0 C 5.2 4.2, 5.2 12.5, 0 13.5 C -4.2 12.5, -5.2 6.2, 0 0 Z" fill="#38BDF8" opacity="0.88" />
+            <path d="M 0 0 C -4.2 5.2, -12.5 5.2, -13.5 0 C -12.5 -4.2, -6.2 -5.2, 0 0 Z" fill="#38BDF8" opacity="0.88" />
+            <circle r="3.4" fill="#E2E8F0" stroke="#001D3D" stroke-width="1" />
+          </g>
+        </g>
+      </g>
+
+      <!-- ۶. دتکتور فوتودیود (سمت راست — تا پایان خنک‌سازی در حالت انتظار می‌ماند) -->
+      <g id="detector-assembly">
+        <ellipse cx="708" cy="305" rx="60" ry="6" fill="#000000" opacity="0.55" />
+        <rect x="658" y="286" width="100" height="18" rx="4" fill="#001D3D" stroke="#003566" stroke-width="1.8" />
+        <line x1="662" y1="288" x2="754" y2="288" stroke="#64748B" stroke-width="1" opacity="0.45" />
+        <circle cx="672" cy="295" r="3.5" fill="#334155" stroke="#000814" stroke-width="1" />
+        <circle cx="744" cy="295" r="3.5" fill="#334155" stroke="#000814" stroke-width="1" />
+        <rect x="699" y="226" width="18" height="60" fill="url(#postSteelGrad)" stroke="#0F172A" stroke-width="1" />
+        <rect x="690" y="248" width="36" height="14" rx="3" fill="#001D3D" stroke="#334155" stroke-width="1.5" />
+        <circle cx="708" cy="255" r="3" fill="#64748B" />
+        <rect x="744" y="177" width="18" height="18" rx="2" fill="url(#postSteelGrad)" stroke="#0F172A" stroke-width="1.2" />
+        <ellipse cx="742" cy="186" rx="11" ry="42" fill="#001D3D" stroke="#003566" stroke-width="1.8" />
+        <path d="M 668 144 L 742 144 A 11 42 0 0 1 742 228 L 668 228 Z" fill="url(#metalBodyGrad)" stroke="#334155" stroke-width="1.6" />
+        <line x1="678" y1="152" x2="736" y2="152" stroke="#94A3B8" stroke-width="1.5" opacity="0.28" />
+        <path d="M 696 144 A 8 42 0 0 1 696 228" fill="none" stroke="#003566" stroke-width="2" opacity="0.85" />
+        <path d="M 718 144 A 8 42 0 0 1 718 228" fill="none" stroke="#003566" stroke-width="2" opacity="0.85" />
+
+        <!-- چراغ وضعیت LED دتکتور -->
+        <circle id="detector-status-led" cx="728" cy="166" r="3.4" fill="#FF4D6D" class="anim-thermal-led" filter="url(#softGlow)" />
+
+        <!-- آیکون موج/پالس نرخ روی بدنه دتکتور (در حالت عادی هشدار قرمز/طلایی و پس از خنک‌سازی سبز) -->
+        <g id="detector-pulse-glyph" transform="translate(707, 188)" opacity="0.88">
+          <rect x="-11" y="-9" width="22" height="18" rx="4" fill="#000814" stroke="#FF4D6D" stroke-width="1.4" id="det-glyph-box" />
+          <path d="M-8 1 L-4 1 L-2 -5 L1 6 L4 -3 L6 1 L8 1" fill="none" stroke="#FF4D6D" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" id="det-glyph-wave" />
+        </g>
+
+        <!-- دهانه شیشه‌ای فوتودیود دتکتور -->
+        <ellipse cx="668" cy="186" rx="16.5" ry="42" fill="#001D3D" stroke="#64748B" stroke-width="2" />
+        <ellipse id="detector-glass-rim" cx="666" cy="186" rx="12.5" ry="33.5" fill="url(#sensorGlassGrad)" stroke="#FF4D6D" stroke-width="1.2" opacity="0.9" />
+        <g clip-path="url(#sensorApertureClip)" stroke="#38BDF8" stroke-width="0.65" opacity="0.28">
+          <line x1="654" y1="166" x2="678" y2="166" />
+          <line x1="654" y1="176" x2="678" y2="176" />
+          <line x1="654" y1="186" x2="678" y2="186" />
+          <line x1="654" y1="196" x2="678" y2="196" />
+          <line x1="654" y1="206" x2="678" y2="206" />
+          <line x1="662" y1="152" x2="662" y2="220" />
+          <line x1="670" y1="152" x2="670" y2="220" />
+        </g>
+
+        <!-- افکت درخشش برخورد پرتو پس از خنک‌سازی کامل -->
+        <g id="detector-hit-flare" opacity="0" style="transition: opacity 0.25s ease;">
+          <ellipse cx="666" cy="186" rx="11" ry="26" fill="#10B981" opacity="0.52" filter="url(#softGlow)" />
+          <ellipse cx="666" cy="186" rx="6" ry="13" fill="#10B981" opacity="0.92" />
+          <ellipse cx="666" cy="186" rx="2.5" ry="5.5" fill="#FFFFFF" />
+        </g>
+
+        <!-- حلقه تأیید سیگنال دور دهانه دتکتور -->
+        <circle
+          id="detector-lock-reticle"
+          cx="666"
+          cy="186"
+          r="46"
+          fill="none"
+          stroke="#10B981"
+          stroke-width="2.6"
+          stroke-dasharray="289"
+          stroke-dashoffset="289"
+          transform="rotate(-90 666 186)"
+          filter="url(#softGlow)"
+          opacity="0"
+          style="transition: stroke-dashoffset 0.7s cubic-bezier(0.22,1,0.36,1), opacity 0.3s ease;"
+        />
+      </g>
+
+      <!-- ۷. بدنه برش‌خورده خود لیزر به همراه کاواک تشدید و خنک‌کننده داخلی (بدون هیچ مانعی جلوی بیم) -->
+      <g id="laser-recoil-group" transform="translate(0, 0)">
+        <!-- رابط پشتی کابل برق -->
+        <rect x="52" y="180" width="12" height="12" rx="3" fill="#0F172A" stroke="#334155" stroke-width="1.2" />
+        <rect x="64" y="150" width="12" height="72" rx="4" fill="#001D3D" stroke="#334155" stroke-width="1.6" />
+
+        <!-- پره‌های هیت‌سینک حرارتی روی سقف بدنه لیزر (در حالت داغ سرخ می‌شوند) -->
+        <g id="laser-top-fins" fill="#002855" stroke="#475569" stroke-width="0.9">
+          <rect x="88" y="117" width="6" height="15" rx="1.5" />
+          <rect x="99" y="117" width="6" height="15" rx="1.5" />
+          <rect x="110" y="117" width="6" height="15" rx="1.5" />
+          <rect x="121" y="117" width="6" height="15" rx="1.5" />
+          <rect x="132" y="117" width="6" height="15" rx="1.5" />
+          <rect x="250" y="117" width="6" height="15" rx="1.5" />
+          <rect x="261" y="117" width="6" height="15" rx="1.5" />
+          <rect x="272" y="117" width="6" height="15" rx="1.5" />
+          <rect x="283" y="117" width="6" height="15" rx="1.5" />
+          <rect x="294" y="117" width="6" height="15" rx="1.5" />
+        </g>
+
+        <!-- هاله داغ سرخ روی شیارهای هیت‌سینک سقف لیزر -->
+        <g id="laser-heatsink-glow" fill="#FF4D6D" opacity="0.72" filter="url(#softGlow)">
+          <rect x="89.5" y="119" width="3" height="11" rx="1" />
+          <rect x="100.5" y="119" width="3" height="11" rx="1" />
+          <rect x="111.5" y="119" width="3" height="11" rx="1" />
+          <rect x="122.5" y="119" width="3" height="11" rx="1" />
+          <rect x="133.5" y="119" width="3" height="11" rx="1" />
+          <rect x="251.5" y="119" width="3" height="11" rx="1" />
+          <rect x="262.5" y="119" width="3" height="11" rx="1" />
+          <rect x="273.5" y="119" width="3" height="11" rx="1" />
+          <rect x="284.5" y="119" width="3" height="11" rx="1" />
+          <rect x="295.5" y="119" width="3" height="11" rx="1" />
+        </g>
+
+        <!-- ماژول دماسنج زنده روی سقف لیزر بالای کاواک داخلی -->
+        <g transform="translate(152, 108)">
+          <rect x="0" y="0" width="84" height="24" rx="6" fill="#000814" stroke="#475569" stroke-width="1.5" id="gauge-housing" />
+          <rect x="7" y="8" width="70" height="8" rx="4" fill="#001D3D" stroke="#003566" stroke-width="1" />
+          <rect id="cavity-temp-bar" x="8" y="9" width="68" height="6" rx="3" fill="#FF4D6D" filter="url(#softGlow)" />
+        </g>
+
+        <!-- پوسته اصلی فلزی آنودایز لیزر -->
+        <rect x="76" y="132" width="240" height="108" rx="6" fill="url(#metalBodyGrad)" stroke="#475569" stroke-width="1.7" />
+        <line x1="82" y1="138" x2="308" y2="138" stroke="#94A3B8" stroke-width="1.6" opacity="0.32" />
+
+        <!-- پیچ‌های چهار گوشه قاب پنجره برش‌خورده (Cutaway Frame) -->
+        <g fill="#334155" stroke="#000814" stroke-width="0.9">
+          <circle cx="96" cy="143" r="2.6" />
+          <circle cx="292" cy="143" r="2.6" />
+          <circle cx="96" cy="229" r="2.6" />
+          <circle cx="292" cy="229" r="2.6" />
+        </g>
+
+        <!-- جزئیات بخش چپ بدنه لیزر: چراغ وضعیت و شیارهای تهویه -->
+        <circle id="laser-power-led" cx="90" cy="158" r="2.8" fill="#FF4D6D" class="anim-thermal-led" filter="url(#softGlow)" />
+        <g stroke="#000814" stroke-width="2.1" stroke-linecap="round">
+          <line x1="83" y1="176" x2="96" y2="176" />
+          <line x1="83" y1="184" x2="96" y2="184" />
+          <line x1="83" y1="192" x2="96" y2="192" />
+          <line x1="83" y1="200" x2="96" y2="200" />
+        </g>
+
+        <!-- جزئیات بخش راست بدنه لیزر: نوار رنگی و علامت هشدار لیزر -->
+        <rect id="laser-accent-band" x="306" y="133" width="5" height="106" fill="#FF4D6D" opacity="0.92" />
+        <g transform="translate(295, 186)">
+          <polygon id="laser-warn-tri" points="0,-7.5 7,5.5 -7,5.5" fill="#000814" stroke="#FF4D6D" stroke-width="1.2" stroke-linejoin="round" />
+          <circle id="laser-warn-dot" cx="0" cy="1.8" r="1.4" fill="#FF4D6D" />
+        </g>
+
+        <!-- محفظه فرورفته پنجره برش‌خورده (Cutaway Viewing Window) داخل بدنه لیزر -->
+        <rect x="104" y="143" width="180" height="86" rx="10" fill="url(#cutawayRecessGrad)" stroke="#64748B" stroke-width="1.6" />
+
+        <!-- محیط کریستالی فعال داخل کاواک داخلی لیزر -->
+        <rect
+          id="cavity-plasma-tube"
+          x="114"
+          y="148"
+          width="160"
+          height="76"
+          rx="8"
+          fill="url(#crystalGainGrad)"
+          stroke="#FF4D6D"
+          stroke-width="1.6"
+          opacity="0.94"
+        />
+
+        <!-- بازتاب شیشه‌ای مورب روی لوله کوارتزی (همگام با حرکت آرام نشانگر موس) -->
+        <g clip-path="url(#cavityTubeClip)" opacity="0.24" style="pointer-events: none;">
+          <g id="cavity-glass-glint" transform="translate(0, 0)">
+            <line x1="136" y1="142" x2="160" y2="230" stroke="#FFFFFF" stroke-width="7" />
+            <line x1="150" y1="142" x2="174" y2="230" stroke="#FFFFFF" stroke-width="2" />
+            <line x1="230" y1="142" x2="254" y2="230" stroke="#FFFFFF" stroke-width="4" />
+          </g>
+        </g>
+
+        <!-- محور تابش درون کاواک داخلی -->
+        <line
+          id="cavity-core-axis"
+          x1="112"
+          y1="186"
+          x2="276"
+          y2="186"
+          stroke="#FF4D6D"
+          stroke-width="3"
+          opacity="0.62"
+          filter="url(#cavityGlow)"
+        />
+
+        <!-- پرتو پایدار داخلی در لحظه خنک‌سازی کامل (از آینه چپ تا آینه خروجی راست درون لیزر) -->
+        <g id="cavity-steady-beam" opacity="0" style="transition: opacity 0.35s ease;">
+          <line x1="112" y1="186" x2="278" y2="186" stroke="#10B981" stroke-width="16" opacity="0.22" filter="url(#beamOuterGlow)" />
+          <line x1="112" y1="186" x2="278" y2="186" stroke="#10B981" stroke-width="4.4" />
+          <line x1="112" y1="186" x2="278" y2="186" stroke="#FFFFFF" stroke-width="1.6" />
+        </g>
+
+        <!-- آینه مقعر بازتاب‌دهنده چپ داخل لیزر (High Reflector) -->
+        <path
+          id="cavity-mirror-left"
+          d="M 107 146 Q 120 186 107 226 L 116 226 Q 126 186 116 146 Z"
+          fill="url(#mirrorGlassGrad)"
+          stroke="#FF4D6D"
+          stroke-width="1.5"
+        />
+
+        <!-- آینه مقعر خروجی راست داخل لیزر (Output Coupler — تا خنک شدن کامل پرتو بیرون نمی‌آید) -->
+        <path
+          id="cavity-mirror-right"
+          d="M 272 146 Q 262 186 272 226 L 281 226 Q 268 186 281 146 Z"
+          fill="url(#mirrorGlassGrad)"
+          stroke="#FF4D6D"
+          stroke-width="1.5"
+        />
+
+        <!-- مجموعه عدسی کولی‌ماتور و دهانه نازل خروجی در جلوی لیزر -->
+        <rect x="316" y="164" width="24" height="44" rx="2" fill="url(#metalBodyGrad)" stroke="#475569" stroke-width="1.5" />
+        <rect x="324" y="161" width="8" height="50" rx="1" fill="#001D3D" stroke="#64748B" stroke-width="1" />
+        <rect x="340" y="172" width="24" height="28" rx="2" fill="#0F172A" stroke="#64748B" stroke-width="1.4" />
+        <!-- درخشش دهانه خروجی لیزر -->
+        <ellipse id="laser-aperture-glow" cx="364" cy="186" rx="3.4" ry="9.5" fill="#FF4D6D" filter="url(#softGlow)" />
+        <ellipse cx="364" cy="186" rx="1.6" ry="4.6" fill="#FFFFFF" />
+      </g>
+
+      <!-- ۸. پالس ناپایدار و کوتاه هنگام ارسال درخواست اضافی (پیش از رسیدن به دتکتور محو می‌شود) -->
+      <g id="sputter-laser-beam" opacity="0" style="pointer-events: none;">
+        <line x1="364" y1="186" x2="545" y2="186" stroke="url(#sputterBeamGrad)" stroke-width="16" stroke-linecap="round" opacity="0.4" filter="url(#beamOuterGlow)" />
+        <line x1="364" y1="186" x2="545" y2="186" stroke="url(#sputterBeamGrad)" stroke-width="4.6" stroke-linecap="round" />
+        <line x1="364" y1="186" x2="475" y2="186" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round" opacity="0.82" />
+      </g>
+
+      <!-- ۹. پرتو لیزر خروجی پایدار (پس از خنک‌سازی کامل کاواک داخلی، مستقیم به دتکتور می‌تابد) -->
+      <g id="outgoing-laser-beam" opacity="0" style="transition: opacity 0.35s ease;">
+        <line x1="364" y1="186" x2="666" y2="186" stroke="#10B981" stroke-width="22" stroke-linecap="round" opacity="0.18" filter="url(#beamOuterGlow)" />
+        <line x1="364" y1="186" x2="666" y2="186" stroke="#10B981" stroke-width="9.5" stroke-linecap="round" class="anim-beam-breath" filter="url(#beamOuterGlow)" />
+        <line x1="364" y1="186" x2="666" y2="186" stroke="#10B981" stroke-width="4.2" stroke-linecap="round" />
+        <line x1="364" y1="186" x2="666" y2="186" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round" />
+        <line x1="364" y1="186" x2="666" y2="186" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" opacity="0.7" class="anim-beam-flow-calm" />
+      </g>
+
+      <!-- ذرات غبار نوری معلق در مسیر باز بین نازل لیزر و دتکتور -->
+      <circle cx="430" cy="156" r="1.4" fill="#FFD60A" class="anim-dust-1" />
+      <circle cx="520" cy="214" r="1.5" fill="#FF4D6D" class="anim-dust-2" />
+      <circle cx="595" cy="166" r="1.3" fill="#38BDF8" class="anim-dust-1" />
+    </svg>
+  </main>
+
+  <script>
+    // =========================================================================
+    // تنظیمات اصلی صفحه خطای 429 و اتصال به سرور
+    // =========================================================================
+    const HOME_URL = '/';
+    const ENABLE_LIVE_HOME_REDIRECT = false; // برای انتقال واقعی روی سرور روی true قرار دهید
+    const ENABLE_LIVE_RETRY = false;         // برای بازخوانی واقعی صفحه پس از پایان تایمر روی true قرار دهید
+
+    const BASE_COOLDOWN_SECONDS = 30;        // مدت زمان پیش‌فرض خنک‌سازی (هم‌راستا با هدر Retry-After)
+    const SPAM_PENALTY_SECONDS = 2;          // جریمه زمانی در صورت کلیک/ارسال درخواست اضافی هنگام داغ بودن
+    const MAX_PENALTY_SECONDS = 45;          // سقف مجاز تایمر هنگام کلیک مکرر
+
+    // مختصات ثابت عناصر روی viewBox="0 0 860 360"
+    // مختصات ثابت کاواک داخلی درون بدنه لیزر و نازل خروجی روی viewBox="0 0 860 360"
+    const BENCH_Y = 304;
+    const CAVITY_LEFT_X = 118;
+    const CAVITY_RIGHT_X = 270;
+    const CAVITY_CENTER_X = 194;
+    const CAVITY_CENTER_Y = 186;
+    const NOZZLE_X = 364;
+
+    // وضعیت‌های زمان، دما و واکنش فیزیکی لیزر
+    let cooldownEndMs = Date.now() + BASE_COOLDOWN_SECONDS * 1000;
+    let remainingSec = BASE_COOLDOWN_SECONDS;
+    let isReady = false;
+    let fanAngleDeg = 0;
+    let spamClickCount = 0;
+    let overheatSpike = 0;
+    let recoilX = 0;
+    let sputterAlpha = 0;
+
+    // جابه‌جایی ظریف بازتاب شیشه‌ای پنجره کاواک با نشانگر موس
+    let targetGlintX = 0;
+    let currentGlintX = 0;
+
+    // آرایه‌های ذرات روی بوم Canvas
+    const trappedPhotons = [];
+    const steamParticles = [];
+    const sparks = [];
+    const shockWaves = [];
+
+    const svgEl = document.getElementById('cavity-chamber-svg');
+    const fxCanvas = document.getElementById('cavity-fx-canvas');
+    const fxCtx = fxCanvas.getContext('2d');
+    let viewW = window.innerWidth;
+    let viewH = window.innerHeight;
+    let lastFrameTs = performance.now();
+    let msgRevertTimer = null;
+    let toastTimer = null;
+    let lastDisplayedSec = -1;
+
+    // =========================================================================
+    // ابزارهای رنگ و تبدیل ارقام انگلیسی به فارسی برای نمایش زیباتر
+    // =========================================================================
+    function toPersianDigits(val) {
+      const map = ['۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹'];
+      return String(val).replace(/\d/g, d => map[d]);
+    }
+
+    function lerp(a, b, t) {
+      return a + (b - a) * t;
+    }
+
+    function lerpRgb(c1, c2, t) {
+      const r = Math.round(lerp(c1[0], c2[0], t));
+      const g = Math.round(lerp(c1[1], c2[1], t));
+      const b = Math.round(lerp(c1[2], c2[2], t));
+      return `rgb(${r}, ${g}, ${b})`;
+    }
+
+    /**
+     * محاسبه پالت حرارتی نرم بر اساس نسبت دما (1.0 = سرخ داغ | 0.5 = طلایی | 0.0 = سبز ایمن)
+     */
+    function getThermalColors(tempRatio) {
+      const t = Math.max(0, Math.min(1, tempRatio));
+      const emerald = [16, 185, 129];   // #10B981
+      const gold = [255, 214, 10];      // #FFD60A
+      const amber = [255, 195, 0];      // #FFC300
+      const ruby = [255, 77, 109];      // #FF4D6D
+      const crimson = [217, 4, 41];     // #D90429
+
+      if (t >= 0.45) {
+        const u = (t - 0.45) / 0.55;
+        return {
+          main: lerpRgb(gold, ruby, u),
+          deep: lerpRgb(amber, crimson, u),
+          textClass: u > 0.45 ? 'text-[#FF4D6D]' : 'text-[#FFD60A]'
+        };
+      } else {
+        const u = t / 0.45;
+        return {
+          main: lerpRgb(emerald, gold, u),
+          deep: lerpRgb(emerald, amber, u),
+          textClass: u > 0.35 ? 'text-[#FFD60A]' : 'text-[#10B981]'
+        };
+      }
+    }
+
+    // =========================================================================
+    // راه‌اندازی فوتون‌های پرانرژی محبوس در کاواک و تبدیل مختصات SVG به صفحه
+    // =========================================================================
+    function initTrappedPhotons() {
+      trappedPhotons.length = 0;
+      const count = 14;
+      for (let i = 0; i < count; i++) {
+        trappedPhotons.push({
+          x: CAVITY_LEFT_X + 12 + Math.random() * (CAVITY_RIGHT_X - CAVITY_LEFT_X - 24),
+          y: CAVITY_CENTER_Y + (Math.random() - 0.5) * 44,
+          dir: i % 2 === 0 ? 1 : -1,
+          speed: 220 + Math.random() * 210,
+          size: 2.2 + Math.random() * 2.2,
+          phase: Math.random() * Math.PI * 2
+        });
+      }
+    }
+
+    function resizeCanvas() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      viewW = window.innerWidth;
+      viewH = window.innerHeight;
+      fxCanvas.width = Math.floor(viewW * dpr);
+      fxCanvas.height = Math.floor(viewH * dpr);
+      fxCanvas.style.width = `${viewW}px`;
+      fxCanvas.style.height = `${viewH}px`;
+      fxCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function svgToScreen(sx, sy) {
+      try {
+        const pt = svgEl.createSVGPoint();
+        pt.x = sx;
+        pt.y = sy;
+        const ctm = svgEl.getScreenCTM();
+        if (!ctm) return { x: 0, y: 0 };
+        const res = pt.matrixTransform(ctm);
+        return { x: res.x, y: res.y };
+      } catch (err) {
+        return { x: 0, y: 0 };
+      }
+    }
+
+    function spawnShockWave(sx, sy, color, maxRadius = 110, width = 2.8) {
+      const pt = svgToScreen(sx, sy);
+      shockWaves.push({
+        x: pt.x,
+        y: pt.y,
+        r: 10,
+        maxR: maxRadius,
+        color,
+        width,
+        alpha: 0.9
+      });
+    }
+
+    function spawnThermalSparks(sx, sy, color, count = 12) {
+      const origin = svgToScreen(sx, sy);
+      for (let i = 0; i < count; i++) {
+        if (sparks.length > 200) sparks.shift();
+        const ang = Math.random() * Math.PI * 2;
+        const speed = 75 + Math.random() * 200;
+        sparks.push({
+          x: origin.x,
+          y: origin.y,
+          vx: Math.cos(ang) * speed,
+          vy: Math.sin(ang) * speed - 35,
+          life: 0.28 + Math.random() * 0.42,
+          maxLife: 0.7,
+          size: 1.5 + Math.random() * 2.1,
+          color: Math.random() < 0.35 ? '#FFFFFF' : color
+        });
+      }
+    }
+
+    function spawnHeatOrCoolSteam(tempRatio) {
+      if (steamParticles.length > 65) return;
+      const isCoolMist = tempRatio < 0.3;
+      const sx = isCoolMist
+        ? 162 + Math.random() * 64
+        : 92 + Math.random() * 202;
+      const sy = isCoolMist ? 267 : 116;
+      const pt = svgToScreen(sx, sy);
+
+      steamParticles.push({
+        x: pt.x,
+        y: pt.y,
+        vx: (Math.random() - 0.5) * 28,
+        vy: isCoolMist ? -28 - Math.random() * 26 : -40 - Math.random() * 48,
+        r: 3 + Math.random() * 5.5,
+        maxR: 16 + Math.random() * 14,
+        life: 0.7 + Math.random() * 0.75,
+        maxLife: 1.45,
+        color: tempRatio > 0.65 ? '#FF4D6D' : (tempRatio > 0.3 ? '#FFD60A' : '#38BDF8')
+      });
+    }
+
+    // =========================================================================
+    // اعمال رنگ حرارتی زنده روی کاواک داخلی، بدنه لیزر، دماسنج و پس‌زمینه
+    // =========================================================================
+    function applyThermalPalette(tempRatio) {
+      const col = getThermalColors(tempRatio);
+
+      // بدنه لیزر، دهانه خروجی و هاله داغ هیت‌سینک
+      document.getElementById('laser-accent-band')?.setAttribute('fill', col.main);
+      document.getElementById('laser-warn-tri')?.setAttribute('stroke', col.main);
+      document.getElementById('laser-warn-dot')?.setAttribute('fill', col.main);
+      document.getElementById('laser-aperture-glow')?.setAttribute('fill', col.main);
+      document.getElementById('laser-power-led')?.setAttribute('fill', isReady ? '#10B981' : col.main);
+
+      // رنگ پالس ناپایدار خروجی هنگام کلیک اضافی
+      document.getElementById('sputter-stop-1')?.setAttribute('stop-color', col.main);
+      document.getElementById('sputter-stop-2')?.setAttribute('stop-color', col.deep);
+
+      const hsGlow = document.getElementById('laser-heatsink-glow');
+      if (hsGlow) {
+        hsGlow.setAttribute('fill', col.main);
+        hsGlow.setAttribute('opacity', Math.max(0, Math.min(0.85, tempRatio * 0.85 + overheatSpike * 0.35)).toFixed(2));
+      }
+
+      // کریستال فعال داخل کاواک داخلی و آینه‌ها
+      document.getElementById('crystal-stop-top')?.setAttribute('stop-color', col.main);
+      document.getElementById('crystal-stop-mid')?.setAttribute('stop-color', col.deep);
+      document.getElementById('crystal-stop-bot')?.setAttribute('stop-color', col.main);
+      document.getElementById('cavity-plasma-tube')?.setAttribute('stroke', col.main);
+      document.getElementById('cavity-core-axis')?.setAttribute('stroke', col.main);
+      document.getElementById('cavity-mirror-left')?.setAttribute('stroke', col.main);
+      document.getElementById('cavity-mirror-right')?.setAttribute('stroke', col.main);
+      document.getElementById('cavity-bench-glow')?.setAttribute('fill', col.deep);
+      document.getElementById('bench-edge-accent')?.setAttribute('stroke', col.main);
+      document.getElementById('axis-guide-line')?.setAttribute('stroke', col.main);
+
+      // رنگ لوله‌های خنک‌کننده زیر کاواک (در زمان آماده شدن آرام‌تر و متمایل به سبزآبی)
+      const coolantCol = isReady ? '#10B981' : '#38BDF8';
+      document.getElementById('coolant-pipe-left')?.setAttribute('stroke', coolantCol);
+      document.getElementById('coolant-pipe-right')?.setAttribute('stroke', coolantCol);
+
+      // دماسنج زنده بالای بدنه لیزر
+      const bar = document.getElementById('cavity-temp-bar');
+      if (bar) {
+        bar.setAttribute('fill', col.main);
+        const visualTemp = Math.max(0.08, tempRatio);
+        bar.setAttribute('width', (68 * visualTemp).toFixed(1));
+      }
+
+      // نشانگر روی دتکتور
+      if (!isReady) {
+        document.getElementById('detector-status-led')?.setAttribute('fill', col.main);
+        document.getElementById('det-glyph-box')?.setAttribute('stroke', col.main);
+        document.getElementById('det-glyph-wave')?.setAttribute('stroke', col.main);
+        document.getElementById('detector-glass-rim')?.setAttribute('stroke', col.main);
+      }
+
+      // عدد محو 429 در پس‌زمینه (وقتی خنک شود به 200 سبز تبدیل می‌شود)
+      const watermark = document.getElementById('bg-429-watermark');
+      if (watermark && !isReady) {
+        watermark.setAttribute('fill', col.deep);
+        watermark.setAttribute('stroke', col.main);
+      }
+
+      // رنگ متن کپسول دما و نوار بالایی
+      const tempText = document.getElementById('cavity-temp-text');
+      if (tempText) {
+        const displayPct = Math.round(Math.max(12, tempRatio * 100));
+        tempText.textContent = isReady ? 'OK' : `${displayPct}%`;
+        tempText.style.color = col.main;
+      }
+
+      const progressPct = Math.round((1 - Math.min(1, remainingSec / BASE_COOLDOWN_SECONDS)) * 100);
+      const topBar = document.getElementById('top-cooldown-bar');
+      if (topBar) topBar.style.width = `${isReady ? 100 : Math.max(0, progressPct)}%`;
+    }
+
+    // =========================================================================
+    // انتقال صفحه به وضعیت آماده / خنک‌شده (عبور پرتو سبز مستقیم به دتکتور)
+    // =========================================================================
+    function completeCooldown() {
+      if (isReady) return;
+      isReady = true;
+      remainingSec = 0;
+      sputterAlpha = 0;
+
+      // حذف چشمک هشدار و نمایش مسیر عبور تمیز لیزر سبز از کاواک داخلی تا دتکتور
+      document.getElementById('sputter-laser-beam')?.setAttribute('opacity', '0');
+      document.getElementById('laser-power-led')?.classList.remove('anim-thermal-led');
+      document.getElementById('detector-status-led')?.classList.remove('anim-thermal-led');
+      document.getElementById('detector-status-led')?.setAttribute('fill', '#10B981');
+      document.getElementById('detector-glass-rim')?.setAttribute('stroke', '#10B981');
+      document.getElementById('det-glyph-box')?.setAttribute('stroke', '#10B981');
+      document.getElementById('det-glyph-wave')?.setAttribute('stroke', '#10B981');
+
+      document.getElementById('cavity-steady-beam')?.setAttribute('opacity', '1');
+      document.getElementById('outgoing-laser-beam')?.setAttribute('opacity', '1');
+      document.getElementById('detector-hit-flare')?.setAttribute('opacity', '1');
+      document.getElementById('detector-hit-flare')?.setAttribute('style', 'opacity: 1;');
+
+      const reticle = document.getElementById('detector-lock-reticle');
+      if (reticle) {
+        reticle.setAttribute('opacity', '1');
+        reticle.setAttribute('stroke-dashoffset', '0');
+      }
+
+      // فلش سبز کوتاه و موج شوک از کاواک داخلی لیزر و سپس دتکتور
+      const flash = document.getElementById('heat-flash-overlay');
+      if (flash) {
+        flash.style.backgroundColor = '#10B981';
+        flash.style.opacity = '0.2';
+        setTimeout(() => { flash.style.opacity = '0'; }, 240);
+      }
+
+      spawnShockWave(CAVITY_CENTER_X, CAVITY_CENTER_Y, '#10B981', 135, 3.2);
+      spawnThermalSparks(CAVITY_CENTER_X, CAVITY_CENTER_Y, '#10B981', 20);
+      setTimeout(() => {
+        spawnShockWave(666, 186, '#10B981', 110, 2.8);
+        spawnThermalSparks(666, 186, '#10B981', 16);
+      }, 240);
+
+      // تغییر پس‌زمینه عدد به 200 سبز
+      const watermark = document.getElementById('bg-429-watermark');
+      if (watermark) {
+        watermark.textContent = '200';
+        watermark.setAttribute('fill', '#10B981');
+        watermark.setAttribute('fill-opacity', '0.24');
+        watermark.setAttribute('stroke', '#10B981');
+        watermark.setAttribute('stroke-opacity', '0.32');
+      }
+
+      // به‌روزرسانی متون و فعال‌سازی دکمه تلاش مجدد
+      const title = document.getElementById('error-title-text');
+      const desc = document.getElementById('error-desc-text');
+      if (title) {
+        title.textContent = 'کاواک خنک شد! مسیر آماده است';
+        title.className = 'text-xl sm:text-3xl font-extrabold text-[#10B981] text-glow-emerald transition-colors duration-300';
+      }
+      if (desc) {
+        desc.textContent = 'محدودیت نرخ برطرف شد؛ می‌توانید درخواست خود را دوباره ارسال کنید';
+        desc.style.color = '#E2E8F0';
+        desc.className = 'text-xs sm:text-base font-bold drop-shadow-[0_2px_12px_rgba(0,8,20,0.95)] transition-colors duration-300 max-w-xl';
+      }
+
+      const pill = document.getElementById('telemetry-pill');
+      if (pill) pill.style.borderColor = '#10B981';
+      document.getElementById('telemetry-dot')?.classList.remove('animate-pulse');
+      const dot = document.getElementById('telemetry-dot');
+      if (dot) dot.style.backgroundColor = '#10B981';
+      const label = document.getElementById('telemetry-status-label');
+      if (label) label.textContent = 'وضعیت سامانه:';
+      const timerTxt = document.getElementById('cooldown-timer-text');
+      if (timerTxt) {
+        timerTxt.textContent = 'READY';
+        timerTxt.style.color = '#10B981';
+      }
+
+      const retryBtn = document.getElementById('retry-action-btn');
+      const retryLabel = document.getElementById('retry-btn-label');
+      const retryIcon = document.getElementById('retry-btn-icon');
+      if (retryBtn) {
+        retryBtn.disabled = false;
+        retryBtn.className = 'pointer-events-auto px-6 py-2.5 rounded-full bg-[#10B981] hover:bg-emerald-400 text-[#000814] text-xs sm:text-sm font-extrabold shadow-[0_0_26px_rgba(16,185,129,0.4)] transition active:scale-95 flex items-center gap-2 cursor-pointer';
+      }
+      if (retryLabel) retryLabel.textContent = 'تلاش مجدد';
+      if (retryIcon) {
+        retryIcon.innerHTML = '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />';
+      }
+
+      document.getElementById('reset-demo-btn')?.classList.remove('hidden');
+      applyThermalPalette(0);
+    }
+
+    // =========================================================================
+    // رسم لایه افکت‌های Canvas: بخار حرارتی، فوتون‌های محبوس، امواج شوک و جرقه‌ها
+    // =========================================================================
+    function drawFxLayer(dt, tempRatio) {
+      if (!fxCtx) return;
+      fxCtx.clearRect(0, 0, viewW, viewH);
+
+      const col = getThermalColors(tempRatio);
+      const benchScreenY = svgToScreen(430, BENCH_Y).y;
+
+      // مقیاس پیکسلی کاواک داخلی برای همگام‌سازی اندازه فوتون‌ها در موبایل و دسکتاپ
+      const leftPt = svgToScreen(CAVITY_LEFT_X + recoilX, CAVITY_CENTER_Y);
+      const rightPt = svgToScreen(CAVITY_RIGHT_X + recoilX, CAVITY_CENTER_Y);
+      const cavityScreenWidth = Math.abs(rightPt.x - leftPt.x);
+      const pxScale = cavityScreenWidth > 1
+        ? Math.max(0.4, cavityScreenWidth / (CAVITY_RIGHT_X - CAVITY_LEFT_X))
+        : 1;
+
+      fxCtx.save();
+
+      // ۱. بخار حرارتی روی سقف لیزر یا مه خنک‌کننده اطراف فن
+      for (let i = steamParticles.length - 1; i >= 0; i--) {
+        const s = steamParticles[i];
+        s.life -= dt;
+        if (s.life <= 0) {
+          steamParticles.splice(i, 1);
+          continue;
+        }
+        s.x += s.vx * dt;
+        s.y += s.vy * dt;
+
+        const progress = 1 - Math.max(0, Math.min(1, s.life / s.maxLife));
+        const curR = lerp(s.r, s.maxR, progress);
+        const alpha = (1 - progress) * 0.28;
+
+        const grad = fxCtx.createRadialGradient(s.x, s.y, 0, s.x, s.y, curR);
+        grad.addColorStop(0, s.color);
+        grad.addColorStop(1, 'rgba(0, 8, 20, 0)');
+
+        fxCtx.globalAlpha = alpha;
+        fxCtx.fillStyle = grad;
+        fxCtx.beginPath();
+        fxCtx.arc(s.x, s.y, curR, 0, Math.PI * 2);
+        fxCtx.fill();
+      }
+
+      // ۲. حالت نوردهی تجمعی برای فوتون‌های داخل کاواک، امواج شوک و جرقه‌ها
+      fxCtx.globalCompositeOperation = 'lighter';
+
+      const minX = CAVITY_LEFT_X + 4;
+      const maxX = CAVITY_RIGHT_X - 4;
+      const speedMult = isReady ? 0.35 : (0.65 + tempRatio * 1.15 + overheatSpike * 1.35);
+
+      for (let i = 0; i < trappedPhotons.length; i++) {
+        const p = trappedPhotons[i];
+        p.phase += dt * (isReady ? 4 : 9 + tempRatio * 8);
+        p.x += p.dir * p.speed * speedMult * dt;
+
+        if (p.x >= maxX) {
+          p.x = maxX;
+          p.dir = -1;
+        } else if (p.x <= minX) {
+          p.x = minX;
+          p.dir = 1;
+        }
+
+        const wobbleY = Math.sin(p.phase) * (isReady ? 1.5 : 3.5 + overheatSpike * 3);
+        const pt = svgToScreen(p.x + recoilX, p.y + wobbleY);
+        if (pt.x === 0 && pt.y === 0) continue;
+
+        const trailLen = (isReady ? 8 : 14 + tempRatio * 18) * pxScale;
+        const pRadius = p.size * Math.max(0.65, pxScale * 0.72);
+        const photonColor = isReady ? '#10B981' : (i % 3 === 0 ? '#FFD60A' : col.main);
+
+        fxCtx.globalAlpha = isReady ? 0.35 : 0.85;
+        fxCtx.strokeStyle = photonColor;
+        fxCtx.lineWidth = pRadius * 0.95;
+        fxCtx.lineCap = 'round';
+        fxCtx.beginPath();
+        fxCtx.moveTo(pt.x, pt.y);
+        fxCtx.lineTo(pt.x - p.dir * trailLen, pt.y);
+        fxCtx.stroke();
+
+        fxCtx.fillStyle = photonColor;
+        fxCtx.beginPath();
+        fxCtx.arc(pt.x, pt.y, pRadius * 1.15, 0, Math.PI * 2);
+        fxCtx.fill();
+
+        fxCtx.fillStyle = '#FFFFFF';
+        fxCtx.globalAlpha = isReady ? 0.45 : 0.92;
+        fxCtx.beginPath();
+        fxCtx.arc(pt.x, pt.y, pRadius * 0.45, 0, Math.PI * 2);
+        fxCtx.fill();
+      }
+
+      // ۳. امواج شوک دایره‌ای هنگام هشدار حرارتی یا پایان خنک‌سازی
+      for (let i = shockWaves.length - 1; i >= 0; i--) {
+        const w = shockWaves[i];
+        w.r += dt * 210;
+        w.alpha = Math.max(0, 1 - w.r / w.maxR);
+        if (w.alpha <= 0.01) {
+          shockWaves.splice(i, 1);
+          continue;
+        }
+        fxCtx.beginPath();
+        fxCtx.arc(w.x, w.y, w.r, 0, Math.PI * 2);
+        fxCtx.strokeStyle = w.color;
+        fxCtx.globalAlpha = w.alpha * 0.72;
+        fxCtx.lineWidth = w.width * w.alpha + 0.7;
+        fxCtx.stroke();
+      }
+
+      // ۴. جرقه‌های حرارتی با جاذبه و برخورد روی سطح میز اپتیک
+      for (let i = sparks.length - 1; i >= 0; i--) {
+        const sp = sparks[i];
+        sp.life -= dt;
+        if (sp.life <= 0) {
+          sparks.splice(i, 1);
+          continue;
+        }
+
+        sp.vy += 380 * dt;
+        sp.x += sp.vx * dt;
+        sp.y += sp.vy * dt;
+
+        if (benchScreenY > 0 && sp.y >= benchScreenY && sp.vy > 0) {
+          sp.y = benchScreenY;
+          sp.vy *= -0.42;
+          sp.vx *= 0.72;
+        }
+
+        const alpha = Math.max(0, Math.min(1, sp.life / (sp.maxLife * 0.72)));
+        fxCtx.globalAlpha = alpha;
+        fxCtx.strokeStyle = sp.color;
+        fxCtx.lineWidth = sp.size;
+        fxCtx.lineCap = 'round';
+        fxCtx.beginPath();
+        fxCtx.moveTo(sp.x, sp.y);
+        fxCtx.lineTo(sp.x - sp.vx * 0.022, sp.y - sp.vy * 0.022);
+        fxCtx.stroke();
+
+        fxCtx.fillStyle = sp.color;
+        fxCtx.beginPath();
+        fxCtx.arc(sp.x, sp.y, sp.size * 0.6, 0, Math.PI * 2);
+        fxCtx.fill();
+      }
+
+      fxCtx.restore();
+    }
+
+    // =========================================================================
+    // حلقه اصلی انیمیشن صفحه (تایمر دقیق wall-clock + فن + لگد لیزر + پالت حرارتی)
+    // =========================================================================
+    function animationTick(now) {
+      const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameTs) / 1000));
+      lastFrameTs = now;
+
+      // محاسبه دقیق ثانیه‌های باقی‌مانده با ساعت واقعی مرورگر (مقاوم در برابر تغییر تب)
+      if (!isReady) {
+        remainingSec = Math.max(0, (cooldownEndMs - Date.now()) / 1000);
+        if (remainingSec <= 0) {
+          completeCooldown();
+        }
+      }
+
+      const tempRatio = isReady ? 0 : Math.min(1, remainingSec / BASE_COOLDOWN_SECONDS);
+      overheatSpike = Math.max(0, overheatSpike - dt * 2.1);
+
+      // بازگشت فنری لگد افقی بدنه لیزر و تنظیم انحنای کابل برق متصل به پشت آن
+      recoilX += (0 - recoilX) * Math.min(1, dt * 15);
+      document.getElementById('laser-recoil-group')?.setAttribute(
+        'transform',
+        `translate(${recoilX.toFixed(2)}, 0)`
+      );
+      const cableStartX = (52 + recoilX).toFixed(1);
+      const ctrl1X = (12 + recoilX * 0.5).toFixed(1);
+      const dCable = `M ${cableStartX} 186 C ${ctrl1X} 192, 14 298, -110 304`;
+      document.getElementById('laser-power-cable')?.setAttribute('d', dCable);
+      document.getElementById('laser-power-cable-sheen')?.setAttribute('d', dCable);
+
+      // محو تدریجی پالس ناپایدار خروجی پس از کلیک اضافی
+      if (sputterAlpha > 0) {
+        sputterAlpha = Math.max(0, sputterAlpha - dt * 3.1);
+        document.getElementById('sputter-laser-beam')?.setAttribute('opacity', sputterAlpha.toFixed(2));
+      }
+
+      // بازتاب نرم شیشه پنجره کاواک داخلی با حرکت نشانگر موس
+      currentGlintX += (targetGlintX - currentGlintX) * Math.min(1, dt * 6);
+      document.getElementById('cavity-glass-glint')?.setAttribute(
+        'transform',
+        `translate(${currentGlintX.toFixed(1)}, 0)`
+      );
+
+      // چرخش پره‌های فن خنک‌کننده زیر بدنه لیزر (سرعت بیشتر هنگام دمای بالا)
+      const fanSpeed = isReady ? 95 : 260 + tempRatio * 540 + overheatSpike * 400;
+      fanAngleDeg = (fanAngleDeg + fanSpeed * dt) % 360;
+      document.getElementById('cooling-fan-blades')?.setAttribute(
+        'transform',
+        `translate(194, 267) rotate(${fanAngleDeg.toFixed(1)})`
+      );
+
+      // تولید بخار حرارتی روی سقف لیزر یا مه خنک‌کننده اطراف فن
+      if (!isReady && Math.random() < 0.25 + tempRatio * 0.25 + overheatSpike * 0.45) {
+        spawnHeatOrCoolSteam(tempRatio);
+      }
+
+      // به‌روزرسانی اعداد تایمر و دکمه فقط هنگام تغییر ثانیه صحیح
+      if (!isReady) {
+        const ceilSec = Math.ceil(remainingSec);
+        if (ceilSec !== lastDisplayedSec) {
+          lastDisplayedSec = ceilSec;
+          const timerTxt = document.getElementById('cooldown-timer-text');
+          if (timerTxt) timerTxt.textContent = `00:${String(ceilSec).padStart(2, '0')}`;
+
+          const retryLabel = document.getElementById('retry-btn-label');
+          if (retryLabel) retryLabel.textContent = `تلاش مجدد (${toPersianDigits(ceilSec)} ثانیه)`;
+        }
+        applyThermalPalette(tempRatio);
+      }
+
+      drawFxLayer(dt, tempRatio);
+      requestAnimationFrame(animationTick);
+    }
+
+    // =========================================================================
+    // تعامل کاربر: کلیک/اسپیس هنگام داغ بودن باعث پالس ناپایدار، لگد لیزر و جریمه زمانی می‌شود
+    // =========================================================================
+    function triggerOverheatSpamAttempt() {
+      if (isReady) return;
+      spamClickCount += 1;
+      overheatSpike = 1.0;
+      recoilX = -4.6;
+      sputterAlpha = 0.95;
+
+      // افزودن جریمه زمانی کوتاه تا مفهوم Rate Limit به شکل فیزیکی تجربه شود
+      const maxEndMs = Date.now() + MAX_PENALTY_SECONDS * 1000;
+      cooldownEndMs = Math.min(maxEndMs, cooldownEndMs + SPAM_PENALTY_SECONDS * 1000);
+      remainingSec = (cooldownEndMs - Date.now()) / 1000;
+
+      spawnShockWave(CAVITY_CENTER_X, CAVITY_CENTER_Y, '#FF4D6D', 125, 3.2);
+      spawnThermalSparks(CAVITY_CENTER_X, CAVITY_CENTER_Y, '#FF4D6D', 16);
+      spawnThermalSparks(NOZZLE_X, CAVITY_CENTER_Y, '#FFD60A', 10);
+
+      const frame = document.getElementById('unified-429-frame');
+      if (frame) {
+        frame.classList.remove('shake-overheat');
+        void frame.offsetWidth;
+        frame.classList.add('shake-overheat');
+      }
+
+      const flash = document.getElementById('heat-flash-overlay');
+      if (flash) {
+        flash.style.backgroundColor = '#D90429';
+        flash.style.opacity = '0.18';
+        setTimeout(() => { flash.style.opacity = '0'; }, 120);
+      }
+
+      const desc = document.getElementById('error-desc-text');
+      if (desc) {
+        desc.textContent = `درخواست اضافی متوقف شد! فشار کاواک داخلی بالاتر رفت (+${toPersianDigits(SPAM_PENALTY_SECONDS)} ثانیه)`;
+        desc.style.color = '#FF4D6D';
+      }
+
+      if (msgRevertTimer) clearTimeout(msgRevertTimer);
+      msgRevertTimer = setTimeout(() => {
+        if (!isReady && desc) {
+          desc.textContent = 'کاواک لیزر داغ شده؛ چند لحظه صبر کنید تا خنک بشه';
+        }
+      }, 1500);
+    }
+
+    function bindInteractions() {
+      // انعکاس ظریف نور روی شیشه پنجره کاواک داخلی با جابه‌جایی موس
+      window.addEventListener('mousemove', (e) => {
+        const normX = (e.clientX / Math.max(1, window.innerWidth)) - 0.5;
+        targetGlintX = normX * 22;
+      }, { passive: true });
+
+      // کلیک روی صحنه هنگام خنک‌سازی = شلیک پالس ناپایدار و هشدار حرارتی
+      svgEl.addEventListener('mousedown', () => {
+        if (!isReady) triggerOverheatSpamAttempt();
+      });
+
+      svgEl.addEventListener('touchstart', (e) => {
+        if (isReady) return;
+        e.preventDefault();
+        triggerOverheatSpamAttempt();
+      }, { passive: false });
+
+      window.addEventListener('keydown', (e) => {
+        if (e.key === ' ' && !isReady) {
+          e.preventDefault();
+          triggerOverheatSpamAttempt();
+        }
+      });
+    }
+
+    // =========================================================================
+    // توابع دکمه‌ها: تلاش مجدد، بازگشت به صفحه اصلی و تست دوباره محدودیت
+    // =========================================================================
+    function handleRetryClick() {
+      if (!isReady) return;
+      if (ENABLE_LIVE_RETRY) {
+        window.location.reload();
+        return;
+      }
+      showToast('در نسخه متصل به سرور، صفحه با موفقیت دوباره بارگذاری می‌شود.', true);
+    }
+
+    function goToHomePage() {
+      if (ENABLE_LIVE_HOME_REDIRECT) {
+        window.location.href = HOME_URL;
+        return;
+      }
+      showToast('در نسخه متصل به سرور، مستقیم به صفحه اصلی (/) منتقل می‌شوید.', true);
+    }
+
+    function resetCooldownDemo() {
+      isReady = false;
+      spamClickCount = 0;
+      overheatSpike = 0;
+      recoilX = 0;
+      sputterAlpha = 0;
+      lastDisplayedSec = -1;
+      cooldownEndMs = Date.now() + BASE_COOLDOWN_SECONDS * 1000;
+      remainingSec = BASE_COOLDOWN_SECONDS;
+
+      document.getElementById('sputter-laser-beam')?.setAttribute('opacity', '0');
+      document.getElementById('laser-power-led')?.classList.add('anim-thermal-led');
+      document.getElementById('detector-status-led')?.classList.add('anim-thermal-led');
+
+      document.getElementById('cavity-steady-beam')?.setAttribute('opacity', '0');
+      document.getElementById('outgoing-laser-beam')?.setAttribute('opacity', '0');
+      document.getElementById('detector-hit-flare')?.setAttribute('opacity', '0');
+      document.getElementById('detector-hit-flare')?.setAttribute('style', 'opacity: 0;');
+
+      const reticle = document.getElementById('detector-lock-reticle');
+      if (reticle) {
+        reticle.setAttribute('opacity', '0');
+        reticle.setAttribute('stroke-dashoffset', '289');
+      }
+
+      const watermark = document.getElementById('bg-429-watermark');
+      if (watermark) {
+        watermark.textContent = '429';
+        watermark.setAttribute('fill', '#D90429');
+        watermark.setAttribute('fill-opacity', '0.28');
+        watermark.setAttribute('stroke', '#FF4D6D');
+        watermark.setAttribute('stroke-opacity', '0.26');
+      }
+
+      const title = document.getElementById('error-title-text');
+      const desc = document.getElementById('error-desc-text');
+      if (title) {
+        title.textContent = 'تعداد درخواست‌ها بیش از حد مجاز است';
+        title.className = 'text-xl sm:text-3xl font-extrabold text-white drop-shadow-[0_4px_18px_rgba(0,8,20,0.95)] transition-colors duration-300';
+      }
+      if (desc) {
+        desc.textContent = 'کاواک لیزر داغ شده؛ چند لحظه صبر کنید تا خنک بشه';
+        desc.style.color = '#FF4D6D';
+        desc.className = 'text-xs sm:text-base font-bold text-[#FF4D6D] text-glow-ruby drop-shadow-[0_2px_12px_rgba(0,8,20,0.95)] transition-colors duration-300 max-w-xl';
+      }
+
+      const pill = document.getElementById('telemetry-pill');
+      if (pill) pill.style.borderColor = 'rgba(255, 77, 109, 0.55)';
+      const dot = document.getElementById('telemetry-dot');
+      if (dot) {
+        dot.style.backgroundColor = '#FF4D6D';
+        dot.classList.add('animate-pulse');
+      }
+      const label = document.getElementById('telemetry-status-label');
+      if (label) label.textContent = 'در حال خنک‌سازی:';
+      const timerTxt = document.getElementById('cooldown-timer-text');
+      if (timerTxt) timerTxt.style.color = '#FFD60A';
+
+      const retryBtn = document.getElementById('retry-action-btn');
+      const retryIcon = document.getElementById('retry-btn-icon');
+      if (retryBtn) {
+        retryBtn.disabled = true;
+        retryBtn.className = 'pointer-events-auto px-6 py-2.5 rounded-full bg-[#003566]/90 text-slate-300 border border-[#FF4D6D]/45 text-xs sm:text-sm font-extrabold transition disabled:opacity-75 disabled:cursor-not-allowed flex items-center gap-2 cursor-pointer';
+      }
+      if (retryIcon) {
+        retryIcon.innerHTML = '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />';
+      }
+      document.getElementById('reset-demo-btn')?.classList.add('hidden');
+      initTrappedPhotons();
+      applyThermalPalette(1);
+    }
+
+    function showToast(msg, isSuccess = false) {
+      const toast = document.getElementById('status-toast');
+      const box = document.getElementById('toast-box');
+      const dot = document.getElementById('toast-dot');
+      const text = document.getElementById('toast-text');
+      if (!toast || !box || !dot || !text) return;
+
+      const color = isSuccess ? '#10B981' : '#FF4D6D';
+      box.style.borderColor = color;
+      dot.style.backgroundColor = color;
+      text.textContent = msg;
+
+      toast.classList.remove('opacity-0', 'translate-y-4');
+      toast.classList.add('opacity-100', 'translate-y-0');
+
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.remove('opacity-100', 'translate-y-0');
+        toast.classList.add('opacity-0', 'translate-y-4');
+      }, 2800);
+    }
+
+    // راه‌اندازی اولیه پس از بارگذاری کامل صفحه
+    window.onload = function () {
+      resizeCanvas();
+      window.addEventListener('resize', resizeCanvas);
+      initTrappedPhotons();
+      bindInteractions();
+      applyThermalPalette(1);
+      lastFrameTs = performance.now();
+      requestAnimationFrame(animationTick);
+    };
+  </script>
+</body>
+</html>

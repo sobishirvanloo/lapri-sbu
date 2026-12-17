@@ -1,9 +1,918 @@
-{% extends "base.html" %}
-{% block title %}صفحه پیدا نشد{% endblock %}
-{% block content %}
-<div class="auth-card">
-    <h1 class="page-title">صفحه پیدا نشد</h1>
-    <p>نشانی واردشده وجود ندارد یا در دسترس نیست.</p>
-    <a class="btn btn-secondary btn-block" href="/">بازگشت</a>
-</div>
-{% endblock %}
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>خطای 404 — صفحه مورد نظر یافت نشد | پژوهشکده لیزر و پلاسما</title>
+  <!-- بارگذاری Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- فونت فارسی وزیرمتن هماهنگ با صفحات قبلی پژوهشکده -->
+  <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet" type="text/css" />
+
+  <!-- =========================================================================
+       استایل‌های اختصاصی بوم آزمایشگاه، درخشش پرتو لیزر و انیمیشن‌های SVG
+  ========================================================================== -->
+  <style id="laser-detector-styles">
+    :root {
+      /* پالت رنگی ثابت پژوهشکده لیزر و پلاسما */
+      --bg-deep: #000814;
+      --bg-surface: #001D3D;
+      --bg-elevated: #003566;
+      --laser-main: #FFD60A;
+      --laser-halo: #FFC300;
+      --accent-crimson: #D90429;
+      --accent-ruby: #FF4D6D;
+      --accent-emerald: #10B981;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: 'Vazirmatn', sans-serif;
+      background-color: var(--bg-deep);
+      color: #f8fafc;
+      margin: 0;
+      padding: 0;
+      height: 100dvh;
+      width: 100%;
+      overflow: hidden;
+    }
+
+    .mono-code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      direction: ltr;
+    }
+
+    /* الگوی ملایم شبکه میز اپتیک (Optical Breadboard) */
+    .optical-chamber-bg {
+      background-color: #000814;
+      background-image:
+        radial-gradient(circle at 30% 42%, rgba(0, 53, 102, 0.32) 0%, rgba(0, 8, 20, 0.96) 65%),
+        radial-gradient(rgba(0, 53, 102, 0.55) 1.2px, transparent 1.2px);
+      background-size: 100% 100%, 28px 28px;
+    }
+
+    /* انیمیشن حرکت پالس‌های انرژی روی پرتو لیزر */
+    @keyframes beamPulseFlow {
+      from {
+        stroke-dashoffset: 0;
+      }
+      to {
+        stroke-dashoffset: -140;
+      }
+    }
+
+    /* انیمیشن تنفس نرم هاله پرتو */
+    @keyframes beamGlowBreath {
+      0%, 100% {
+        opacity: 0.36;
+      }
+      50% {
+        opacity: 0.58;
+      }
+    }
+
+    /* انیمیشن چشمک زدن نشانگر «بدون سیگنال» روی دتکتور */
+    @keyframes standbyBlink {
+      0%, 100% {
+        opacity: 0.25;
+      }
+      50% {
+        opacity: 0.95;
+      }
+    }
+
+    /* انیمیشن حرکت نرم ذرات معلق غبار نوری */
+    @keyframes dustDrift {
+      0%, 100% {
+        transform: translate(0, 0);
+        opacity: 0.2;
+      }
+      50% {
+        transform: translate(12px, -6px);
+        opacity: 0.78;
+      }
+    }
+
+    .anim-beam-flow {
+      stroke-dasharray: 26 44;
+      animation: beamPulseFlow 1.15s linear infinite;
+    }
+
+    .anim-beam-breath {
+      animation: beamGlowBreath 2.2s ease-in-out infinite;
+    }
+
+    .anim-standby-led {
+      animation: standbyBlink 1.8s ease-in-out infinite;
+    }
+
+    .anim-dust-1 {
+      animation: dustDrift 4.2s ease-in-out infinite;
+    }
+    .anim-dust-2 {
+      animation: dustDrift 5.4s ease-in-out infinite reverse;
+    }
+    .anim-dust-3 {
+      animation: dustDrift 3.6s ease-in-out infinite 0.8s;
+    }
+
+    /* گذار نرم رنگ و شفافیت عدد بزرگ 404 در پس‌زمینه */
+    #bg-404-watermark {
+      transition: fill 0.4s ease, fill-opacity 0.4s ease, stroke 0.4s ease, stroke-opacity 0.4s ease;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    /* نشانگر گرافیکی درخشش عنوان موفقیت */
+    .text-glow-success {
+      text-shadow: 0 0 24px rgba(16, 185, 129, 0.55);
+    }
+
+    /* انیمیشن فلش راهنمای چرخش لیزر قبل از اولین حرکت کاربر */
+    @keyframes aimHintBob {
+      0%, 100% {
+        transform: translateY(0);
+        opacity: 0.45;
+      }
+      50% {
+        transform: translateY(7px);
+        opacity: 0.95;
+      }
+    }
+
+    .anim-aim-hint {
+      animation: aimHintBob 1.5s ease-in-out infinite;
+    }
+
+    /* نشانگر درگ مستقیم در کل قاب لیزر */
+    .laser-canvas-interactive {
+      cursor: grab;
+      touch-action: none;
+    }
+    .laser-canvas-interactive:active {
+      cursor: grabbing;
+    }
+
+    /* افکت چشمک سریع LED هنگام قفل شدن سیگنال */
+    @keyframes lockPulse {
+      0%, 100% {
+        opacity: 1;
+        transform: scale(1);
+      }
+      50% {
+        opacity: 0.55;
+        transform: scale(1.22);
+      }
+    }
+    .anim-locking-led {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: lockPulse 0.35s ease-in-out infinite;
+    }
+
+    /* افکت موج پیروزی روی صفحه هنگام تکمیل قفل سیگنال */
+    @keyframes screenFlash {
+      0% { opacity: 0; }
+      35% { opacity: 0.32; }
+      100% { opacity: 0; }
+    }
+    .flash-active {
+      animation: screenFlash 0.65s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="optical-chamber-bg selection:bg-[#FFD60A] selection:text-[#000814]">
+
+  <!-- لایه فلش نوری کوتاه هنگام دریافت کامل سیگنال در دتکتور -->
+  <div id="signal-flash-overlay" class="fixed inset-0 z-40 pointer-events-none bg-[#10B981] opacity-0"></div>
+
+  <!-- اعلان شناور (بدون استفاده از alert) -->
+  <div id="copy-toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 translate-y-4 transition-all duration-200 w-[90%] max-w-sm">
+    <div class="px-4 py-3 rounded-2xl bg-[#001D3D] border-2 border-[#10B981] text-white shadow-2xl flex items-center justify-center gap-2 text-xs font-extrabold">
+      <span class="w-2.5 h-2.5 rounded-full bg-[#10B981] animate-pulse"></span>
+      <span id="copy-toast-text">در حال انتقال به صفحه اصلی...</span>
+    </div>
+  </div>
+
+  <!-- قاب واحد و تمام‌صفحه (بدون هدر و فوتر) شامل ۴۰۴ محو، متن راهنما، لیزر و دتکتور -->
+  <main id="unified-404-frame" class="relative w-full h-[100dvh] overflow-hidden flex items-center justify-center">
+
+    <!-- نوار باریک پیشرفت قفل سیگنال روی لبه بالایی قاب -->
+    <div class="fixed top-0 inset-x-0 h-1 bg-[#001D3D]/80 z-30 pointer-events-none">
+      <div id="mission-progress-bar" class="h-full bg-gradient-to-l from-[#10B981] via-[#FFD60A] to-[#FFC300] w-0"></div>
+    </div>
+
+    <!-- متن یکپارچه درون همان قاب (بدون کارت جداگانه و بدون هدر) -->
+    <div class="pointer-events-none absolute top-[6%] sm:top-[8%] inset-x-0 z-20 px-4 text-center flex flex-col items-center gap-2">
+      <h1 id="error-title-text" class="text-xl sm:text-3xl font-extrabold text-white drop-shadow-[0_4px_18px_rgba(0,8,20,0.95)] transition-colors duration-300">
+        صفحه مورد نظر یافت نشد
+      </h1>
+      <p id="error-desc-text" class="text-sm sm:text-base font-bold text-[#FFD60A] drop-shadow-[0_2px_12px_rgba(0,8,20,0.95)] transition-colors duration-300">
+        پرتو رو به دتکتور بتابون تا وصل بشیم
+      </p>
+      <div class="flex flex-wrap items-center justify-center gap-2.5 mt-1">
+        <span id="lock-status-pill" class="hidden px-3 py-1 rounded-full bg-[#FFC300]/15 border border-[#FFD60A]/60 text-[#FFD60A] text-[11px] font-extrabold backdrop-blur-xs"></span>
+        <button type="button" onclick="redirectToHome(true)" class="pointer-events-auto px-4 py-1.5 rounded-full bg-[#001D3D]/75 hover:bg-[#10B981] text-slate-200 hover:text-[#000814] border border-sky-400/30 hover:border-[#10B981] text-[11px] sm:text-xs font-extrabold backdrop-blur-sm transition cursor-pointer">
+          بازگشت مستقیم به صفحه اصلی
+        </button>
+      </div>
+    </div>
+
+    <!-- بوم SVG سراسری با پس‌زمینه شفاف و سرریز آزاد برای امتداد طبیعی میز اپتیک و پرتو در کل قاب -->
+    <svg id="laser-detector-svg" viewBox="0 0 860 360" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg" class="relative z-10 w-full h-full max-w-[1600px] block select-none laser-canvas-interactive" style="overflow: visible;" role="img" aria-label="خطای 404 — پرتو لیزر را به دتکتور بتابانید تا به صفحه اصلی متصل شوید">
+      <defs>
+        <!-- گرادیانت بدنه فلزی آنودایز لیزر -->
+        <linearGradient id="metalBodyGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="#475569" />
+          <stop offset="18%" stop-color="#1E3A5F" />
+          <stop offset="48%" stop-color="#001D3D" />
+          <stop offset="82%" stop-color="#000D1F" />
+          <stop offset="100%" stop-color="#003566" />
+        </linearGradient>
+
+        <!-- گرادیانت یراق و پایه فلزی -->
+        <linearGradient id="postSteelGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stop-color="#0F172A" />
+          <stop offset="35%" stop-color="#64748B" />
+          <stop offset="65%" stop-color="#334155" />
+          <stop offset="100%" stop-color="#0F172A" />
+        </linearGradient>
+
+        <!-- گرادیانت سطح میز اپتیک -->
+        <linearGradient id="opticalBenchGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="#002855" />
+          <stop offset="14%" stop-color="#001D3D" />
+          <stop offset="100%" stop-color="#000814" />
+        </linearGradient>
+
+        <!-- گرادیانت سطح شیشه‌ای فوتودیود دتکتور -->
+        <radialGradient id="sensorGlassGrad" cx="42%" cy="38%" r="65%">
+          <stop offset="0%" stop-color="#0A2540" />
+          <stop offset="55%" stop-color="#020B18" />
+          <stop offset="100%" stop-color="#00040A" />
+        </radialGradient>
+
+        <!-- گرادیانت محو شدن انتهای پرتو لیزر هنگام عبور از بالای دتکتور -->
+        <linearGradient id="beamFadeGrad" x1="84" y1="0" x2="1280" y2="0" gradientUnits="userSpaceOnUse">
+          <stop id="beam-stop-1" offset="0%" stop-color="#FFD60A" stop-opacity="1" />
+          <stop id="beam-stop-2" offset="68%" stop-color="#FFD60A" stop-opacity="0.9" />
+          <stop id="beam-stop-3" offset="100%" stop-color="#FFC300" stop-opacity="0" />
+        </linearGradient>
+
+        <!-- هاله درخشش پرتو لیزر -->
+        <filter id="beamOuterGlow" x="-10%" y="-400%" width="120%" height="900%">
+          <feGaussianBlur stdDeviation="7" result="blur" />
+          <feMerge>
+            <feMergeNode in="blur" />
+            <feMergeNode in="SourceGraphic" />
+          </feMerge>
+        </filter>
+
+        <filter id="softGlow" x="-40%" y="-40%" width="180%" height="180%">
+          <feGaussianBlur stdDeviation="3.2" result="blur" />
+          <feMerge>
+            <feMergeNode in="blur" />
+            <feMergeNode in="SourceGraphic" />
+          </feMerge>
+        </filter>
+
+        <!-- محوکنندگی نرم برای عدد بزرگ قرمز 404 در پشت لیزر -->
+        <filter id="bg404Blur" x="-15%" y="-20%" width="130%" height="140%">
+          <feGaussianBlur stdDeviation="2.2" />
+        </filter>
+
+        <!-- کلیپ بیضی حسگر برای ترسیم دقیق خطوط شبکه سیلیکونی داخل دتکتور -->
+        <clipPath id="sensorApertureClip">
+          <ellipse cx="666" cy="186" rx="12.5" ry="33.5" />
+        </clipPath>
+      </defs>
+
+      <!-- ۱. سطح میز اپتیک گسترده در کل عرض صفحه (سراسری تا لبه‌های نمایشگر) -->
+      <rect x="-1800" y="304" width="4460" height="900" fill="url(#opticalBenchGrad)" />
+      <line x1="-1800" y1="304" x2="2660" y2="304" stroke="#003566" stroke-width="2" />
+      <line x1="-1800" y1="306" x2="2660" y2="306" stroke="#38BDF8" stroke-width="0.7" opacity="0.35" />
+      <!-- حفره‌های پیچ‌خور روی لبه میز اپتیک -->
+      <g fill="#000814" stroke="#003566" stroke-width="1">
+        <ellipse cx="-164" cy="322" rx="6" ry="2.6" />
+        <ellipse cx="-88" cy="322" rx="6" ry="2.6" />
+        <ellipse cx="-12" cy="322" rx="6" ry="2.6" />
+        <ellipse cx="64" cy="322" rx="6" ry="2.6" />
+        <ellipse cx="140" cy="322" rx="6" ry="2.6" />
+        <ellipse cx="216" cy="322" rx="6" ry="2.6" />
+        <ellipse cx="292" cy="322" rx="6" ry="2.6" />
+        <ellipse cx="368" cy="322" rx="6" ry="2.6" />
+        <ellipse cx="444" cy="322" rx="6" ry="2.6" />
+        <ellipse cx="520" cy="322" rx="6" ry="2.6" />
+        <ellipse cx="596" cy="322" rx="6" ry="2.6" />
+        <ellipse cx="672" cy="322" rx="6" ry="2.6" />
+        <ellipse cx="748" cy="322" rx="6" ry="2.6" />
+        <ellipse cx="820" cy="322" rx="6" ry="2.6" />
+        <ellipse cx="896" cy="322" rx="6" ry="2.6" />
+        <ellipse cx="972" cy="322" rx="6" ry="2.6" />
+        <ellipse cx="1048" cy="322" rx="6" ry="2.6" />
+      </g>
+
+      <!-- ۲. عدد بزرگ، قرمز و محو 404 دقیقاً پشت لیزر و دتکتور -->
+      <text
+        id="bg-404-watermark"
+        x="430"
+        y="258"
+        text-anchor="middle"
+        direction="ltr"
+        font-size="278"
+        font-weight="900"
+        letter-spacing="10"
+        fill="#D90429"
+        fill-opacity="0.28"
+        stroke="#FF4D6D"
+        stroke-width="2.5"
+        stroke-opacity="0.24"
+        filter="url(#bg404Blur)"
+        style="pointer-events: none; user-select: none;"
+      >404</text>
+
+      <!-- ۳. خط راهنمای محور اپتیکی (خط‌چین بسیار ملایم) -->
+      <g id="optical-axis-guide" opacity="0.6">
+        <line x1="140" y1="186" x2="660" y2="186" stroke="#38BDF8" stroke-width="1.2" stroke-dasharray="6 8" opacity="0.32" />
+      </g>
+
+      <!-- ۴. کابل برق منعطف پشت لیزر (همگام با زاویه چرخش آپدیت می‌شود) -->
+      <path id="laser-power-cable" d="M 60 198 C 12 208, 12 296, -110 304" fill="none" stroke="#0F172A" stroke-width="8" stroke-linecap="round" />
+      <path id="laser-power-cable-sheen" d="M 60 198 C 12 208, 12 296, -110 304" fill="none" stroke="#334155" stroke-width="2" stroke-linecap="round" opacity="0.65" />
+
+      <!-- ۵. کابل کواکسیال BNC خروجی دتکتور -->
+      <path d="M 762 186 C 804 186, 788 304, 838 304 L 1120 304" fill="none" stroke="#0F172A" stroke-width="7" stroke-linecap="round" />
+      <path d="M 762 186 C 804 186, 788 304, 838 304 L 1120 304" fill="none" stroke="#334155" stroke-width="1.8" stroke-linecap="round" opacity="0.65" />
+
+      <!-- ۶. پایه نگه‌دارنده ثابت لیزر -->
+      <g id="laser-mount-static">
+        <ellipse cx="140" cy="305" rx="58" ry="6" fill="#000000" opacity="0.55" />
+        <rect x="92" y="286" width="96" height="18" rx="4" fill="#001D3D" stroke="#003566" stroke-width="1.8" />
+        <line x1="96" y1="288" x2="184" y2="288" stroke="#64748B" stroke-width="1" opacity="0.5" />
+        <circle cx="106" cy="295" r="3.5" fill="#334155" stroke="#000814" stroke-width="1" />
+        <circle cx="174" cy="295" r="3.5" fill="#334155" stroke="#000814" stroke-width="1" />
+        <rect x="131" y="218" width="18" height="68" fill="url(#postSteelGrad)" stroke="#0F172A" stroke-width="1" />
+        <rect x="122" y="248" width="36" height="14" rx="3" fill="#001D3D" stroke="#334155" stroke-width="1.5" />
+        <circle cx="140" cy="255" r="3" fill="#64748B" />
+        <path d="M 122 222 L 122 186 A 18 18 0 0 1 158 186 L 158 222 Z" fill="#001D3D" stroke="#475569" stroke-width="1.6" />
+      </g>
+
+      <!-- ۷. پایه و بدنه ثابت دتکتور فوتودیود (سمت راست) -->
+      <g id="detector-assembly">
+        <ellipse cx="708" cy="305" rx="60" ry="6" fill="#000000" opacity="0.55" />
+
+        <!-- پایه فلزی دتکتور -->
+        <rect x="658" y="286" width="100" height="18" rx="4" fill="#001D3D" stroke="#003566" stroke-width="1.8" />
+        <line x1="662" y1="288" x2="754" y2="288" stroke="#64748B" stroke-width="1" opacity="0.5" />
+        <circle cx="672" cy="295" r="3.5" fill="#334155" stroke="#000814" stroke-width="1" />
+        <circle cx="744" cy="295" r="3.5" fill="#334155" stroke="#000814" stroke-width="1" />
+
+        <!-- میله عمودی پایه دتکتور -->
+        <rect x="699" y="226" width="18" height="60" fill="url(#postSteelGrad)" stroke="#0F172A" stroke-width="1" />
+        <rect x="690" y="248" width="36" height="14" rx="3" fill="#001D3D" stroke="#334155" stroke-width="1.5" />
+        <circle cx="708" cy="255" r="3" fill="#64748B" />
+
+        <!-- رابط پشتی BNC -->
+        <rect x="744" y="177" width="18" height="18" rx="2" fill="url(#postSteelGrad)" stroke="#0F172A" stroke-width="1.2" />
+        <line x1="750" y1="177" x2="750" y2="195" stroke="#000814" stroke-width="1" opacity="0.6" />
+        <line x1="756" y1="177" x2="756" y2="195" stroke="#000814" stroke-width="1" opacity="0.6" />
+
+        <!-- بدنه استوانه‌ای دتکتور -->
+        <ellipse cx="742" cy="186" rx="11" ry="42" fill="#001D3D" stroke="#003566" stroke-width="1.8" />
+        <path d="M 668 144 L 742 144 A 11 42 0 0 1 742 228 L 668 228 Z" fill="url(#metalBodyGrad)" stroke="#334155" stroke-width="1.6" />
+
+        <!-- خطوط بازتاب فلزی، شیارهای خنک‌کننده و چراغ وضعیت LED -->
+        <line x1="678" y1="152" x2="736" y2="152" stroke="#94A3B8" stroke-width="1.5" opacity="0.32" />
+        <path d="M 696 144 A 8 42 0 0 1 696 228" fill="none" stroke="#003566" stroke-width="2" opacity="0.85" />
+        <path d="M 718 144 A 8 42 0 0 1 718 228" fill="none" stroke="#003566" stroke-width="2" opacity="0.85" />
+        <circle id="detector-status-led" cx="728" cy="166" r="3.4" fill="#FF4D6D" class="anim-standby-led" filter="url(#softGlow)" />
+
+        <!-- طوقه محافظ و سطح شیشه‌ای فوتودیود دتکتور -->
+        <ellipse cx="668" cy="186" rx="16.5" ry="42" fill="#001D3D" stroke="#64748B" stroke-width="2" />
+        <ellipse cx="666" cy="186" rx="12.5" ry="33.5" fill="url(#sensorGlassGrad)" stroke="#38BDF8" stroke-width="1.2" opacity="0.95" />
+        <g clip-path="url(#sensorApertureClip)" stroke="#38BDF8" stroke-width="0.65" opacity="0.35">
+          <line x1="654" y1="166" x2="678" y2="166" />
+          <line x1="654" y1="176" x2="678" y2="176" />
+          <line x1="654" y1="186" x2="678" y2="186" />
+          <line x1="654" y1="196" x2="678" y2="196" />
+          <line x1="654" y1="206" x2="678" y2="206" />
+          <line x1="662" y1="152" x2="662" y2="220" />
+          <line x1="670" y1="152" x2="670" y2="220" />
+        </g>
+
+        <!-- افکت درخشش برخورد پرتو روی شیشه دتکتور -->
+        <g id="detector-hit-flare" opacity="0" style="transition: opacity 0.15s ease;">
+          <ellipse id="hit-flare-outer" cx="666" cy="186" rx="10" ry="24" fill="#FFD60A" opacity="0.45" filter="url(#softGlow)" />
+          <ellipse id="hit-flare-mid" cx="666" cy="186" rx="5.5" ry="12" fill="#FFD60A" opacity="0.9" />
+          <ellipse cx="666" cy="186" rx="2.5" ry="5" fill="#FFFFFF" />
+        </g>
+
+        <!-- حلقه راداری پیشرفت قفل سیگنال دور دهانه دتکتور -->
+        <circle
+          id="detector-lock-reticle"
+          cx="666"
+          cy="186"
+          r="48"
+          fill="none"
+          stroke="#10B981"
+          stroke-width="3.2"
+          stroke-linecap="round"
+          stroke-dasharray="301.6"
+          stroke-dashoffset="301.6"
+          transform="rotate(-90 666 186)"
+          filter="url(#softGlow)"
+          opacity="0"
+        />
+
+        <!-- نوار شارژ سیگنال بالای دتکتور -->
+        <g id="detector-charge-ui" opacity="0">
+          <rect x="680" y="128" width="56" height="7" rx="3.5" fill="#000814" stroke="#003566" stroke-width="1.2" />
+          <rect id="detector-charge-bar" x="681" y="129" width="0" height="5" rx="2.5" fill="#10B981" />
+        </g>
+      </g>
+
+      <!-- ۸. گروه چرخان سر لیزر و پرتو شلیک‌شده (محور چرخش: 140, 186) -->
+      <g id="laser-head-group" transform="translate(140, 186) rotate(-9.5)">
+        <g id="laser-beam-layers">
+          <line id="beam-haze" x1="84" y1="0" x2="1280" y2="0" stroke="url(#beamFadeGrad)" stroke-width="26" stroke-linecap="round" opacity="0.16" filter="url(#beamOuterGlow)" />
+          <line id="beam-halo" x1="84" y1="0" x2="1280" y2="0" stroke="url(#beamFadeGrad)" stroke-width="11" stroke-linecap="round" class="anim-beam-breath" filter="url(#beamOuterGlow)" />
+          <line id="beam-body" x1="84" y1="0" x2="1280" y2="0" stroke="url(#beamFadeGrad)" stroke-width="4.4" stroke-linecap="round" />
+          <line id="beam-core" x1="84" y1="0" x2="1280" y2="0" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round" opacity="0.95" />
+          <line id="beam-pulse" x1="84" y1="0" x2="1280" y2="0" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" opacity="0.65" class="anim-beam-flow" />
+
+          <circle cx="290" cy="-3" r="1.4" fill="#FFFFFF" class="anim-dust-1" />
+          <circle cx="430" cy="4" r="1.8" fill="#FFFFFF" class="anim-dust-2" />
+          <circle cx="590" cy="-2" r="1.3" fill="#FFFFFF" class="anim-dust-3" />
+          <circle cx="690" cy="3" r="1.5" fill="#FFFFFF" class="anim-dust-1" />
+        </g>
+
+        <rect x="-82" y="-6" width="12" height="12" rx="3" fill="#0F172A" stroke="#334155" stroke-width="1.2" />
+        <rect x="-72" y="-22" width="12" height="44" rx="4" fill="#001D3D" stroke="#334155" stroke-width="1.6" />
+
+        <g fill="#002855" stroke="#475569" stroke-width="0.9">
+          <rect x="-60" y="-26" width="5" height="52" rx="1.5" />
+          <rect x="-52" y="-26" width="5" height="52" rx="1.5" />
+          <rect x="-44" y="-26" width="5" height="52" rx="1.5" />
+          <rect x="-36" y="-26" width="5" height="52" rx="1.5" />
+          <rect x="-28" y="-26" width="5" height="52" rx="1.5" />
+        </g>
+
+        <rect x="-22" y="-24" width="68" height="48" rx="3" fill="url(#metalBodyGrad)" stroke="#475569" stroke-width="1.6" />
+        <line x1="-18" y1="-17" x2="42" y2="-17" stroke="#94A3B8" stroke-width="1.8" opacity="0.35" />
+        <rect id="laser-accent-band" x="26" y="-23" width="6" height="46" fill="#FFD60A" opacity="0.9" />
+        <g transform="translate(8, -2)">
+          <polygon points="0,-7.5 7,5.5 -7,5.5" fill="#000814" stroke="#FFD60A" stroke-width="1.2" stroke-linejoin="round" id="laser-warn-tri" />
+          <circle cx="0" cy="1.8" r="1.4" fill="#FFD60A" id="laser-warn-dot" />
+        </g>
+
+        <circle id="laser-power-led" cx="-10" cy="-12" r="2.6" fill="#10B981" filter="url(#softGlow)" />
+
+        <rect x="46" y="-18" width="22" height="36" rx="2" fill="url(#metalBodyGrad)" stroke="#475569" stroke-width="1.5" />
+        <rect x="52" y="-19" width="7" height="38" rx="1" fill="#001D3D" stroke="#64748B" stroke-width="1" />
+        <rect x="68" y="-13" width="16" height="26" rx="2" fill="#0F172A" stroke="#64748B" stroke-width="1.4" />
+        <ellipse id="laser-aperture-glow" cx="84" cy="0" rx="3.2" ry="8.5" fill="#FFD60A" filter="url(#softGlow)" />
+        <ellipse cx="84" cy="0" rx="1.6" ry="4.5" fill="#FFFFFF" />
+      </g>
+
+      <!-- ۹. پیچ محور چرخش لیزر -->
+      <g transform="translate(140, 186)">
+        <circle r="7.5" fill="#001D3D" stroke="#64748B" stroke-width="1.6" />
+        <circle r="3.5" fill="#334155" stroke="#000814" stroke-width="0.9" />
+      </g>
+
+      <!-- فلش راهنمای بسیار ملایم برای پایین آوردن پرتو (با اولین حرکت محو می‌شود) -->
+      <g id="laser-aim-hint" class="anim-aim-hint" style="transition: opacity 0.3s ease;">
+        <path d="M 332 150 L 332 178 M 325 171 L 332 179 L 339 171" fill="none" stroke="#38BDF8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+      </g>
+
+    </svg>
+  </main>
+
+  <!-- صفحه شبیه‌سازی انتقال به صفحه اصلی (برای تست بدون خروج از پیش‌نمایش) -->
+  <div id="home-redirect-overlay" class="hidden fixed inset-0 z-50 bg-[#000814]/96 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="w-full max-w-lg rounded-3xl bg-[#001D3D] border-2 border-[#10B981] shadow-[0_0_55px_rgba(16,185,129,0.28)] p-6 sm:p-8 text-center space-y-5">
+      <div class="w-16 h-16 mx-auto rounded-2xl bg-[#10B981]/20 border-2 border-[#10B981] flex items-center justify-center text-[#10B981]">
+        <svg class="w-9 h-9" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7" />
+        </svg>
+      </div>
+
+      <div class="space-y-2">
+        <span class="inline-block px-3 py-1 rounded-full bg-[#10B981]/15 border border-[#10B981]/50 text-[#10B981] text-xs font-extrabold">
+          اتصال لیزر به دتکتور برقرار شد
+        </span>
+        <h2 class="text-xl sm:text-2xl font-extrabold text-white">در حال ورود به صفحه اصلی سایت</h2>
+        <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+          سیگنال نوری با موفقیت دریافت شد و کاربر به آدرس <span class="mono-code text-[#FFD60A] font-bold">/</span> (صفحه اصلی پژوهشکده لیزر و پلاسما) هدایت می‌شود.
+        </p>
+      </div>
+
+      <div class="flex items-center justify-center pt-1">
+        <button type="button" onclick="resetErrorPage()" class="px-6 py-3 rounded-xl bg-[#FFC300] hover:bg-[#FFD60A] text-[#000814] text-xs sm:text-sm font-extrabold transition cursor-pointer">
+          تست دوباره صفحه ۴۰۴
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // تنظیمات انتقال به صفحه اصلی (برای سرور واقعی روی true قرار دهید)
+    const HOME_URL = '/';
+    const ENABLE_LIVE_REDIRECT = false;
+    const LOCK_DURATION_MS = 1350;
+    const RETICLE_CIRCUMFERENCE = 301.6;
+
+    // مختصات ثابت محور چرخش لیزر و دهانه دتکتور در viewBox="0 0 860 360"
+    const PIVOT_X = 140;
+    const PIVOT_Y = 186;
+    const DETECTOR_FACE_X = 666;
+    const DETECTOR_CENTER_Y = 186;
+    const DETECTOR_HALF_HEIGHT = 33.5;
+
+    let currentAngle = -9.5;
+    let hasUserInteracted = false;
+
+    let isLaserOnDetector = false;
+    let lockStartTimestamp = null;
+    let lockAnimationFrame = null;
+    let isRedirectTriggered = false;
+    let redirectDelayTimer = null;
+    let isDraggingLaser = false;
+
+    /**
+     * مخفی کردن فلش راهنما به محض اولین تعامل کاربر
+     */
+    function markUserInteracted() {
+      if (!hasUserInteracted) {
+        hasUserInteracted = true;
+        const hint = document.getElementById('laser-aim-hint');
+        if (hint) hint.style.opacity = '0';
+      }
+    }
+
+    /**
+     * به‌روزرسانی ظاهر حلقه راداری و نوارهای پیشرفت قفل سیگنال
+     */
+    function setLockVisualProgress(ratio) {
+      const clamped = Math.min(Math.max(ratio, 0), 1);
+      const reticle = document.getElementById('detector-lock-reticle');
+      const chargeUi = document.getElementById('detector-charge-ui');
+      const chargeBar = document.getElementById('detector-charge-bar');
+      const topBar = document.getElementById('mission-progress-bar');
+
+      if (reticle) {
+        reticle.setAttribute('opacity', clamped > 0 ? '1' : '0');
+        reticle.setAttribute('stroke-dashoffset', (RETICLE_CIRCUMFERENCE * (1 - clamped)).toFixed(1));
+      }
+      if (chargeUi && chargeBar) {
+        chargeUi.setAttribute('opacity', clamped > 0 ? '1' : '0');
+        chargeBar.setAttribute('width', (54 * clamped).toFixed(1));
+      }
+      if (topBar) {
+        topBar.style.width = `${Math.round(clamped * 100)}%`;
+      }
+    }
+
+    /**
+     * بازنشانی وضعیت متون و عدد پس‌زمینه در صورت خروج لیزر از دتکتور پیش از تکمیل شارژ
+     */
+    function cancelSignalLock() {
+      if (lockAnimationFrame) {
+        cancelAnimationFrame(lockAnimationFrame);
+        lockAnimationFrame = null;
+      }
+      lockStartTimestamp = null;
+      setLockVisualProgress(0);
+
+      if (!isRedirectTriggered) {
+        const bg404 = document.getElementById('bg-404-watermark');
+        const title = document.getElementById('error-title-text');
+        const desc = document.getElementById('error-desc-text');
+        const pill = document.getElementById('lock-status-pill');
+
+        if (bg404) {
+          bg404.textContent = '404';
+          bg404.setAttribute('fill', '#D90429');
+          bg404.setAttribute('fill-opacity', '0.28');
+          bg404.setAttribute('stroke', '#FF4D6D');
+          bg404.setAttribute('stroke-opacity', '0.24');
+        }
+        if (title) {
+          title.textContent = 'صفحه مورد نظر یافت نشد';
+          title.className = 'text-xl sm:text-3xl font-extrabold text-white drop-shadow-[0_4px_18px_rgba(0,8,20,0.95)] transition-colors duration-300';
+        }
+        if (desc) {
+          desc.textContent = 'پرتو رو به دتکتور بتابون تا وصل بشیم';
+          desc.className = 'text-sm sm:text-base font-bold text-[#FFD60A] drop-shadow-[0_2px_12px_rgba(0,8,20,0.95)] transition-colors duration-300';
+        }
+        if (pill) {
+          pill.classList.add('hidden');
+        }
+      }
+    }
+
+    /**
+     * حلقه نرم شارژ و قفل شدن سیگنال هنگام برخورد لیزر به دتکتور
+     */
+    function stepSignalLock(timestamp) {
+      if (!isLaserOnDetector || isRedirectTriggered) return;
+
+      if (lockStartTimestamp === null) {
+        lockStartTimestamp = timestamp;
+      }
+
+      const elapsed = timestamp - lockStartTimestamp;
+      const ratio = Math.min(elapsed / LOCK_DURATION_MS, 1);
+      const pct = Math.round(ratio * 100);
+
+      setLockVisualProgress(ratio);
+
+      const pill = document.getElementById('lock-status-pill');
+      if (ratio < 1) {
+        if (pill) {
+          pill.classList.remove('hidden');
+          pill.className = 'px-3 py-1 rounded-full bg-[#FFC300]/15 border border-[#FFD60A]/60 text-[#FFD60A] text-[11px] font-extrabold backdrop-blur-xs';
+          pill.textContent = `در حال تثبیت سیگنال (${pct}%)`;
+        }
+        lockAnimationFrame = requestAnimationFrame(stepSignalLock);
+      } else {
+        completeSignalLock();
+      }
+    }
+
+    /**
+     * پایان موفق قفل سیگنال و آغاز بازگشت به صفحه اصلی
+     */
+    function completeSignalLock() {
+      isRedirectTriggered = true;
+      lockAnimationFrame = null;
+      setLockVisualProgress(1);
+
+      const flash = document.getElementById('signal-flash-overlay');
+      if (flash) {
+        flash.classList.remove('flash-active');
+        void flash.offsetWidth;
+        flash.classList.add('flash-active');
+      }
+
+      const statusLed = document.getElementById('detector-status-led');
+      if (statusLed) {
+        statusLed.setAttribute('fill', '#10B981');
+        statusLed.classList.remove('anim-standby-led', 'anim-locking-led');
+      }
+
+      const bg404 = document.getElementById('bg-404-watermark');
+      const title = document.getElementById('error-title-text');
+      const desc = document.getElementById('error-desc-text');
+      const pill = document.getElementById('lock-status-pill');
+
+      if (bg404) {
+        bg404.textContent = '200';
+        bg404.setAttribute('fill', '#10B981');
+        bg404.setAttribute('fill-opacity', '0.24');
+        bg404.setAttribute('stroke', '#10B981');
+        bg404.setAttribute('stroke-opacity', '0.32');
+      }
+      if (title) {
+        title.textContent = 'عالی! در حال بازگشت به صفحه اصلی...';
+        title.className = 'text-xl sm:text-3xl font-extrabold text-[#10B981] text-glow-success transition-colors duration-300';
+      }
+      if (desc) {
+        desc.textContent = 'اتصال نوری با موفقیت برقرار شد.';
+        desc.className = 'text-sm sm:text-base font-bold text-slate-200 transition-colors duration-300';
+      }
+      if (pill) {
+        pill.classList.remove('hidden');
+        pill.className = 'px-3 py-1 rounded-full bg-[#10B981]/20 border border-[#10B981] text-[#10B981] text-[11px] font-extrabold';
+        pill.textContent = '✓ متصل شد';
+      }
+
+      redirectDelayTimer = setTimeout(() => {
+        redirectToHome(false);
+      }, 950);
+    }
+
+    /**
+     * هدایت به صفحه اصلی (یا نمایش کادر شبیه‌سازی در پیش‌نمایش)
+     */
+    function redirectToHome(isImmediateManual) {
+      if (redirectDelayTimer) {
+        clearTimeout(redirectDelayTimer);
+        redirectDelayTimer = null;
+      }
+
+      if (ENABLE_LIVE_REDIRECT) {
+        window.location.href = HOME_URL;
+        return;
+      }
+
+      isRedirectTriggered = true;
+      const overlay = document.getElementById('home-redirect-overlay');
+      if (overlay) {
+        overlay.classList.remove('hidden');
+      }
+      if (isImmediateManual) {
+        showToast('در نسخه سرور، مستقیم به صفحه اصلی (/) منتقل می‌شوید.');
+      }
+    }
+
+    /**
+     * بازنشانی صفحه به حالت خطای 404 برای تست دوباره
+     */
+    function resetErrorPage() {
+      if (redirectDelayTimer) {
+        clearTimeout(redirectDelayTimer);
+        redirectDelayTimer = null;
+      }
+      isRedirectTriggered = false;
+      isLaserOnDetector = false;
+      hasUserInteracted = false;
+
+      const overlay = document.getElementById('home-redirect-overlay');
+      if (overlay) overlay.classList.add('hidden');
+
+      const hint = document.getElementById('laser-aim-hint');
+      if (hint) hint.style.opacity = '';
+
+      cancelSignalLock();
+      updateLaserAngle(-9.5);
+    }
+
+    /**
+     * به‌روزرسانی زاویه لیزر، بررسی برخورد با دتکتور و آپدیت کابل پشت لیزر
+     */
+    function updateLaserAngle(angleDeg) {
+      currentAngle = Math.min(14, Math.max(-18, parseFloat(angleDeg)));
+      const rad = (currentAngle * Math.PI) / 180;
+
+      const headGroup = document.getElementById('laser-head-group');
+      if (headGroup) {
+        headGroup.setAttribute('transform', `translate(${PIVOT_X}, ${PIVOT_Y}) rotate(${currentAngle})`);
+      }
+
+      const dx = DETECTOR_FACE_X - PIVOT_X;
+      const beamYAtDetector = PIVOT_Y + dx * Math.tan(rad);
+      const isHit = Math.abs(beamYAtDetector - DETECTOR_CENTER_Y) <= DETECTOR_HALF_HEIGHT;
+
+      const beamLength = isHit ? Math.round(dx / Math.cos(rad)) : 1280;
+      const beamLineIds = ['beam-haze', 'beam-halo', 'beam-body', 'beam-core', 'beam-pulse'];
+      beamLineIds.forEach(id => {
+        const line = document.getElementById(id);
+        if (line) line.setAttribute('x2', beamLength);
+      });
+
+      // در صورت برخورد واقعی، انتهای پرتو بدون محو شدن کامل روی شیشه دتکتور می‌درخشد
+      const beamStop3 = document.getElementById('beam-stop-3');
+      if (beamStop3) {
+        beamStop3.setAttribute('stop-opacity', isHit ? '0.95' : '0');
+      }
+
+      const hitFlare = document.getElementById('detector-hit-flare');
+      const statusLed = document.getElementById('detector-status-led');
+
+      if (isHit) {
+        if (hitFlare) {
+          hitFlare.style.opacity = '1';
+          const dyFromCenter = (beamYAtDetector - DETECTOR_CENTER_Y).toFixed(1);
+          hitFlare.setAttribute('transform', `translate(0, ${dyFromCenter})`);
+        }
+        if (!isLaserOnDetector && !isRedirectTriggered) {
+          isLaserOnDetector = true;
+          if (statusLed) {
+            statusLed.setAttribute('fill', '#FFD60A');
+            statusLed.classList.remove('anim-standby-led');
+            statusLed.classList.add('anim-locking-led');
+          }
+          lockStartTimestamp = null;
+          lockAnimationFrame = requestAnimationFrame(stepSignalLock);
+        }
+      } else {
+        isLaserOnDetector = false;
+        if (hitFlare) hitFlare.style.opacity = '0';
+        if (statusLed) {
+          statusLed.setAttribute('fill', '#FF4D6D');
+          statusLed.classList.remove('anim-locking-led');
+          statusLed.classList.add('anim-standby-led');
+        }
+        cancelSignalLock();
+      }
+
+      // موقعیت واقعی اتصال کابل برق در پشت لیزر (نقطه محلی: -82, 0)
+      const cableStartX = (PIVOT_X + (-82) * Math.cos(rad)).toFixed(1);
+      const cableStartY = (PIVOT_Y + (-82) * Math.sin(rad)).toFixed(1);
+      const ctrl1X = (parseFloat(cableStartX) - 42).toFixed(1);
+      const ctrl1Y = (parseFloat(cableStartY) + 12).toFixed(1);
+      const dPath = `M ${cableStartX} ${cableStartY} C ${ctrl1X} ${ctrl1Y}, 18 298, -110 304`;
+
+      const cableMain = document.getElementById('laser-power-cable');
+      const cableSheen = document.getElementById('laser-power-cable-sheen');
+      if (cableMain) cableMain.setAttribute('d', dPath);
+      if (cableSheen) cableSheen.setAttribute('d', dPath);
+    }
+
+    /**
+     * تبدیل مختصات موس یا لمس به مختصات داخلی SVG برای چرخش مستقیم لیزر
+     */
+    function aimLaserAtClientPoint(clientX, clientY) {
+      if (isRedirectTriggered) return;
+      const svg = document.getElementById('laser-detector-svg');
+      if (!svg) return;
+
+      try {
+        const pt = svg.createSVGPoint();
+        pt.x = clientX;
+        pt.y = clientY;
+        const ctm = svg.getScreenCTM();
+        if (!ctm) return;
+        const svgPt = pt.matrixTransform(ctm.inverse());
+
+        const dx = Math.max(40, svgPt.x - PIVOT_X);
+        const dy = svgPt.y - PIVOT_Y;
+        const angleDeg = (Math.atan2(dy, dx) * 180) / Math.PI;
+        markUserInteracted();
+        updateLaserAngle(angleDeg);
+      } catch (err) {
+        // نادیده گرفتن خطای موقت تبدیل مختصات
+      }
+    }
+
+    function bindDirectLaserAiming() {
+      const svg = document.getElementById('laser-detector-svg');
+      if (!svg) return;
+
+      svg.addEventListener('mousedown', (e) => {
+        if (isRedirectTriggered) return;
+        isDraggingLaser = true;
+        aimLaserAtClientPoint(e.clientX, e.clientY);
+      });
+
+      window.addEventListener('mousemove', (e) => {
+        if (!isDraggingLaser) return;
+        aimLaserAtClientPoint(e.clientX, e.clientY);
+      });
+
+      window.addEventListener('mouseup', () => {
+        isDraggingLaser = false;
+      });
+
+      // پشتیبانی از لمس در موبایل و تبلت
+      svg.addEventListener('touchstart', (e) => {
+        if (isRedirectTriggered || !e.touches || !e.touches[0]) return;
+        e.preventDefault();
+        isDraggingLaser = true;
+        aimLaserAtClientPoint(e.touches[0].clientX, e.touches[0].clientY);
+      }, { passive: false });
+
+      svg.addEventListener('touchmove', (e) => {
+        if (!isDraggingLaser || !e.touches || !e.touches[0]) return;
+        e.preventDefault();
+        aimLaserAtClientPoint(e.touches[0].clientX, e.touches[0].clientY);
+      }, { passive: false });
+
+      window.addEventListener('touchend', () => {
+        isDraggingLaser = false;
+      });
+
+      // پشتیبانی از کلیدهای جهت‌نما بالا و پایین برای تنظیم دقیق با کیبورد
+      window.addEventListener('keydown', (e) => {
+        if (isRedirectTriggered) return;
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          markUserInteracted();
+          updateLaserAngle(currentAngle + 0.8);
+        } else if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          markUserInteracted();
+          updateLaserAngle(currentAngle - 0.8);
+        }
+      });
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const toast = document.getElementById('copy-toast');
+      const text = document.getElementById('copy-toast-text');
+      if (!toast || !text) return;
+
+      text.textContent = msg;
+      toast.classList.remove('opacity-0', 'translate-y-4');
+      toast.classList.add('opacity-100', 'translate-y-0');
+
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.remove('opacity-100', 'translate-y-0');
+        toast.classList.add('opacity-0', 'translate-y-4');
+      }, 2600);
+    }
+
+    // مقداردهی اولیه زاویه انحراف پیش‌فرض و فعال‌سازی درگ مستقیم لیزر
+    window.onload = function () {
+      bindDirectLaserAiming();
+      updateLaserAngle(-9.5);
+    };
+  </script>
+</body>
+</html>

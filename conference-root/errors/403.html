@@ -1,0 +1,1016 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>خطای 403 — سپر حفاظتی پلاسما فعال است | پژوهشکده لیزر و پلاسما</title>
+  <!-- بارگذاری Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- فونت فارسی وزیرمتن هماهنگ با تمامی صفحات قبلی سایت -->
+  <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet" type="text/css" />
+
+  <style>
+    :root {
+      /* پالت رنگی ثابت پژوهشکده لیزر و پلاسما */
+      --bg-deep: #000814;
+      --bg-surface: #001D3D;
+      --bg-elevated: #003566;
+      --laser-main: #FFD60A;
+      --laser-halo: #FFC300;
+      --plasma-crimson: #D90429;
+      --plasma-ruby: #FF4D6D;
+      --status-emerald: #10B981;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: 'Vazirmatn', sans-serif;
+      background-color: var(--bg-deep);
+      color: #f8fafc;
+      margin: 0;
+      padding: 0;
+      height: 100dvh;
+      width: 100%;
+      overflow: hidden;
+    }
+
+    .mono-code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      direction: ltr;
+    }
+
+    /* پس‌زمینه میز اپتیک و هاله سرخ بسیار ملایم پلاسما */
+    .optical-chamber-bg {
+      background-color: #000814;
+      background-image:
+        radial-gradient(circle at 56% 52%, rgba(217, 4, 41, 0.16) 0%, rgba(0, 53, 102, 0.24) 38%, rgba(0, 8, 20, 0.98) 72%),
+        radial-gradient(rgba(0, 53, 102, 0.55) 1.2px, transparent 1.2px);
+      background-size: 100% 100%, 28px 28px;
+    }
+
+    /* انیمیشن حرکت پالس انرژی روی پرتو لیزر و پرتو بازتابی */
+    @keyframes beamPulseFlow {
+      from { stroke-dashoffset: 0; }
+      to { stroke-dashoffset: -140; }
+    }
+
+    @keyframes beamGlowBreath {
+      0%, 100% { opacity: 0.34; }
+      50% { opacity: 0.6; }
+    }
+
+    @keyframes shieldAuraPulse {
+      0%, 100% { opacity: 0.42; }
+      50% { opacity: 0.72; }
+    }
+
+    @keyframes lockLedBlink {
+      0%, 100% { opacity: 0.35; }
+      50% { opacity: 1; }
+    }
+
+    @keyframes aimHintFloat {
+      0%, 100% { transform: translateY(-4px); opacity: 0.4; }
+      50% { transform: translateY(5px); opacity: 0.9; }
+    }
+
+    @keyframes dustDrift {
+      0%, 100% { transform: translate(0, 0); opacity: 0.2; }
+      50% { transform: translate(10px, -6px); opacity: 0.72; }
+    }
+
+    /* لرزش بسیار ظریف صحنه هنگام تلاش کاربر برای عبور یا کلیک روی سپر */
+    @keyframes barrierShake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-4px); }
+      40% { transform: translateX(4px); }
+      60% { transform: translateX(-3px); }
+      80% { transform: translateX(2px); }
+    }
+
+    .anim-beam-flow {
+      stroke-dasharray: 24 44;
+      animation: beamPulseFlow 1.05s linear infinite;
+    }
+
+    .anim-beam-breath {
+      animation: beamGlowBreath 2.1s ease-in-out infinite;
+    }
+
+    .anim-shield-aura {
+      animation: shieldAuraPulse 1.8s ease-in-out infinite;
+    }
+
+    .anim-lock-led {
+      animation: lockLedBlink 1.3s ease-in-out infinite;
+    }
+
+    .anim-aim-hint {
+      animation: aimHintFloat 1.6s ease-in-out infinite;
+    }
+
+    .anim-dust-1 { animation: dustDrift 4.1s ease-in-out infinite; }
+    .anim-dust-2 { animation: dustDrift 5.2s ease-in-out infinite reverse; }
+
+    .shake-active {
+      animation: barrierShake 0.34s ease-out;
+    }
+
+    .interactive-chamber {
+      cursor: crosshair;
+      touch-action: none;
+    }
+
+    /* درخشش متن هشدار هنگام ضربه یا مسدودسازی مجدد */
+    .text-glow-crimson {
+      text-shadow: 0 0 24px rgba(255, 77, 109, 0.52);
+    }
+  </style>
+</head>
+<body class="optical-chamber-bg selection:bg-[#D90429] selection:text-white">
+
+  <!-- لایه فلش سرخ کوتاه هنگام برخورد شدید یا کلیک روی سپر حفاظتی -->
+  <div id="shield-flash-overlay" class="fixed inset-0 z-40 pointer-events-none bg-[#D90429] opacity-0 transition-opacity duration-200"></div>
+
+  <!-- بوم ذرات و جرقه‌های زنده پلاسما (همگام با مختصات SVG و باکیفیت Retina) -->
+  <canvas id="plasma-fx-canvas" class="fixed inset-0 z-20 pointer-events-none"></canvas>
+
+  <!-- اعلان شناور (Toast Notification) — بدون استفاده از alert() -->
+  <div id="status-toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 translate-y-4 transition-all duration-200 w-[92%] max-w-md">
+    <div class="px-4 py-3 rounded-2xl bg-[#001D3D]/95 border-2 border-[#FF4D6D] text-white shadow-2xl flex items-center justify-center gap-2.5 text-xs font-extrabold">
+      <span id="toast-dot" class="w-2.5 h-2.5 rounded-full bg-[#FF4D6D] animate-pulse shrink-0"></span>
+      <span id="toast-text">درخواست شما ثبت شد.</span>
+    </div>
+  </div>
+
+  <!-- قاب واحد و تمام‌صفحه (بدون هدر و فوتر) شامل ۴۰۳ محو، پیام، لیزر، سپر پلاسما و دتکتور -->
+  <main id="unified-403-frame" class="relative w-full h-[100dvh] overflow-hidden flex items-center justify-center">
+
+    <!-- متن یکپارچه درون قاب تمام‌صفحه -->
+    <div class="pointer-events-none absolute top-[6%] sm:top-[7.5%] inset-x-0 z-30 px-4 text-center flex flex-col items-center gap-2">
+      <h1 id="error-title-text" class="text-xl sm:text-3xl font-extrabold text-white drop-shadow-[0_4px_18px_rgba(0,8,20,0.95)] transition-all duration-300">
+        دسترسی به این بخش مجاز نیست
+      </h1>
+      <p id="error-desc-text" class="text-sm sm:text-base font-bold text-[#FF4D6D] text-glow-crimson drop-shadow-[0_2px_12px_rgba(0,8,20,0.95)] transition-colors duration-300">
+        عبور ممنوع! سپر حفاظتی پلاسما فعاله
+      </p>
+
+      <!-- دکمه واحد ورود به صفحه اصلی هماهنگ با پالت رنگی سایت -->
+      <div class="flex items-center justify-center mt-2">
+        <button
+          type="button"
+          onclick="goToHomePage()"
+          class="pointer-events-auto px-6 py-2.5 rounded-full bg-[#FFC300] hover:bg-[#FFD60A] text-[#000814] text-xs sm:text-sm font-extrabold shadow-[0_0_24px_rgba(255,195,0,0.35)] transition active:scale-95 flex items-center gap-2 cursor-pointer"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+          </svg>
+          <span>ورود به صفحه اصلی</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- بوم SVG سراسری آزمایشگاه (مطابق دقیق مختصات و طراحی صفحه ۴۰۴ برای یکپارچگی بصری) -->
+    <svg id="plasma-chamber-svg" viewBox="0 0 860 360" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg" class="relative z-10 w-full h-full max-w-[1600px] block select-none interactive-chamber" style="overflow: visible;" role="img" aria-label="خطای 403 — پرتو لیزر توسط سپر حفاظتی پلاسما متوقف می‌شود">
+      <defs>
+        <!-- گرادیانت بدنه فلزی آنودایز لیزر و تجهیزات -->
+        <linearGradient id="metalBodyGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="#475569" />
+          <stop offset="18%" stop-color="#1E3A5F" />
+          <stop offset="48%" stop-color="#001D3D" />
+          <stop offset="82%" stop-color="#000D1F" />
+          <stop offset="100%" stop-color="#003566" />
+        </linearGradient>
+
+        <!-- گرادیانت یراق و پایه فلزی -->
+        <linearGradient id="postSteelGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stop-color="#0F172A" />
+          <stop offset="35%" stop-color="#64748B" />
+          <stop offset="65%" stop-color="#334155" />
+          <stop offset="100%" stop-color="#0F172A" />
+        </linearGradient>
+
+        <!-- گرادیانت سطح میز اپتیک -->
+        <linearGradient id="opticalBenchGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="#002855" />
+          <stop offset="14%" stop-color="#001D3D" />
+          <stop offset="100%" stop-color="#000814" />
+        </linearGradient>
+
+        <!-- گرادیانت سطح شیشه‌ای فوتودیود دتکتور -->
+        <radialGradient id="sensorGlassGrad" cx="42%" cy="38%" r="65%">
+          <stop offset="0%" stop-color="#1B0A18" />
+          <stop offset="55%" stop-color="#08030A" />
+          <stop offset="100%" stop-color="#00040A" />
+        </radialGradient>
+
+        <!-- هاله حجمی پشت سپر پلاسما (انرژی محافظتی منطقه ممنوعه) -->
+        <linearGradient id="plasmaCurtainGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stop-color="#FF4D6D" stop-opacity="0.34" />
+          <stop offset="35%" stop-color="#D90429" stop-opacity="0.16" />
+          <stop offset="100%" stop-color="#D90429" stop-opacity="0" />
+        </linearGradient>
+
+        <!-- هاله درخشش پلاسما و لیزر -->
+        <filter id="beamOuterGlow" x="-40%" y="-40%" width="180%" height="180%">
+          <feGaussianBlur stdDeviation="5.5" result="blur" />
+          <feMerge>
+            <feMergeNode in="blur" />
+            <feMergeNode in="SourceGraphic" />
+          </feMerge>
+        </filter>
+
+        <filter id="plasmaGlow" x="-50%" y="-30%" width="200%" height="160%">
+          <feGaussianBlur stdDeviation="6.5" result="blur" />
+          <feMerge>
+            <feMergeNode in="blur" />
+            <feMergeNode in="SourceGraphic" />
+          </feMerge>
+        </filter>
+
+        <filter id="softGlow" x="-40%" y="-40%" width="180%" height="180%">
+          <feGaussianBlur stdDeviation="3.2" result="blur" />
+          <feMerge>
+            <feMergeNode in="blur" />
+            <feMergeNode in="SourceGraphic" />
+          </feMerge>
+        </filter>
+
+        <!-- محوکنندگی نرم عدد بزرگ 403 در پس‌زمینه -->
+        <filter id="bg403Blur" x="-15%" y="-20%" width="130%" height="140%">
+          <feGaussianBlur stdDeviation="2.4" />
+        </filter>
+
+        <clipPath id="sensorApertureClip">
+          <ellipse cx="666" cy="186" rx="12.5" ry="33.5" />
+        </clipPath>
+      </defs>
+
+      <!-- ۱. سطح میز اپتیک گسترده در کل عرض صفحه -->
+      <rect x="-1800" y="304" width="4460" height="900" fill="url(#opticalBenchGrad)" />
+      <line x1="-1800" y1="304" x2="2660" y2="304" stroke="#003566" stroke-width="2" />
+      <line x1="-1800" y1="306" x2="2660" y2="306" stroke="#FF4D6D" stroke-width="0.7" opacity="0.28" />
+      <g fill="#000814" stroke="#003566" stroke-width="1">
+        <ellipse cx="-164" cy="322" rx="6" ry="2.6" />
+        <ellipse cx="-88" cy="322" rx="6" ry="2.6" />
+        <ellipse cx="-12" cy="322" rx="6" ry="2.6" />
+        <ellipse cx="64" cy="322" rx="6" ry="2.6" />
+        <ellipse cx="140" cy="322" rx="6" ry="2.6" />
+        <ellipse cx="216" cy="322" rx="6" ry="2.6" />
+        <ellipse cx="292" cy="322" rx="6" ry="2.6" />
+        <ellipse cx="368" cy="322" rx="6" ry="2.6" />
+        <ellipse cx="444" cy="322" rx="6" ry="2.6" />
+        <ellipse cx="520" cy="322" rx="6" ry="2.6" />
+        <ellipse cx="596" cy="322" rx="6" ry="2.6" />
+        <ellipse cx="672" cy="322" rx="6" ry="2.6" />
+        <ellipse cx="748" cy="322" rx="6" ry="2.6" />
+        <ellipse cx="820" cy="322" rx="6" ry="2.6" />
+        <ellipse cx="896" cy="322" rx="6" ry="2.6" />
+        <ellipse cx="972" cy="322" rx="6" ry="2.6" />
+        <ellipse cx="1048" cy="322" rx="6" ry="2.6" />
+      </g>
+
+      <!-- ۲. عدد بزرگ، قرمز و محو 403 دقیقاً پشت لیزر و سپر پلاسما -->
+      <text
+        id="bg-403-watermark"
+        x="430"
+        y="258"
+        text-anchor="middle"
+        direction="ltr"
+        font-size="278"
+        font-weight="900"
+        letter-spacing="10"
+        fill="#D90429"
+        fill-opacity="0.28"
+        stroke="#FF4D6D"
+        stroke-width="2.5"
+        stroke-opacity="0.26"
+        filter="url(#bg403Blur)"
+        style="pointer-events: none; user-select: none;"
+      >403</text>
+
+      <!-- بازتاب گسترده هاله سرخ پلاسما روی میز اپتیک زیر ژنراتور سپر -->
+      <ellipse cx="466" cy="305" rx="95" ry="9" fill="#D90429" opacity="0.32" filter="url(#softGlow)" class="anim-shield-aura" />
+
+      <!-- ۳. خط راهنمای محور اپتیکی (خط‌چین ملایم تا سپر) -->
+      <line x1="140" y1="186" x2="660" y2="186" stroke="#FF4D6D" stroke-width="1" stroke-dasharray="6 8" opacity="0.22" />
+
+      <!-- ۴. کابل برق منعطف پشت لیزر -->
+      <path id="laser-power-cable" d="M 60 198 C 12 208, 12 296, -110 304" fill="none" stroke="#0F172A" stroke-width="8" stroke-linecap="round" />
+      <path id="laser-power-cable-sheen" d="M 60 198 C 12 208, 12 296, -110 304" fill="none" stroke="#334155" stroke-width="2" stroke-linecap="round" opacity="0.65" />
+
+      <!-- ۵. کابل کواکسیال BNC خروجی دتکتور -->
+      <path d="M 762 186 C 804 186, 788 304, 838 304 L 1120 304" fill="none" stroke="#0F172A" stroke-width="7" stroke-linecap="round" />
+      <path d="M 762 186 C 804 186, 788 304, 838 304 L 1120 304" fill="none" stroke="#334155" stroke-width="1.8" stroke-linecap="round" opacity="0.65" />
+
+      <!-- ۶. پایه نگه‌دارنده ثابت لیزر -->
+      <g id="laser-mount-static">
+        <ellipse cx="140" cy="305" rx="58" ry="6" fill="#000000" opacity="0.55" />
+        <rect x="92" y="286" width="96" height="18" rx="4" fill="#001D3D" stroke="#003566" stroke-width="1.8" />
+        <line x1="96" y1="288" x2="184" y2="288" stroke="#64748B" stroke-width="1" opacity="0.5" />
+        <circle cx="106" cy="295" r="3.5" fill="#334155" stroke="#000814" stroke-width="1" />
+        <circle cx="174" cy="295" r="3.5" fill="#334155" stroke="#000814" stroke-width="1" />
+        <rect x="131" y="218" width="18" height="68" fill="url(#postSteelGrad)" stroke="#0F172A" stroke-width="1" />
+        <rect x="122" y="248" width="36" height="14" rx="3" fill="#001D3D" stroke="#334155" stroke-width="1.5" />
+        <circle cx="140" cy="255" r="3" fill="#64748B" />
+        <path d="M 122 222 L 122 186 A 18 18 0 0 1 158 186 L 158 222 Z" fill="#001D3D" stroke="#475569" stroke-width="1.6" />
+      </g>
+
+      <!-- ۷. دتکتور هدف در منطقه حفاظت‌شده پشت سپر پلاسما (سمت راست) -->
+      <g id="detector-assembly" opacity="0.82">
+        <ellipse cx="708" cy="305" rx="60" ry="6" fill="#000000" opacity="0.55" />
+        <rect x="658" y="286" width="100" height="18" rx="4" fill="#001D3D" stroke="#003566" stroke-width="1.8" />
+        <line x1="662" y1="288" x2="754" y2="288" stroke="#64748B" stroke-width="1" opacity="0.45" />
+        <circle cx="672" cy="295" r="3.5" fill="#334155" stroke="#000814" stroke-width="1" />
+        <circle cx="744" cy="295" r="3.5" fill="#334155" stroke="#000814" stroke-width="1" />
+        <rect x="699" y="226" width="18" height="60" fill="url(#postSteelGrad)" stroke="#0F172A" stroke-width="1" />
+        <rect x="690" y="248" width="36" height="14" rx="3" fill="#001D3D" stroke="#334155" stroke-width="1.5" />
+        <circle cx="708" cy="255" r="3" fill="#64748B" />
+        <rect x="744" y="177" width="18" height="18" rx="2" fill="url(#postSteelGrad)" stroke="#0F172A" stroke-width="1.2" />
+        <ellipse cx="742" cy="186" rx="11" ry="42" fill="#001D3D" stroke="#003566" stroke-width="1.8" />
+        <path d="M 668 144 L 742 144 A 11 42 0 0 1 742 228 L 668 228 Z" fill="url(#metalBodyGrad)" stroke="#334155" stroke-width="1.6" />
+        <line x1="678" y1="152" x2="736" y2="152" stroke="#94A3B8" stroke-width="1.5" opacity="0.28" />
+        <path d="M 696 144 A 8 42 0 0 1 696 228" fill="none" stroke="#003566" stroke-width="2" opacity="0.85" />
+        <path d="M 718 144 A 8 42 0 0 1 718 228" fill="none" stroke="#003566" stroke-width="2" opacity="0.85" />
+        <!-- چراغ قفل سرخ روی دتکتور -->
+        <circle cx="728" cy="166" r="3.4" fill="#D90429" class="anim-lock-led" filter="url(#softGlow)" />
+        <!-- آیکون مینیمال قفل روی بدنه دتکتور -->
+        <g transform="translate(707, 188)" opacity="0.88">
+          <rect x="-8" y="-2" width="16" height="13" rx="3" fill="#000814" stroke="#FF4D6D" stroke-width="1.6" />
+          <path d="M-4.5 -2 V-6.5 a4.5 4.5 0 0 1 9 0 V-2" fill="none" stroke="#FF4D6D" stroke-width="1.6" stroke-linecap="round" />
+          <circle cx="0" cy="4.5" r="1.7" fill="#FF4D6D" />
+        </g>
+        <!-- دهانه شیشه‌ای دتکتور (خاموش / حفاظت‌شده) -->
+        <ellipse cx="668" cy="186" rx="16.5" ry="42" fill="#001D3D" stroke="#64748B" stroke-width="2" />
+        <ellipse cx="666" cy="186" rx="12.5" ry="33.5" fill="url(#sensorGlassGrad)" stroke="#D90429" stroke-width="1.2" opacity="0.85" />
+        <g clip-path="url(#sensorApertureClip)" stroke="#FF4D6D" stroke-width="0.6" opacity="0.22">
+          <line x1="654" y1="166" x2="678" y2="166" />
+          <line x1="654" y1="176" x2="678" y2="176" />
+          <line x1="654" y1="186" x2="678" y2="186" />
+          <line x1="654" y1="196" x2="678" y2="196" />
+          <line x1="654" y1="206" x2="678" y2="206" />
+        </g>
+      </g>
+
+      <!-- ۸. سپر حفاظتی پلاسما (Plasma Shield Barrier — هسته اصلی ایده ۲) -->
+      <g id="plasma-shield-group">
+        <!-- پرده حجمی سرخ شفاف در پشت قوس پلاسما -->
+        <path id="plasma-curtain-fill" d="" fill="url(#plasmaCurtainGrad)" class="anim-shield-aura" />
+
+        <!-- لایه‌های درخشش چندگانه سپر پلاسما (همگام با حرکت و تورم در نقطه برخورد) -->
+        <path id="plasma-arc-haze" d="" fill="none" stroke="#D90429" stroke-width="26" stroke-linecap="round" opacity="0.28" filter="url(#plasmaGlow)" />
+        <path id="plasma-arc-outer" d="" fill="none" stroke="#D90429" stroke-width="11" stroke-linecap="round" opacity="0.72" filter="url(#plasmaGlow)" />
+        <path id="plasma-arc-mid" d="" fill="none" stroke="#FF4D6D" stroke-width="5.2" stroke-linecap="round" filter="url(#softGlow)" />
+        <path id="plasma-arc-core" d="" fill="none" stroke="#FFE5EC" stroke-width="1.9" stroke-linecap="round" opacity="0.95" />
+
+        <!-- رشته‌های موج الکتریکی و صاعقه‌های سطح سپر (به‌صورت زنده در JS تولید می‌شوند) -->
+        <path id="plasma-electric-arc-1" d="" fill="none" stroke="#FF4D6D" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" opacity="0.9" filter="url(#softGlow)" />
+        <path id="plasma-electric-arc-2" d="" fill="none" stroke="#FFD60A" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.78" />
+        <path id="plasma-electric-arc-3" d="" fill="none" stroke="#FFFFFF" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round" opacity="0.7" />
+
+        <!-- امواج شوک دایره‌ای در لحظه ضربه یا کلیک روی سپر -->
+        <g id="shield-shockwaves"></g>
+
+        <!-- گنبد / درپوش الکترومغناطیسی بالا (پروژکتور فوقانی سپر) -->
+        <g transform="translate(466, 68)">
+          <ellipse cx="0" cy="4" rx="28" ry="6" fill="#FF4D6D" opacity="0.32" filter="url(#softGlow)" />
+          <path d="M -30 -4 C -28 -16, 28 -16, 30 -4 L 24 6 L -24 6 Z" fill="url(#metalBodyGrad)" stroke="#64748B" stroke-width="1.5" />
+          <rect x="-18" y="2" width="36" height="5" rx="2.5" fill="#D90429" filter="url(#softGlow)" />
+          <line x1="-12" y1="4.5" x2="12" y2="4.5" stroke="#FFFFFF" stroke-width="1.4" opacity="0.85" />
+          <circle cx="0" cy="-7" r="2.2" fill="#FF4D6D" class="anim-lock-led" />
+        </g>
+
+        <!-- مولد سنگین سپر پلاسما مستقر روی میز اپتیک -->
+        <g transform="translate(466, 304)">
+          <ellipse cx="0" cy="2" rx="46" ry="5" fill="#000000" opacity="0.65" />
+          <rect x="-38" y="-14" width="76" height="14" rx="4" fill="#001D3D" stroke="#003566" stroke-width="1.8" />
+          <!-- نوارهای هشداری ظریف -->
+          <path d="M -28 -14 L -22 -14 L -26 0 L -32 0 Z M -16 -14 L -10 -14 L -14 0 L -20 0 Z M 10 -14 L 16 -14 L 12 0 L 6 0 Z M 22 -14 L 28 -14 L 24 0 L 18 0 Z" fill="#D90429" opacity="0.68" />
+          <!-- کلاهک تابش پلاسما -->
+          <path d="M -30 -14 L -22 -24 L 22 -24 L 30 -14 Z" fill="url(#metalBodyGrad)" stroke="#64748B" stroke-width="1.6" />
+          <rect x="-20" y="-27" width="40" height="6" rx="3" fill="#FF4D6D" filter="url(#softGlow)" />
+          <line x1="-14" y1="-24" x2="14" y2="-24" stroke="#FFFFFF" stroke-width="1.4" opacity="0.9" />
+          <ellipse cx="0" cy="-27" rx="28" ry="6" fill="#FF4D6D" opacity="0.38" filter="url(#softGlow)" />
+        </g>
+      </g>
+
+      <!-- ۹. پرتو لیزر ورودی (از نازل تا نقطه برخورد با سطح متورم سپر پلاسما) -->
+      <g id="incoming-laser-beam">
+        <line id="in-beam-haze" x1="224" y1="186" x2="440" y2="186" stroke="#FFC300" stroke-width="24" stroke-linecap="round" opacity="0.16" filter="url(#beamOuterGlow)" />
+        <line id="in-beam-halo" x1="224" y1="186" x2="440" y2="186" stroke="#FFD60A" stroke-width="10" stroke-linecap="round" class="anim-beam-breath" filter="url(#beamOuterGlow)" />
+        <line id="in-beam-body" x1="224" y1="186" x2="440" y2="186" stroke="#FFD60A" stroke-width="4.2" stroke-linecap="round" />
+        <line id="in-beam-core" x1="224" y1="186" x2="440" y2="186" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round" />
+        <line id="in-beam-pulse" x1="224" y1="186" x2="440" y2="186" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" opacity="0.7" class="anim-beam-flow" />
+      </g>
+
+      <!-- ذرات غبار نوری معلق در محفظه -->
+      <circle cx="290" cy="155" r="1.4" fill="#FFD60A" class="anim-dust-1" />
+      <circle cx="370" cy="215" r="1.6" fill="#FF4D6D" class="anim-dust-2" />
+      <circle cx="340" cy="128" r="1.2" fill="#FFFFFF" class="anim-dust-1" />
+
+      <!-- ۱۱. نقطه داغ و درخشان برخورد لیزر با دیواره پلاسما -->
+      <g id="plasma-impact-hotspot" transform="translate(441, 162)">
+        <circle id="impact-halo-outer" r="24" fill="#D90429" opacity="0.52" filter="url(#plasmaGlow)" />
+        <circle id="impact-halo-mid" r="13" fill="#FF4D6D" opacity="0.88" filter="url(#softGlow)" />
+        <circle r="7.5" fill="#FFD60A" opacity="0.96" />
+        <circle r="3.6" fill="#FFFFFF" />
+      </g>
+
+      <!-- ۱۲. گروه چرخان سر لیزر (محور چرخش: 140, 186) -->
+      <g id="laser-head-group" transform="translate(140, 186) rotate(-4.5)">
+        <rect x="-82" y="-6" width="12" height="12" rx="3" fill="#0F172A" stroke="#334155" stroke-width="1.2" />
+        <rect x="-72" y="-22" width="12" height="44" rx="4" fill="#001D3D" stroke="#334155" stroke-width="1.6" />
+
+        <g fill="#002855" stroke="#475569" stroke-width="0.9">
+          <rect x="-60" y="-26" width="5" height="52" rx="1.5" />
+          <rect x="-52" y="-26" width="5" height="52" rx="1.5" />
+          <rect x="-44" y="-26" width="5" height="52" rx="1.5" />
+          <rect x="-36" y="-26" width="5" height="52" rx="1.5" />
+          <rect x="-28" y="-26" width="5" height="52" rx="1.5" />
+        </g>
+
+        <rect x="-22" y="-24" width="68" height="48" rx="3" fill="url(#metalBodyGrad)" stroke="#475569" stroke-width="1.6" />
+        <line x1="-18" y1="-17" x2="42" y2="-17" stroke="#94A3B8" stroke-width="1.8" opacity="0.35" />
+        <rect x="26" y="-23" width="6" height="46" fill="#FFD60A" opacity="0.92" />
+        <g transform="translate(8, -2)">
+          <polygon points="0,-7.5 7,5.5 -7,5.5" fill="#000814" stroke="#FFD60A" stroke-width="1.2" stroke-linejoin="round" />
+          <circle cx="0" cy="1.8" r="1.4" fill="#FFD60A" />
+        </g>
+
+        <circle cx="-10" cy="-12" r="2.6" fill="#10B981" filter="url(#softGlow)" />
+
+        <rect x="46" y="-18" width="22" height="36" rx="2" fill="url(#metalBodyGrad)" stroke="#475569" stroke-width="1.5" />
+        <rect x="52" y="-19" width="7" height="38" rx="1" fill="#001D3D" stroke="#64748B" stroke-width="1" />
+        <rect x="68" y="-13" width="16" height="26" rx="2" fill="#0F172A" stroke="#64748B" stroke-width="1.4" />
+        <ellipse cx="84" cy="0" rx="3.2" ry="8.5" fill="#FFD60A" filter="url(#softGlow)" />
+        <ellipse cx="84" cy="0" rx="1.6" ry="4.5" fill="#FFFFFF" />
+      </g>
+
+      <!-- ۱۳. پیچ محور چرخش لیزر -->
+      <g transform="translate(140, 186)">
+        <circle r="7.5" fill="#001D3D" stroke="#64748B" stroke-width="1.6" />
+        <circle r="3.5" fill="#334155" stroke="#000814" stroke-width="0.9" />
+      </g>
+
+      <!-- فلش راهنمای ملایم برای بالا و پایین کردن پرتو روی سپر (بعد از اولین حرکت محو می‌شود) -->
+      <g id="laser-aim-hint" class="anim-aim-hint" style="transition: opacity 0.3s ease;">
+        <path d="M 332 142 L 332 198 M 326 149 L 332 141 L 338 149 M 326 191 L 332 199 L 338 191" fill="none" stroke="#FF4D6D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+      </g>
+    </svg>
+  </main>
+
+  <script>
+    // =========================================================================
+    // تنظیمات اصلی صفحه و هندسه فیزیکی لیزر و سپر پلاسما در viewBox="0 0 860 360"
+    // =========================================================================
+    const HOME_URL = '/';
+    const ENABLE_LIVE_HOME_REDIRECT = false; // اگر می‌خواهید دکمه مستقیم به صفحه اصلی (/) برود، روی true قرار دهید
+
+    const PIVOT_X = 140;
+    const PIVOT_Y = 186;
+    const NOZZLE_OFFSET = 84;
+    const BENCH_Y = 304;
+
+    // سپر پلاسما یک قوس دایره‌ای محدب رو به لیزر است تا قانون بازتاب (θi = θr) واقعی اجرا شود
+    const SHIELD_CENTER_X = 720;
+    const SHIELD_CENTER_Y = 186;
+    const SHIELD_RADIUS = 280;
+    const SHIELD_TOP_Y = 72;
+    const SHIELD_BOTTOM_Y = 300;
+    const SHIELD_SEGMENTS = 38;
+
+    const MIN_ANGLE_DEG = -17;
+    const MAX_ANGLE_DEG = 15;
+
+    let targetAngleDeg = -4.5;
+    let currentAngleDeg = -4.5;
+    let hasUserMoved = false;
+    let lastHitY = 162;
+    let shockIntensity = 0; // شدت موج شوک و تورم سپر هنگام برخورد شدید یا کلیک
+    let blockedAttempts = 0;
+
+    // آرایه ذرات جرقه پلاسما و حلقه‌های شوک در بوم Canvas
+    const sparks = [];
+    const shockRings = [];
+
+    const svgEl = document.getElementById('plasma-chamber-svg');
+    const fxCanvas = document.getElementById('plasma-fx-canvas');
+    const fxCtx = fxCanvas.getContext('2d');
+
+    let viewportW = window.innerWidth;
+    let viewportH = window.innerHeight;
+    let lastFrameTime = performance.now();
+    let lastTextResetTimer = null;
+
+    // =========================================================================
+    // ابزارهای ریاضی تبدیل مختصات SVG به صفحه نمایش و محاسبه برخورد/بازتاب واقعی
+    // =========================================================================
+    function resizeCanvas() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      viewportW = window.innerWidth;
+      viewportH = window.innerHeight;
+      fxCanvas.width = Math.floor(viewportW * dpr);
+      fxCanvas.height = Math.floor(viewportH * dpr);
+      fxCanvas.style.width = `${viewportW}px`;
+      fxCanvas.style.height = `${viewportH}px`;
+      fxCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function svgToScreen(sx, sy) {
+      try {
+        const pt = svgEl.createSVGPoint();
+        pt.x = sx;
+        pt.y = sy;
+        const ctm = svgEl.getScreenCTM();
+        if (!ctm) return { x: 0, y: 0 };
+        const res = pt.matrixTransform(ctm);
+        return { x: res.x, y: res.y };
+      } catch (err) {
+        return { x: 0, y: 0 };
+      }
+    }
+
+    /**
+     * محاسبه جابه‌جایی/تورم محلی سپر در یک ارتفاع مشخص (برای حس کشسان میدان پلاسما)
+     */
+    function computeShieldBulge(y, hitY, timeSec) {
+      const u = Math.max(0, Math.min(1, (y - SHIELD_TOP_Y) / (SHIELD_BOTTOM_Y - SHIELD_TOP_Y)));
+      // فیکس کردن دو سر سپر درون الکترودهای بالا و پایین
+      const pin = Math.sin(Math.PI * u);
+      const dist = Math.abs(y - hitY);
+
+      // تورم گوسی موضعی در نقطه اصابت لیزر (کمی به راست فشار می‌خورد)
+      const indent = Math.exp(-(dist * dist) / (2 * 26 * 26)) * (7.5 + shockIntensity * 12);
+
+      // موج نوسانی پخش‌شده از محل برخورد در طول سپر
+      const wave = Math.sin(dist * 0.2 - timeSec * 19) * Math.exp(-dist / 78) * (2.2 + shockIntensity * 7.5);
+
+      // لرزش زمینه طبیعی پلاسمای محصور
+      const ambient = Math.sin(y * 0.055 + timeSec * 4.5) * 1.3;
+
+      return pin * (indent + wave + ambient);
+    }
+
+    /**
+     * محاسبه نقطه برخورد پرتو با دیواره سپر پلاسما و بردار نرمال خارجی سطح
+     */
+    function computeRayShieldPhysics(angleDeg, timeSec) {
+      const rad = (angleDeg * Math.PI) / 180;
+      const dx = Math.cos(rad);
+      const dy = Math.sin(rad);
+
+      const nozzleX = PIVOT_X + NOZZLE_OFFSET * dx;
+      const nozzleY = PIVOT_Y + NOZZLE_OFFSET * dy;
+
+      // حل معادله درجه دوم برخورد خط با دایره سپر
+      const ocX = PIVOT_X - SHIELD_CENTER_X;
+      const ocY = PIVOT_Y - SHIELD_CENTER_Y;
+      const b = ocX * dx + ocY * dy;
+      const c = ocX * ocX + ocY * ocY - SHIELD_RADIUS * SHIELD_RADIUS;
+      const disc = Math.max(0, b * b - c);
+      const tHit = -b - Math.sqrt(disc);
+
+      const baseHitX = PIVOT_X + tHit * dx;
+      const baseHitY = PIVOT_Y + tHit * dy;
+
+      // هماهنگ کردن نوک پرتو دقیقاً با سطح متورم سپر در همان لحظه
+      const bulgeAtHit = computeShieldBulge(baseHitY, baseHitY, timeSec);
+      const hitX = baseHitX + bulgeAtHit;
+      const hitY = baseHitY;
+
+      // بردار نرمال خارجی دایره رو به لیزر برای جهت‌دهی جرقه‌ها
+      let nx = baseHitX - SHIELD_CENTER_X;
+      let ny = baseHitY - SHIELD_CENTER_Y;
+      const nLen = Math.hypot(nx, ny) || 1;
+      nx /= nLen;
+      ny /= nLen;
+
+      return {
+        rad, nozzleX, nozzleY,
+        hitX, hitY,
+        nx, ny
+      };
+    }
+
+    // =========================================================================
+    // تولید مسیرهای SVG سپر پلاسما، رشته‌های صاعقه و پرده حجمی پشت سپر
+    // =========================================================================
+    function updatePlasmaShieldPaths(hitY, timeSec) {
+      let arcD = '';
+      let curtainD = '';
+      const arcPoints = [];
+
+      for (let i = 0; i <= SHIELD_SEGMENTS; i++) {
+        const u = i / SHIELD_SEGMENTS;
+        const y = SHIELD_TOP_Y + u * (SHIELD_BOTTOM_Y - SHIELD_TOP_Y);
+        const dy = y - SHIELD_CENTER_Y;
+        const baseX = SHIELD_CENTER_X - Math.sqrt(Math.max(0, SHIELD_RADIUS * SHIELD_RADIUS - dy * dy));
+        const x = baseX + computeShieldBulge(y, hitY, timeSec);
+        arcPoints.push({ x, y });
+        arcD += (i === 0 ? `M ${x.toFixed(1)} ${y.toFixed(1)}` : ` L ${x.toFixed(1)} ${y.toFixed(1)}`);
+      }
+
+      // ساخت محدوده پرده شفاف پشت سپر پلاسما
+      curtainD = `${arcD} L 635 ${SHIELD_BOTTOM_Y} L 635 ${SHIELD_TOP_Y} Z`;
+
+      const pathIds = ['plasma-arc-haze', 'plasma-arc-outer', 'plasma-arc-mid', 'plasma-arc-core'];
+      pathIds.forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.setAttribute('d', arcD);
+      });
+      const curtainEl = document.getElementById('plasma-curtain-fill');
+      if (curtainEl) curtainEl.setAttribute('d', curtainD);
+
+      // ساخت ۳ رشته الکتریکی زنده که روی سپر می‌دوند و نزدیک نقطه برخورد شدیدتر می‌شوند
+      const buildElectricArc = (ampBase, freq, seed) => {
+        let d = '';
+        for (let i = 0; i < arcPoints.length; i++) {
+          const p = arcPoints[i];
+          const u = i / SHIELD_SEGMENTS;
+          const pin = Math.sin(Math.PI * u);
+          const nearHit = Math.exp(-Math.pow((p.y - hitY) / 42, 2));
+          const jitterAmp = pin * (ampBase + nearHit * (6.5 + shockIntensity * 9));
+          const wave = Math.sin(timeSec * freq + i * 1.9 + seed) * Math.cos(i * 0.7 - timeSec * 7 + seed);
+          const jx = p.x + wave * jitterAmp + (Math.random() - 0.5) * jitterAmp * 0.75;
+          d += (i === 0 ? `M ${jx.toFixed(1)} ${p.y.toFixed(1)}` : ` L ${jx.toFixed(1)} ${p.y.toFixed(1)}`);
+        }
+        return d;
+      };
+
+      const e1 = document.getElementById('plasma-electric-arc-1');
+      const e2 = document.getElementById('plasma-electric-arc-2');
+      const e3 = document.getElementById('plasma-electric-arc-3');
+      if (e1) e1.setAttribute('d', buildElectricArc(2.8, 22, 0.5));
+      if (e2) e2.setAttribute('d', buildElectricArc(2.2, 29, 2.3));
+      if (e3) e3.setAttribute('d', buildElectricArc(1.3, 38, 4.7));
+    }
+
+    // =========================================================================
+    // سیستم جرقه‌ها، ذرات پلاسما و حلقه‌های شوک در بوم Canvas (Additive Glow)
+    // =========================================================================
+    function spawnImpactSparks(hitX, hitY, nx, ny, count, speedMult = 1) {
+      const origin = svgToScreen(hitX, hitY);
+      const scalePt = svgToScreen(hitX + 10, hitY);
+      const pxScale = Math.max(0.45, Math.abs(scalePt.x - origin.x) / 10);
+
+      for (let i = 0; i < count; i++) {
+        if (sparks.length > 220) sparks.shift();
+
+        // پخش جرقه‌ها در مخروط رو به بیرون از دیواره سپر پلاسما
+        const baseAngle = Math.atan2(ny, nx);
+        const spread = (Math.random() - 0.5) * 1.9;
+        const speed = (120 + Math.random() * 290) * pxScale * speedMult;
+
+        const colorPick = Math.random();
+        const color = colorPick < 0.38 ? '#FFFFFF' : (colorPick < 0.72 ? '#FFD60A' : '#FF4D6D');
+
+        sparks.push({
+          x: origin.x,
+          y: origin.y,
+          vx: Math.cos(baseAngle + spread) * speed,
+          vy: Math.sin(baseAngle + spread) * speed,
+          life: 0.28 + Math.random() * 0.45,
+          maxLife: 0.73,
+          size: (1.4 + Math.random() * 2.2) * Math.max(0.75, pxScale * 0.8),
+          color
+        });
+      }
+    }
+
+    function spawnAmbientEmber(timeSec) {
+      if (Math.random() > 0.32 || sparks.length > 220) return;
+      const u = Math.random();
+      const y = SHIELD_TOP_Y + u * (SHIELD_BOTTOM_Y - SHIELD_TOP_Y);
+      const dy = y - SHIELD_CENTER_Y;
+      const baseX = SHIELD_CENTER_X - Math.sqrt(Math.max(0, SHIELD_RADIUS * SHIELD_RADIUS - dy * dy));
+      const x = baseX + computeShieldBulge(y, lastHitY, timeSec);
+      const pt = svgToScreen(x, y);
+
+      sparks.push({
+        x: pt.x + (Math.random() - 0.5) * 8,
+        y: pt.y,
+        vx: (Math.random() - 0.65) * 28,
+        vy: -35 - Math.random() * 55,
+        life: 0.45 + Math.random() * 0.55,
+        maxLife: 1,
+        size: 1.5 + Math.random() * 1.4,
+        color: Math.random() < 0.5 ? '#FF4D6D' : '#FFD60A'
+      });
+    }
+
+    function spawnShockRing(hitX, hitY, strength = 1) {
+      const origin = svgToScreen(hitX, hitY);
+      shockRings.push({
+        x: origin.x,
+        y: origin.y,
+        radius: 8,
+        maxRadius: (75 + strength * 55),
+        alpha: 0.9,
+        color: strength > 1.2 ? '#FF4D6D' : '#FFD60A'
+      });
+    }
+
+    function updateAndDrawFxCanvas(dt) {
+      fxCtx.clearRect(0, 0, viewportW, viewportH);
+
+      // ارتفاع واقعی سطح میز اپتیک روی صفحه برای برخورد و پرش جرقه‌ها
+      const benchScreenY = svgToScreen(430, BENCH_Y).y;
+
+      fxCtx.save();
+      fxCtx.globalCompositeOperation = 'lighter';
+
+      // رسم حلقه‌های موج شوک
+      for (let i = shockRings.length - 1; i >= 0; i--) {
+        const ring = shockRings[i];
+        ring.radius += dt * 210;
+        ring.alpha = Math.max(0, 1 - ring.radius / ring.maxRadius);
+
+        if (ring.alpha <= 0.01) {
+          shockRings.splice(i, 1);
+          continue;
+        }
+
+        fxCtx.beginPath();
+        fxCtx.arc(ring.x, ring.y, ring.radius, 0, Math.PI * 2);
+        fxCtx.strokeStyle = ring.color;
+        fxCtx.globalAlpha = ring.alpha * 0.65;
+        fxCtx.lineWidth = 2.4 * ring.alpha + 0.8;
+        fxCtx.stroke();
+      }
+
+      // رسم و به‌روزرسانی جرقه‌های درخشان پلاسما
+      for (let i = sparks.length - 1; i >= 0; i--) {
+        const s = sparks[i];
+        s.life -= dt;
+        if (s.life <= 0) {
+          sparks.splice(i, 1);
+          continue;
+        }
+
+        s.vy += 420 * dt; // جاذبه ملایم برای سقوط قوسی جرقه‌ها
+        s.x += s.vx * dt;
+        s.y += s.vy * dt;
+
+        // جهش جرقه‌ها از روی سطح میز اپتیک
+        if (s.y >= benchScreenY && s.vy > 0) {
+          s.y = benchScreenY;
+          s.vy *= -0.45;
+          s.vx *= 0.72;
+        }
+
+        const alpha = Math.max(0, Math.min(1, s.life / (s.maxLife * 0.7)));
+        fxCtx.globalAlpha = alpha;
+        fxCtx.strokeStyle = s.color;
+        fxCtx.lineWidth = s.size;
+        fxCtx.lineCap = 'round';
+
+        fxCtx.beginPath();
+        fxCtx.moveTo(s.x, s.y);
+        fxCtx.lineTo(s.x - s.vx * 0.022, s.y - s.vy * 0.022);
+        fxCtx.stroke();
+
+        fxCtx.fillStyle = s.color;
+        fxCtx.beginPath();
+        fxCtx.arc(s.x, s.y, s.size * 0.65, 0, Math.PI * 2);
+        fxCtx.fill();
+      }
+
+      fxCtx.restore();
+    }
+
+    // =========================================================================
+    // حلقه اصلی انیمیشن و به‌روزرسانی فیزیک لیزر + سپر پلاسما
+    // =========================================================================
+    function animationTick(now) {
+      const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameTime) / 1000));
+      lastFrameTime = now;
+      const timeSec = now / 1000;
+
+      // درون‌یابی نرم زاویه چرخش لیزر (سرعت پاسخ‌دهی بالا و بدون پرش)
+      const prevAngle = currentAngleDeg;
+      currentAngleDeg += (targetAngleDeg - currentAngleDeg) * Math.min(1, dt * 11);
+      const angularVelocity = Math.abs(currentAngleDeg - prevAngle) / dt;
+
+      // کاهش تدریجی شدت موج شوک ضربه
+      shockIntensity = Math.max(0, shockIntensity - dt * 2.2);
+
+      // محاسبه برخورد و بازتاب واقعی لیزر روی سپر
+      const phys = computeRayShieldPhysics(currentAngleDeg, timeSec);
+      const hitDeltaY = Math.abs(phys.hitY - lastHitY);
+      lastHitY = phys.hitY;
+
+      // ۱. چرخش سر لیزر و کابل پشت آن
+      const headGroup = document.getElementById('laser-head-group');
+      if (headGroup) {
+        headGroup.setAttribute('transform', `translate(${PIVOT_X}, ${PIVOT_Y}) rotate(${currentAngleDeg.toFixed(2)})`);
+      }
+
+      const cableStartX = (PIVOT_X + (-82) * Math.cos(phys.rad)).toFixed(1);
+      const cableStartY = (PIVOT_Y + (-82) * Math.sin(phys.rad)).toFixed(1);
+      const ctrl1X = (parseFloat(cableStartX) - 42).toFixed(1);
+      const ctrl1Y = (parseFloat(cableStartY) + 12).toFixed(1);
+      const dCable = `M ${cableStartX} ${cableStartY} C ${ctrl1X} ${ctrl1Y}, 18 298, -110 304`;
+      document.getElementById('laser-power-cable')?.setAttribute('d', dCable);
+      document.getElementById('laser-power-cable-sheen')?.setAttribute('d', dCable);
+
+      // ۲. به‌روزرسانی پرتو ورودی لیزر (نازل تا نقطه اصابت به سپر پلاسما)
+      ['in-beam-haze', 'in-beam-halo', 'in-beam-body', 'in-beam-core', 'in-beam-pulse'].forEach(id => {
+        const line = document.getElementById(id);
+        if (!line) return;
+        line.setAttribute('x1', phys.nozzleX.toFixed(1));
+        line.setAttribute('y1', phys.nozzleY.toFixed(1));
+        line.setAttribute('x2', phys.hitX.toFixed(1));
+        line.setAttribute('y2', phys.hitY.toFixed(1));
+      });
+
+      // ۳. به‌روزرسانی نقطه درخشان برخورد روی سپر پلاسما
+      const hotspot = document.getElementById('plasma-impact-hotspot');
+      if (hotspot) {
+        hotspot.setAttribute('transform', `translate(${phys.hitX.toFixed(1)}, ${phys.hitY.toFixed(1)})`);
+        const outerR = 22 + Math.sin(timeSec * 16) * 2.5 + shockIntensity * 14;
+        const midR = 12 + Math.cos(timeSec * 20) * 1.4 + shockIntensity * 7;
+        document.getElementById('impact-halo-outer')?.setAttribute('r', outerR.toFixed(1));
+        document.getElementById('impact-halo-mid')?.setAttribute('r', midR.toFixed(1));
+      }
+
+      // ۴. ترسیم قوس متورم و صاعقه‌های سپر پلاسما
+      updatePlasmaShieldPaths(phys.hitY, timeSec);
+
+      // ۵. تولید پیوسته جرقه‌های ریز هنگام حرکت لیزر یا برخورد مداوم به سپر
+      if (Math.random() < 0.65 || angularVelocity > 4) {
+        const sparkCount = angularVelocity > 12 || hitDeltaY > 2.5 ? 4 : 1;
+        spawnImpactSparks(phys.hitX, phys.hitY, phys.nx, phys.ny, sparkCount, 0.9 + Math.min(0.8, shockIntensity));
+      }
+      spawnAmbientEmber(timeSec);
+
+      // ۷. رندر بوم جرقه‌ها و حلقه‌های شوک
+      updateAndDrawFxCanvas(dt);
+
+      requestAnimationFrame(animationTick);
+    }
+
+    // =========================================================================
+    // تعامل کاربر: دنبال کردن موس، لمس موبایل، کیبورد و واکنش ضربه به سپر
+    // =========================================================================
+    function markUserMoved() {
+      if (!hasUserMoved) {
+        hasUserMoved = true;
+        const hint = document.getElementById('laser-aim-hint');
+        if (hint) hint.style.opacity = '0';
+      }
+    }
+
+    function aimAtClientPoint(clientX, clientY) {
+      try {
+        const pt = svgEl.createSVGPoint();
+        pt.x = clientX;
+        pt.y = clientY;
+        const ctm = svgEl.getScreenCTM();
+        if (!ctm) return;
+        const svgPt = pt.matrixTransform(ctm.inverse());
+
+        const dx = Math.max(40, svgPt.x - PIVOT_X);
+        const dy = svgPt.y - PIVOT_Y;
+        const deg = (Math.atan2(dy, dx) * 180) / Math.PI;
+        targetAngleDeg = Math.min(MAX_ANGLE_DEG, Math.max(MIN_ANGLE_DEG, deg));
+        markUserMoved();
+      } catch (err) {
+        // جلوگیری از خطا در صورت آماده نبودن CTM
+      }
+    }
+
+    /**
+     * واکنش نمایشی سپر پلاسما هنگام کلیک کاربر (تلاش ناموفق برای عبور از سپر!)
+     */
+    function triggerShieldBlockPulse() {
+      blockedAttempts += 1;
+      shockIntensity = 1.0;
+
+      const phys = computeRayShieldPhysics(currentAngleDeg, performance.now() / 1000);
+      spawnShockRing(phys.hitX, phys.hitY, 1.5);
+      spawnImpactSparks(phys.hitX, phys.hitY, phys.nx, phys.ny, 20, 1.35);
+
+      const frame = document.getElementById('unified-403-frame');
+      if (frame) {
+        frame.classList.remove('shake-active');
+        void frame.offsetWidth;
+        frame.classList.add('shake-active');
+      }
+
+      const flash = document.getElementById('shield-flash-overlay');
+      if (flash) {
+        flash.style.opacity = '0.22';
+        setTimeout(() => { flash.style.opacity = '0'; }, 120);
+      }
+
+      const desc = document.getElementById('error-desc-text');
+      if (desc) {
+        desc.textContent = blockedAttempts >= 3
+          ? 'هیچ پرتویی رد نمیشه! دسترسی به این بخش مسدوده'
+          : 'عبور مسدود شد! سپر پلاسما پرتو رو متوقف کرد';
+      }
+
+      if (lastTextResetTimer) clearTimeout(lastTextResetTimer);
+      lastTextResetTimer = setTimeout(() => {
+        if (desc) desc.textContent = 'عبور ممنوع! سپر حفاظتی پلاسما فعاله';
+      }, 2400);
+    }
+
+    function bindChamberInteractions() {
+      // دنبال کردن روان موس در سراسر صحنه
+      window.addEventListener('mousemove', (e) => {
+        aimAtClientPoint(e.clientX, e.clientY);
+      }, { passive: true });
+
+      // کلیک روی صحنه باعث موج ضربه پلاسما و نمایش رد دسترسی می‌شود
+      svgEl.addEventListener('mousedown', (e) => {
+        aimAtClientPoint(e.clientX, e.clientY);
+        triggerShieldBlockPulse();
+      });
+
+      // پشتیبانی کامل از لمس در موبایل و تبلت
+      svgEl.addEventListener('touchstart', (e) => {
+        if (!e.touches || !e.touches[0]) return;
+        e.preventDefault();
+        aimAtClientPoint(e.touches[0].clientX, e.touches[0].clientY);
+        triggerShieldBlockPulse();
+      }, { passive: false });
+
+      svgEl.addEventListener('touchmove', (e) => {
+        if (!e.touches || !e.touches[0]) return;
+        e.preventDefault();
+        aimAtClientPoint(e.touches[0].clientX, e.touches[0].clientY);
+      }, { passive: false });
+
+      // تنظیم دقیق زاویه با کلیدهای جهت‌نمای بالا و پایین
+      window.addEventListener('keydown', (e) => {
+        const activeTag = document.activeElement ? document.activeElement.tagName : '';
+        if (activeTag === 'INPUT' || activeTag === 'TEXTAREA') return;
+
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          markUserMoved();
+          targetAngleDeg = Math.min(MAX_ANGLE_DEG, targetAngleDeg + 1.4);
+        } else if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          markUserMoved();
+          targetAngleDeg = Math.max(MIN_ANGLE_DEG, targetAngleDeg - 1.4);
+        } else if (e.key === ' ') {
+          e.preventDefault();
+          triggerShieldBlockPulse();
+        }
+      });
+    }
+
+    // =========================================================================
+    // توابع دکمه ورود به صفحه اصلی و اعلان Toast
+    // =========================================================================
+    let toastTimer = null;
+    function showToast(msg, isSuccess = false) {
+      const toast = document.getElementById('status-toast');
+      const text = document.getElementById('toast-text');
+      const dot = document.getElementById('toast-dot');
+      if (!toast || !text || !dot) return;
+
+      text.textContent = msg;
+      dot.className = isSuccess
+        ? 'w-2.5 h-2.5 rounded-full bg-[#10B981] animate-pulse shrink-0'
+        : 'w-2.5 h-2.5 rounded-full bg-[#FF4D6D] animate-pulse shrink-0';
+
+      toast.firstElementChild.style.borderColor = isSuccess ? '#10B981' : '#FF4D6D';
+      toast.classList.remove('opacity-0', 'translate-y-4');
+      toast.classList.add('opacity-100', 'translate-y-0');
+
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.remove('opacity-100', 'translate-y-0');
+        toast.classList.add('opacity-0', 'translate-y-4');
+      }, 2800);
+    }
+
+    /**
+     * هدایت کاربر به صفحه اصلی سایت (یا نمایش پیام شبیه‌سازی در پیش‌نمایش)
+     */
+    function goToHomePage() {
+      if (ENABLE_LIVE_HOME_REDIRECT) {
+        window.location.href = HOME_URL;
+        return;
+      }
+      showToast('در حال انتقال به صفحه اصلی سایت (/)...', true);
+    }
+
+    // راه‌اندازی حلقه رندر و رویدادها پس از بارگذاری کامل صفحه
+    window.onload = function () {
+      resizeCanvas();
+      window.addEventListener('resize', resizeCanvas);
+      bindChamberInteractions();
+      lastFrameTime = performance.now();
+      requestAnimationFrame(animationTick);
+    };
+  </script>
+</body>
+</html>

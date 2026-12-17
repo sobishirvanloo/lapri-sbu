@@ -5,8 +5,8 @@ from django.db import models
 
 class Ticket(models.Model):
     class Category(models.TextChoices):
-        TECHNICAL = "technical", "فنی و گزارش باگ سایت"
-        EXECUTIVE = "executive", "غیرفنی و اجرایی"
+        TECHNICAL = "technical", "فنی"
+        EXECUTIVE = "executive", "پیام به پشتیبانی"
 
     class Status(models.TextChoices):
         OPEN = "open", "باز"

@@ -27,4 +27,13 @@ conference.{$DOMAIN} {
 	handle {
 		reverse_proxy conference:8000
 	}
+
+	handle_errors {
+		root * /srv/conference-root/errors
+		@custom_error file /{err.status_code}.html
+		handle @custom_error {
+			rewrite * /{err.status_code}.html
+			file_server
+		}
+	}
 }

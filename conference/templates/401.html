@@ -1,0 +1,1468 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>خطای 401 — ورود به حساب کاربری | پژوهشکده لیزر و پلاسما</title>
+  <!-- بارگذاری Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- فونت فارسی وزیرمتن هماهنگ با صفحات قبلی پژوهشکده -->
+  <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet" type="text/css" />
+
+  <style>
+    :root {
+      /* پالت رنگی ثابت پژوهشکده لیزر و پلاسما */
+      --bg-deep: #000814;
+      --bg-surface: #001D3D;
+      --bg-elevated: #003566;
+      --auth-amber: #FFC300;
+      --auth-gold: #FFD60A;
+      --alert-crimson: #D90429;
+      --alert-ruby: #FF4D6D;
+      --status-emerald: #10B981;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: 'Vazirmatn', sans-serif;
+      background-color: var(--bg-deep);
+      color: #f8fafc;
+      margin: 0;
+      padding: 0;
+      height: 100dvh;
+      width: 100%;
+      overflow: hidden;
+    }
+
+    .mono-code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      direction: ltr;
+    }
+
+    /* الگوی شبکه میز اپتیک هماهنگ با صفحات 404 و 403 همراه با هاله طلایی/کهربایی */
+    .optical-chamber-bg {
+      background-color: #000814;
+      background-image:
+        radial-gradient(circle at 50% 52%, rgba(255, 195, 0, 0.14) 0%, rgba(0, 53, 102, 0.25) 38%, rgba(0, 8, 20, 0.98) 72%),
+        radial-gradient(rgba(0, 53, 102, 0.55) 1.2px, transparent 1.2px);
+      background-size: 100% 100%, 28px 28px;
+    }
+
+    /* گذار نرم رنگ عدد بزرگ و محو 401 در پس‌زمینه */
+    #bg-401-watermark {
+      transition: fill 0.45s ease, fill-opacity 0.45s ease, stroke 0.45s ease, stroke-opacity 0.45s ease;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    /* انیمیشن جریان پالس انرژی روی پرتو لیزر */
+    @keyframes beamPulseFlow {
+      from { stroke-dashoffset: 0; }
+      to { stroke-dashoffset: -140; }
+    }
+
+    @keyframes beamGlowBreath {
+      0%, 100% { opacity: 0.34; }
+      50% { opacity: 0.6; }
+    }
+
+    @keyframes standbyBlink {
+      0%, 100% { opacity: 0.25; }
+      50% { opacity: 0.95; }
+    }
+
+    @keyframes aimHintFloat {
+      0%, 100% { transform: translateY(-4px); opacity: 0.38; }
+      50% { transform: translateY(5px); opacity: 0.92; }
+    }
+
+    @keyframes dustDrift {
+      0%, 100% { transform: translate(0, 0); opacity: 0.2; }
+      50% { transform: translate(10px, -6px); opacity: 0.72; }
+    }
+
+    /* لرزش ظریف هنگام تلاش کاربر برای عبور از دیافراگم قفل */
+    @keyframes lockDenyShake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-5px); }
+      40% { transform: translateX(5px); }
+      60% { transform: translateX(-3px); }
+      80% { transform: translateX(2px); }
+    }
+
+    .anim-beam-flow {
+      stroke-dasharray: 24 44;
+      animation: beamPulseFlow 1.05s linear infinite;
+    }
+
+    .anim-beam-breath {
+      animation: beamGlowBreath 2.1s ease-in-out infinite;
+    }
+
+    .anim-standby-led {
+      animation: standbyBlink 1.7s ease-in-out infinite;
+    }
+
+    .anim-aim-hint {
+      animation: aimHintFloat 1.6s ease-in-out infinite;
+    }
+
+    .anim-dust-1 { animation: dustDrift 4.2s ease-in-out infinite; }
+    .anim-dust-2 { animation: dustDrift 5.4s ease-in-out infinite reverse; }
+
+    /* افکت درخشش ملایم متون */
+    .text-glow-gold {
+      text-shadow: 0 0 22px rgba(255, 214, 10, 0.45);
+    }
+    .text-glow-emerald {
+      text-shadow: 0 0 24px rgba(16, 185, 129, 0.55);
+    }
+
+    .shake-deny {
+      animation: lockDenyShake 0.35s ease-out;
+    }
+
+    .chamber-interactive {
+      cursor: crosshair;
+      touch-action: none;
+    }
+
+    .iris-hitbox {
+      cursor: pointer;
+    }
+
+    /* افکت بازشدن نرم مودال ورود */
+    @keyframes modalPopIn {
+      from {
+        opacity: 0;
+        transform: translateY(14px) scale(0.96);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+    .modal-pop {
+      animation: modalPopIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+  </style>
+</head>
+<body class="optical-chamber-bg selection:bg-[#FFC300] selection:text-[#000814]">
+
+  <!-- بوم پس‌زمینه برای موج شوک و جرقه‌های برخورد لیزر به دیافراگم (باکیفیت Retina) -->
+  <canvas id="iris-fx-canvas" class="fixed inset-0 z-20 pointer-events-none"></canvas>
+
+  <!-- لایه فلش رنگی بسیار ملایم هنگام رد عبور یا تأیید ورود -->
+  <div id="screen-flash-overlay" class="fixed inset-0 z-40 pointer-events-none opacity-0 transition-opacity duration-200"></div>
+
+  <!-- اعلان شناور (Toast Notification) — بدون استفاده از alert() -->
+  <div id="status-toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-[60] pointer-events-none opacity-0 translate-y-4 transition-all duration-200 w-[92%] max-w-md">
+    <div id="toast-box" class="px-4 py-3 rounded-2xl bg-[#001D3D]/95 border-2 border-[#FFD60A] text-white shadow-2xl flex items-center justify-center gap-2.5 text-xs font-extrabold">
+      <span id="toast-dot" class="w-2.5 h-2.5 rounded-full bg-[#FFD60A] animate-pulse shrink-0"></span>
+      <span id="toast-text">پیام سامانه</span>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       قاب واحد و تمام‌صفحه (بدون هدر و فوتر) هماهنگ با صفحات 404 و 403
+       لیزر سمت چپ، دیافراگم ۱۲تیغه‌ای مسدودکننده در وسط، دتکتور قفل در سمت راست
+  ========================================================================== -->
+  <main id="unified-401-frame" class="relative w-full h-[100dvh] overflow-hidden flex items-center justify-center">
+
+    <!-- نوار متون و دکمه‌های یکپارچه درون قاب تمام‌صفحه -->
+    <div class="pointer-events-none absolute top-[6%] sm:top-[7.5%] inset-x-0 z-30 px-4 text-center flex flex-col items-center gap-2">
+      <h1 id="error-title-text" class="text-xl sm:text-3xl font-extrabold text-white drop-shadow-[0_4px_18px_rgba(0,8,20,0.95)] transition-colors duration-300">
+        ابتدا وارد حساب کاربری خود شوید
+      </h1>
+      <p id="error-desc-text" class="text-xs sm:text-base font-bold text-[#FFD60A] text-glow-gold drop-shadow-[0_2px_12px_rgba(0,8,20,0.95)] transition-colors duration-300 max-w-lg">
+        هویت شما هنوز شناسایی نشده؛ دیافراگم جلوی پرتو لیزر رو بسته
+      </p>
+
+      <!-- ردیف مینیمال دکمه‌ها -->
+      <div class="mt-2 flex flex-wrap items-center justify-center gap-2.5">
+        <button
+          type="button"
+          id="primary-login-btn"
+          onclick="openLoginModal()"
+          class="pointer-events-auto px-6 py-2.5 rounded-full bg-[#FFC300] hover:bg-[#FFD60A] text-[#000814] text-xs sm:text-sm font-extrabold shadow-[0_0_26px_rgba(255,195,0,0.34)] transition active:scale-95 flex items-center gap-2 cursor-pointer"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1" />
+          </svg>
+          <span>ورود به حساب کاربری</span>
+        </button>
+
+        <button
+          type="button"
+          onclick="goToHomePage()"
+          class="pointer-events-auto px-5 py-2.5 rounded-full bg-[#001D3D]/80 hover:bg-[#10B981] text-slate-200 hover:text-[#000814] border border-sky-400/35 hover:border-[#10B981] text-xs sm:text-sm font-extrabold backdrop-blur-sm transition active:scale-95 flex items-center gap-2 cursor-pointer"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+          </svg>
+          <span>بازگشت به صفحه اصلی</span>
+        </button>
+
+        <!-- دکمه تست مجدد (فقط پس از شبیه‌سازی ورود موفق ظاهر می‌شود) -->
+        <button
+          type="button"
+          id="reset-demo-btn"
+          onclick="resetApertureDemo()"
+          class="pointer-events-auto hidden px-5 py-2.5 rounded-full bg-[#003566] hover:bg-[#004A8F] text-white border border-[#10B981]/60 text-xs sm:text-sm font-extrabold transition cursor-pointer"
+        >
+          تست دوباره قفل ۴۰۱
+        </button>
+      </div>
+    </div>
+
+    <!-- =======================================================================
+         بوم SVG سراسری آزمایشگاه (مطابق مختصات دقیق 404 و 403 برای هماهنگی کامل)
+         لایه‌بندی عمقی سه‌بعدی: بدنه پشت دیافراگم -> تیغه‌ها -> پرتو خروجی -> لبه جلو -> پرتو ورودی
+    ======================================================================== -->
+    <svg
+      id="iris-chamber-svg"
+      viewBox="0 0 860 360"
+      preserveAspectRatio="xMidYMid meet"
+      xmlns="http://www.w3.org/2000/svg"
+      class="relative z-10 w-full h-full max-w-[1600px] block select-none chamber-interactive"
+      style="overflow: visible;"
+      role="img"
+      aria-label="خطای 401 — دیافراگم مکانیکی-نوری جلوی پرتو لیزر را مسدود کرده است"
+    >
+      <defs>
+        <!-- گرادیانت بدنه فلزی آنودایز لیزر، دیافراگم و دتکتور -->
+        <linearGradient id="metalBodyGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="#475569" />
+          <stop offset="18%" stop-color="#1E3A5F" />
+          <stop offset="48%" stop-color="#001D3D" />
+          <stop offset="82%" stop-color="#000D1F" />
+          <stop offset="100%" stop-color="#003566" />
+        </linearGradient>
+
+        <!-- گرادیانت بدنه استوانه‌ای بیرونی دیافراگم -->
+        <linearGradient id="irisBarrelGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="#64748B" />
+          <stop offset="22%" stop-color="#1E3A5F" />
+          <stop offset="52%" stop-color="#0B223F" />
+          <stop offset="82%" stop-color="#000D1F" />
+          <stop offset="100%" stop-color="#334155" />
+        </linearGradient>
+
+        <!-- گرادیانت یراق و پایه فلزی -->
+        <linearGradient id="postSteelGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stop-color="#0F172A" />
+          <stop offset="35%" stop-color="#64748B" />
+          <stop offset="65%" stop-color="#334155" />
+          <stop offset="100%" stop-color="#0F172A" />
+        </linearGradient>
+
+        <!-- گرادیانت سطح میز اپتیک -->
+        <linearGradient id="opticalBenchGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="#002855" />
+          <stop offset="14%" stop-color="#001D3D" />
+          <stop offset="100%" stop-color="#000814" />
+        </linearGradient>
+
+        <!-- گرادیانت سطح شیشه‌ای فوتودیود دتکتور -->
+        <radialGradient id="sensorGlassGrad" cx="42%" cy="38%" r="65%">
+          <stop offset="0%" stop-color="#0A2540" />
+          <stop offset="55%" stop-color="#020B18" />
+          <stop offset="100%" stop-color="#00040A" />
+        </radialGradient>
+
+        <!-- گرادیانت تیغه‌های مکانیکی-نوری شاتر -->
+        <linearGradient id="bladeSurfaceGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#26466D" />
+          <stop offset="48%" stop-color="#0D2545" />
+          <stop offset="100%" stop-color="#000C1E" />
+        </linearGradient>
+
+        <linearGradient id="bladeSurfaceAlt" x1="100%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="#1A365A" />
+          <stop offset="58%" stop-color="#071931" />
+          <stop offset="100%" stop-color="#000814" />
+        </linearGradient>
+
+        <!-- هاله درخشش پرتو لیزر و نقاط برخورد -->
+        <filter id="beamOuterGlow" x="-40%" y="-400%" width="180%" height="900%">
+          <feGaussianBlur stdDeviation="5.5" result="blur" />
+          <feMerge>
+            <feMergeNode in="blur" />
+            <feMergeNode in="SourceGraphic" />
+          </feMerge>
+        </filter>
+
+        <filter id="softGlow" x="-40%" y="-40%" width="180%" height="180%">
+          <feGaussianBlur stdDeviation="3.2" result="blur" />
+          <feMerge>
+            <feMergeNode in="blur" />
+            <feMergeNode in="SourceGraphic" />
+          </feMerge>
+        </filter>
+
+        <!-- محوکنندگی نرم عدد بزرگ 401 در پس‌زمینه -->
+        <filter id="bg401Blur" x="-15%" y="-20%" width="130%" height="140%">
+          <feGaussianBlur stdDeviation="2.4" />
+        </filter>
+
+        <!-- برش بیضی سطح حسگر دتکتور -->
+        <clipPath id="sensorApertureClip">
+          <ellipse cx="666" cy="186" rx="12.5" ry="33.5" />
+        </clipPath>
+
+        <!-- برش دایره‌ای دقیق تیغه‌های دیافراگم داخل دهانه (پیش از اعمال scale سه‌چهارم) -->
+        <clipPath id="irisApertureClip">
+          <circle cx="0" cy="0" r="72" />
+        </clipPath>
+
+        <!-- برش گُوه‌ای برای درهم‌تنیدگی واقعی تیغه ۰ روی تیغه ۱۱ در تمام زوایا -->
+        <clipPath id="bladeZeroSeamClip">
+          <path d="M 16 0 L 90 -6 L 90 54 Z" />
+        </clipPath>
+
+        <!-- برش بیضی خط اسکنر روی سطح جلوی دیافراگم بسته -->
+        <clipPath id="irisFrontEllipseClip">
+          <ellipse cx="430" cy="186" rx="40.3" ry="72" />
+        </clipPath>
+      </defs>
+
+      <!-- ۱. سطح میز اپتیک گسترده در کل عرض صفحه -->
+      <rect x="-1800" y="304" width="4460" height="900" fill="url(#opticalBenchGrad)" />
+      <line x1="-1800" y1="304" x2="2660" y2="304" stroke="#003566" stroke-width="2" />
+      <line x1="-1800" y1="306" x2="2660" y2="306" stroke="#FFD60A" stroke-width="0.7" opacity="0.28" />
+      <g fill="#000814" stroke="#003566" stroke-width="1">
+        <ellipse cx="-164" cy="322" rx="6" ry="2.6" />
+        <ellipse cx="-88" cy="322" rx="6" ry="2.6" />
+        <ellipse cx="-12" cy="322" rx="6" ry="2.6" />
+        <ellipse cx="64" cy="322" rx="6" ry="2.6" />
+        <ellipse cx="140" cy="322" rx="6" ry="2.6" />
+        <ellipse cx="216" cy="322" rx="6" ry="2.6" />
+        <ellipse cx="292" cy="322" rx="6" ry="2.6" />
+        <ellipse cx="368" cy="322" rx="6" ry="2.6" />
+        <ellipse cx="444" cy="322" rx="6" ry="2.6" />
+        <ellipse cx="520" cy="322" rx="6" ry="2.6" />
+        <ellipse cx="596" cy="322" rx="6" ry="2.6" />
+        <ellipse cx="672" cy="322" rx="6" ry="2.6" />
+        <ellipse cx="748" cy="322" rx="6" ry="2.6" />
+        <ellipse cx="820" cy="322" rx="6" ry="2.6" />
+        <ellipse cx="896" cy="322" rx="6" ry="2.6" />
+        <ellipse cx="972" cy="322" rx="6" ry="2.6" />
+        <ellipse cx="1048" cy="322" rx="6" ry="2.6" />
+      </g>
+
+      <!-- ۲. عدد بزرگ، طلایی و محو 401 دقیقاً پشت لیزر، دیافراگم و دتکتور -->
+      <text
+        id="bg-401-watermark"
+        x="430"
+        y="258"
+        text-anchor="middle"
+        direction="ltr"
+        font-size="278"
+        font-weight="900"
+        letter-spacing="10"
+        fill="#FFC300"
+        fill-opacity="0.22"
+        stroke="#FFD60A"
+        stroke-width="2.5"
+        stroke-opacity="0.22"
+        filter="url(#bg401Blur)"
+        style="pointer-events: none; user-select: none;"
+      >401</text>
+
+      <!-- بازتاب هاله ملایم زیر دیافراگم روی میز اپتیک -->
+      <ellipse id="iris-bench-glow" cx="436" cy="305" rx="74" ry="7.5" fill="#FFC300" opacity="0.22" filter="url(#softGlow)" />
+
+      <!-- خط راهنمای محور اپتیکی (ملایم) -->
+      <line x1="140" y1="186" x2="660" y2="186" stroke="#FFD60A" stroke-width="1" stroke-dasharray="6 8" opacity="0.2" />
+
+      <!-- ۳. کابل برق منعطف پشت لیزر -->
+      <path id="laser-power-cable" d="M 60 198 C 12 208, 12 296, -110 304" fill="none" stroke="#0F172A" stroke-width="8" stroke-linecap="round" />
+      <path id="laser-power-cable-sheen" d="M 60 198 C 12 208, 12 296, -110 304" fill="none" stroke="#334155" stroke-width="2" stroke-linecap="round" opacity="0.65" />
+
+      <!-- ۴. کابل کواکسیال BNC خروجی دتکتور -->
+      <path d="M 762 186 C 804 186, 788 304, 838 304 L 1120 304" fill="none" stroke="#0F172A" stroke-width="7" stroke-linecap="round" />
+      <path d="M 762 186 C 804 186, 788 304, 838 304 L 1120 304" fill="none" stroke="#334155" stroke-width="1.8" stroke-linecap="round" opacity="0.65" />
+
+      <!-- ۵. پایه نگه‌دارنده ثابت لیزر -->
+      <g id="laser-mount-static">
+        <ellipse cx="140" cy="305" rx="58" ry="6" fill="#000000" opacity="0.55" />
+        <rect x="92" y="286" width="96" height="18" rx="4" fill="#001D3D" stroke="#003566" stroke-width="1.8" />
+        <line x1="96" y1="288" x2="184" y2="288" stroke="#64748B" stroke-width="1" opacity="0.5" />
+        <circle cx="106" cy="295" r="3.5" fill="#334155" stroke="#000814" stroke-width="1" />
+        <circle cx="174" cy="295" r="3.5" fill="#334155" stroke="#000814" stroke-width="1" />
+        <rect x="131" y="218" width="18" height="68" fill="url(#postSteelGrad)" stroke="#0F172A" stroke-width="1" />
+        <rect x="122" y="248" width="36" height="14" rx="3" fill="#001D3D" stroke="#334155" stroke-width="1.5" />
+        <circle cx="140" cy="255" r="3" fill="#64748B" />
+        <path d="M 122 222 L 122 186 A 18 18 0 0 1 158 186 L 158 222 Z" fill="#001D3D" stroke="#475569" stroke-width="1.6" />
+      </g>
+
+      <!-- ۶. دتکتور فوتودیود (سمت راست — پشت دیافراگم) -->
+      <g id="detector-assembly">
+        <ellipse cx="708" cy="305" rx="60" ry="6" fill="#000000" opacity="0.55" />
+        <rect x="658" y="286" width="100" height="18" rx="4" fill="#001D3D" stroke="#003566" stroke-width="1.8" />
+        <line x1="662" y1="288" x2="754" y2="288" stroke="#64748B" stroke-width="1" opacity="0.45" />
+        <circle cx="672" cy="295" r="3.5" fill="#334155" stroke="#000814" stroke-width="1" />
+        <circle cx="744" cy="295" r="3.5" fill="#334155" stroke="#000814" stroke-width="1" />
+        <rect x="699" y="226" width="18" height="60" fill="url(#postSteelGrad)" stroke="#0F172A" stroke-width="1" />
+        <rect x="690" y="248" width="36" height="14" rx="3" fill="#001D3D" stroke="#334155" stroke-width="1.5" />
+        <circle cx="708" cy="255" r="3" fill="#64748B" />
+        <rect x="744" y="177" width="18" height="18" rx="2" fill="url(#postSteelGrad)" stroke="#0F172A" stroke-width="1.2" />
+        <ellipse cx="742" cy="186" rx="11" ry="42" fill="#001D3D" stroke="#003566" stroke-width="1.8" />
+        <path d="M 668 144 L 742 144 A 11 42 0 0 1 742 228 L 668 228 Z" fill="url(#metalBodyGrad)" stroke="#334155" stroke-width="1.6" />
+        <line x1="678" y1="152" x2="736" y2="152" stroke="#94A3B8" stroke-width="1.5" opacity="0.28" />
+        <path d="M 696 144 A 8 42 0 0 1 696 228" fill="none" stroke="#003566" stroke-width="2" opacity="0.85" />
+        <path d="M 718 144 A 8 42 0 0 1 718 228" fill="none" stroke="#003566" stroke-width="2" opacity="0.85" />
+
+        <!-- چراغ وضعیت LED دتکتور (قفل / در انتظار احراز هویت) -->
+        <circle id="detector-status-led" cx="728" cy="166" r="3.4" fill="#FF4D6D" class="anim-standby-led" filter="url(#softGlow)" />
+
+        <!-- آیکون قفل روی بدنه دتکتور (هنگام باز شدن دیافراگم و ورود کاربر سبز و باز می‌شود) -->
+        <g id="detector-lock-glyph" transform="translate(707, 188)" opacity="0.82">
+          <rect x="-8" y="-2" width="16" height="13" rx="3" fill="#000814" stroke="#FFD60A" stroke-width="1.6" id="det-lock-body" />
+          <path d="M-4.5 -2 V-6.5 a4.5 4.5 0 0 1 9 0 V-2" fill="none" stroke="#FFD60A" stroke-width="1.6" stroke-linecap="round" id="det-lock-shackle" style="transition: transform 0.35s ease, stroke 0.3s ease;" />
+          <circle cx="0" cy="4.5" r="1.7" fill="#FFD60A" id="det-lock-dot" />
+        </g>
+
+        <!-- دهانه شیشه‌ای فوتودیود دتکتور -->
+        <ellipse cx="668" cy="186" rx="16.5" ry="42" fill="#001D3D" stroke="#64748B" stroke-width="2" />
+        <ellipse cx="666" cy="186" rx="12.5" ry="33.5" fill="url(#sensorGlassGrad)" stroke="#38BDF8" stroke-width="1.2" opacity="0.95" />
+        <g clip-path="url(#sensorApertureClip)" stroke="#38BDF8" stroke-width="0.65" opacity="0.32">
+          <line x1="654" y1="166" x2="678" y2="166" />
+          <line x1="654" y1="176" x2="678" y2="176" />
+          <line x1="654" y1="186" x2="678" y2="186" />
+          <line x1="654" y1="196" x2="678" y2="196" />
+          <line x1="654" y1="206" x2="678" y2="206" />
+          <line x1="662" y1="152" x2="662" y2="220" />
+          <line x1="670" y1="152" x2="670" y2="220" />
+        </g>
+
+        <!-- افکت درخشش برخورد پرتو پس از باز شدن دیافراگم -->
+        <g id="detector-hit-flare" opacity="0" style="transition: opacity 0.2s ease;">
+          <ellipse id="hit-flare-outer" cx="666" cy="186" rx="11" ry="26" fill="#10B981" opacity="0.52" filter="url(#softGlow)" />
+          <ellipse id="hit-flare-mid" cx="666" cy="186" rx="6" ry="13" fill="#10B981" opacity="0.92" />
+          <ellipse cx="666" cy="186" rx="2.5" ry="5.5" fill="#FFFFFF" />
+        </g>
+
+        <!-- حلقه تأیید سیگنال دور دهانه دتکتور -->
+        <circle
+          id="detector-lock-reticle"
+          cx="666"
+          cy="186"
+          r="46"
+          fill="none"
+          stroke="#10B981"
+          stroke-width="2.6"
+          stroke-dasharray="289"
+          stroke-dashoffset="289"
+          transform="rotate(-90 666 186)"
+          filter="url(#softGlow)"
+          opacity="0"
+          style="transition: stroke-dashoffset 0.7s cubic-bezier(0.22,1,0.36,1), opacity 0.3s ease;"
+        />
+      </g>
+
+      <!-- ۷. پایه و بدنه پشتی دیافراگم مکانیکی-نوری (در میانه مسیر لیزر) -->
+      <g id="iris-mount-and-back">
+        <!-- سایه روی میز اپتیک -->
+        <ellipse cx="440" cy="305" rx="56" ry="6" fill="#000000" opacity="0.62" />
+        <!-- پایه فلزی مستقر روی میز -->
+        <rect x="392" y="286" width="96" height="18" rx="4" fill="#001D3D" stroke="#003566" stroke-width="1.8" />
+        <line x1="396" y1="288" x2="484" y2="288" stroke="#64748B" stroke-width="1" opacity="0.5" />
+        <circle cx="406" cy="295" r="3.5" fill="#334155" stroke="#000814" stroke-width="1" />
+        <circle cx="474" cy="295" r="3.5" fill="#334155" stroke="#000814" stroke-width="1" />
+        <!-- میله عمودی نگه‌دارنده دیافراگم -->
+        <rect x="431" y="262" width="18" height="24" fill="url(#postSteelGrad)" stroke="#0F172A" stroke-width="1" />
+        <rect x="424" y="274" width="32" height="10" rx="2.5" fill="#001D3D" stroke="#334155" stroke-width="1.4" />
+        <circle cx="440" cy="279" r="2.2" fill="#64748B" />
+
+        <!-- دسته تنظیم مکانیکی (Slider Lever) بالای بدنه استوانه‌ای که هنگام بازشدن جابه‌جا می‌شود -->
+        <g id="iris-lever-group" transform="translate(0, 0)">
+          <rect x="433" y="88" width="10" height="16" rx="2.5" fill="url(#postSteelGrad)" stroke="#0F172A" stroke-width="1.2" />
+          <rect x="430" y="79" width="16" height="11" rx="3" fill="#001D3D" stroke="#FFD60A" stroke-width="1.4" id="iris-lever-knob" />
+          <line x1="434" y1="82" x2="434" y2="87" stroke="#94A3B8" stroke-width="1" opacity="0.7" />
+          <line x1="438" y1="82" x2="438" y2="87" stroke="#94A3B8" stroke-width="1" opacity="0.7" />
+          <line x1="442" y1="82" x2="442" y2="87" stroke="#94A3B8" stroke-width="1" opacity="0.7" />
+        </g>
+
+        <!-- دیواره استوانه‌ای سه‌بعدی بدنه دیافراگم (عمق به سمت راست: 430 تا 452) -->
+        <ellipse cx="452" cy="186" rx="47" ry="84" fill="#000D1F" stroke="#334155" stroke-width="1.8" />
+        <path d="M 430 102 L 452 102 A 47 84 0 0 1 452 270 L 430 270 Z" fill="url(#irisBarrelGrad)" stroke="#475569" stroke-width="1.5" />
+        <!-- شیارهای ظریف روی بدنه استوانه‌ای و بازتاب فلزی -->
+        <path d="M 441 102 A 47 84 0 0 1 441 270" fill="none" stroke="#000814" stroke-width="2" opacity="0.75" />
+        <line x1="433" y1="112" x2="449" y2="112" stroke="#94A3B8" stroke-width="1.4" opacity="0.38" />
+        <!-- شیار حرکت دسته تنظیم -->
+        <rect x="431" y="99" width="21" height="5" rx="2.5" fill="#000814" stroke="#334155" stroke-width="0.9" />
+
+        <!-- حفره تیره درونی پشت تیغه‌ها (مانع دیده‌شدن 401 از درز مرکزی) -->
+        <ellipse id="iris-back-inner-cavity" cx="430" cy="186" rx="40.5" ry="72.5" fill="#000814" />
+
+        <!-- نیمه چپ طوقه جلویی دیافراگم (پشت پرتو ورودی لیزر) -->
+        <path d="M 430 102 A 47 84 0 0 0 430 270 L 430 258 A 40.3 72 0 0 1 430 114 Z" fill="url(#metalBodyGrad)" stroke="#475569" stroke-width="1.4" />
+        <path id="iris-bezel-accent-left" d="M 430 114 A 40.3 72 0 0 0 430 258" fill="none" stroke="#FFD60A" stroke-width="1.4" opacity="0.58" />
+      </g>
+
+      <!-- ۸. تیغه‌های ۱۲گانه مکانیکی-نوری دیافراگم با زاویه سه‌چهارم (scale X = 0.56) -->
+      <g id="iris-blades-viewport" transform="translate(430, 186) scale(0.56, 1)">
+        <g clip-path="url(#irisApertureClip)">
+          <g id="iris-blades-layer"></g>
+          <g id="iris-blade-zero-cap" clip-path="url(#bladeZeroSeamClip)"></g>
+        </g>
+        <!-- درجه‌بندی ظریف دور قاب داخلی دیافراگم -->
+        <g id="dial-tick-marks" stroke-linecap="round" opacity="0.65"></g>
+      </g>
+
+      <!-- خط اسکنر لیزر عمودی بسیار ظریف روی سطح جلویی دیافراگم بسته -->
+      <g clip-path="url(#irisFrontEllipseClip)" style="pointer-events: none;">
+        <g id="iris-scanner-line-group" transform="translate(0, 0)">
+          <line id="iris-scan-bar" x1="388" y1="186" x2="472" y2="186" stroke="#FFD60A" stroke-width="2" opacity="0.5" filter="url(#softGlow)" />
+        </g>
+      </g>
+
+      <!-- ۹. پرتو لیزر خروجی (فقط پس از باز شدن دیافراگم از مرکز دهانه تا دتکتور کشیده می‌شود) -->
+      <g id="outgoing-laser-beam" opacity="0" style="transition: opacity 0.2s ease;">
+        <line id="out-beam-haze" x1="430" y1="186" x2="666" y2="186" stroke="#10B981" stroke-width="22" stroke-linecap="round" opacity="0.16" filter="url(#beamOuterGlow)" />
+        <line id="out-beam-halo" x1="430" y1="186" x2="666" y2="186" stroke="#10B981" stroke-width="9.5" stroke-linecap="round" class="anim-beam-breath" filter="url(#beamOuterGlow)" />
+        <line id="out-beam-body" x1="430" y1="186" x2="666" y2="186" stroke="#10B981" stroke-width="4.2" stroke-linecap="round" />
+        <line id="out-beam-core" x1="430" y1="186" x2="666" y2="186" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round" />
+        <line id="out-beam-pulse" x1="430" y1="186" x2="666" y2="186" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" opacity="0.7" class="anim-beam-flow" />
+      </g>
+
+      <!-- ۱۰. نیمه راست طوقه جلویی دیافراگم (روی پرتو خروجی می‌افتد تا عمق عبور از میان حلقه واقعی شود) -->
+      <g id="iris-front-right-lip" style="pointer-events: none;">
+        <path d="M 430 102 A 47 84 0 0 1 430 270 L 430 258 A 40.3 72 0 0 0 430 114 Z" fill="url(#metalBodyGrad)" stroke="#475569" stroke-width="1.4" />
+        <path id="iris-bezel-accent-right" d="M 430 114 A 40.3 72 0 0 1 430 258" fill="none" stroke="#FFD60A" stroke-width="1.4" opacity="0.62" />
+      </g>
+
+      <!-- آیکون قفل نوری مینیمال و شفاف روی دهانه بسته دیافراگم (با بازشدن ناپدید می‌شود) -->
+      <g id="iris-front-lock-glyph" transform="translate(430, 140)" opacity="0.92" style="pointer-events: none; transition: opacity 0.25s ease;">
+        <rect x="-8" y="-2" width="16" height="12" rx="3" fill="#001D3D" stroke="#FFD60A" stroke-width="1.7" id="iris-lock-rect" />
+        <path d="M-4.5 -2 V-6.5 a4.5 4.5 0 0 1 9 0 V-2" fill="none" stroke="#FFD60A" stroke-width="1.7" stroke-linecap="round" id="iris-lock-shackle" />
+      </g>
+
+      <!-- ناحیه کلیک‌پذیر و هاور اختصاصی روی دیافراگم -->
+      <g
+        id="iris-aperture-interactive"
+        role="button"
+        tabindex="0"
+        aria-label="دیافراگم مسدودکننده لیزر — برای باز شدن قفل کلیک کنید یا وارد حساب شوید"
+      >
+        <ellipse cx="430" cy="186" rx="52" ry="90" fill="transparent" class="iris-hitbox" />
+      </g>
+
+      <!-- ۱۱. پرتو لیزر ورودی (از نازل سمت چپ تا نقطه برخورد با سطح بسته دیافراگم) -->
+      <g id="incoming-laser-beam">
+        <line id="in-beam-haze" x1="224" y1="186" x2="430" y2="186" stroke="#FFC300" stroke-width="24" stroke-linecap="round" opacity="0.16" filter="url(#beamOuterGlow)" />
+        <line id="in-beam-halo" x1="224" y1="186" x2="430" y2="186" stroke="#FFD60A" stroke-width="10" stroke-linecap="round" class="anim-beam-breath" filter="url(#beamOuterGlow)" />
+        <line id="in-beam-body" x1="224" y1="186" x2="430" y2="186" stroke="#FFD60A" stroke-width="4.2" stroke-linecap="round" />
+        <line id="in-beam-core" x1="224" y1="186" x2="430" y2="186" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round" />
+        <line id="in-beam-pulse" x1="224" y1="186" x2="430" y2="186" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" opacity="0.7" class="anim-beam-flow" />
+      </g>
+
+      <!-- ذرات غبار نوری معلق در محفظه -->
+      <circle cx="290" cy="156" r="1.4" fill="#FFD60A" class="anim-dust-1" />
+      <circle cx="355" cy="218" r="1.6" fill="#FFC300" class="anim-dust-2" />
+
+      <!-- ۱۲. نقطه داغ و درخشان متوقف‌شدن لیزر روی تیغه‌های بسته دیافراگم -->
+      <g id="iris-impact-hotspot" transform="translate(430, 186)" style="pointer-events: none; transition: opacity 0.18s ease;">
+        <circle id="iris-hotspot-outer" r="22" fill="#FFC300" opacity="0.45" filter="url(#softGlow)" />
+        <circle id="iris-hotspot-mid" r="11" fill="#FFD60A" opacity="0.9" />
+        <circle r="5" fill="#FFFFFF" />
+      </g>
+
+      <!-- ۱۳. گروه چرخان سر لیزر (محور چرخش: 140, 186) -->
+      <g id="laser-head-group" transform="translate(140, 186) rotate(-1.5)">
+        <rect x="-82" y="-6" width="12" height="12" rx="3" fill="#0F172A" stroke="#334155" stroke-width="1.2" />
+        <rect x="-72" y="-22" width="12" height="44" rx="4" fill="#001D3D" stroke="#334155" stroke-width="1.6" />
+
+        <g fill="#002855" stroke="#475569" stroke-width="0.9">
+          <rect x="-60" y="-26" width="5" height="52" rx="1.5" />
+          <rect x="-52" y="-26" width="5" height="52" rx="1.5" />
+          <rect x="-44" y="-26" width="5" height="52" rx="1.5" />
+          <rect x="-36" y="-26" width="5" height="52" rx="1.5" />
+          <rect x="-28" y="-26" width="5" height="52" rx="1.5" />
+        </g>
+
+        <rect x="-22" y="-24" width="68" height="48" rx="3" fill="url(#metalBodyGrad)" stroke="#475569" stroke-width="1.6" />
+        <line x1="-18" y1="-17" x2="42" y2="-17" stroke="#94A3B8" stroke-width="1.8" opacity="0.35" />
+        <rect id="laser-accent-band" x="26" y="-23" width="6" height="46" fill="#FFD60A" opacity="0.92" />
+        <g transform="translate(8, -2)">
+          <polygon id="laser-warn-tri" points="0,-7.5 7,5.5 -7,5.5" fill="#000814" stroke="#FFD60A" stroke-width="1.2" stroke-linejoin="round" />
+          <circle id="laser-warn-dot" cx="0" cy="1.8" r="1.4" fill="#FFD60A" />
+        </g>
+
+        <circle id="laser-power-led" cx="-10" cy="-12" r="2.6" fill="#10B981" filter="url(#softGlow)" />
+
+        <rect x="46" y="-18" width="22" height="36" rx="2" fill="url(#metalBodyGrad)" stroke="#475569" stroke-width="1.5" />
+        <rect x="52" y="-19" width="7" height="38" rx="1" fill="#001D3D" stroke="#64748B" stroke-width="1" />
+        <rect x="68" y="-13" width="16" height="26" rx="2" fill="#0F172A" stroke="#64748B" stroke-width="1.4" />
+        <ellipse id="laser-aperture-glow" cx="84" cy="0" rx="3.2" ry="8.5" fill="#FFD60A" filter="url(#softGlow)" />
+        <ellipse cx="84" cy="0" rx="1.6" ry="4.5" fill="#FFFFFF" />
+      </g>
+
+      <!-- ۱۴. پیچ محور چرخش لیزر -->
+      <g transform="translate(140, 186)">
+        <circle r="7.5" fill="#001D3D" stroke="#64748B" stroke-width="1.6" />
+        <circle r="3.5" fill="#334155" stroke="#000814" stroke-width="0.9" />
+      </g>
+
+      <!-- فلش راهنمای بسیار ملایم برای بالا/پایین بردن پرتو روی دیافراگم -->
+      <g id="laser-aim-hint" class="anim-aim-hint" style="transition: opacity 0.3s ease; pointer-events: none;">
+        <path d="M 326 142 L 326 196 M 320 149 L 326 141 L 332 149 M 320 189 L 326 197 L 332 189" fill="none" stroke="#FFD60A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+      </g>
+    </svg>
+  </main>
+
+  <!-- =========================================================================
+       مودال مینیمال ورود به حساب کاربری (متناسب با ۳ نقش سایت: داوران، اساتید، دانشجویان)
+  ========================================================================== -->
+  <div
+    id="login-modal"
+    class="hidden fixed inset-0 z-50 bg-[#000814]/82 backdrop-blur-sm flex items-center justify-center p-4"
+    onclick="if (event.target === this) closeLoginModal()"
+  >
+    <div class="modal-pop w-full max-w-sm rounded-3xl bg-[#001D3D] border-2 border-[#FFC300]/55 shadow-[0_24px_70px_rgba(0,0,0,0.85)] overflow-hidden">
+      <!-- سربرگ مودال -->
+      <div class="px-5 py-4 bg-[#000814]/75 border-b border-[#003566] flex items-center justify-between">
+        <div>
+          <h2 class="text-sm font-extrabold text-[#FFD60A]">احراز هویت و ورود به سامانه</h2>
+          <p class="text-[11px] text-slate-400 mt-0.5">پژوهشکده لیزر و پلاسما</p>
+        </div>
+        <button
+          type="button"
+          onclick="closeLoginModal()"
+          aria-label="بستن پنجره ورود"
+          class="w-8 h-8 rounded-xl bg-[#003566] hover:bg-[#D90429] text-white flex items-center justify-center text-xs font-bold transition cursor-pointer"
+        >✕</button>
+      </div>
+
+      <div class="p-5 space-y-4">
+        <!-- انتخاب نقش کاربری -->
+        <div>
+          <div class="text-[11px] font-bold text-slate-300 mb-2">انتخاب نقش کاربری:</div>
+          <div class="grid grid-cols-3 gap-1.5">
+            <button type="button" id="role-reviewers" onclick="selectLoginRole('reviewers')" class="role-pill py-2 rounded-xl text-[11px] font-extrabold border transition cursor-pointer">
+              داوران
+            </button>
+            <button type="button" id="role-professors" onclick="selectLoginRole('professors')" class="role-pill py-2 rounded-xl text-[11px] font-extrabold border transition cursor-pointer">
+              اساتید
+            </button>
+            <button type="button" id="role-students" onclick="selectLoginRole('students')" class="role-pill py-2 rounded-xl text-[11px] font-extrabold border transition cursor-pointer">
+              دانشجویان
+            </button>
+          </div>
+        </div>
+
+        <!-- فرم ورود -->
+        <form onsubmit="handleLoginSubmit(event)" class="space-y-3">
+          <div>
+            <label for="login-email" class="block text-[11px] font-bold text-slate-200 mb-1">ایمیل دانشگاهی یا نام کاربری</label>
+            <input
+              id="login-email"
+              type="text"
+              required
+              dir="ltr"
+              placeholder="user@university.ac.ir"
+              class="w-full h-10 px-3.5 rounded-xl bg-[#003566] border border-[#003566] focus:border-[#FFD60A] focus:outline-none text-xs text-white placeholder-slate-400 transition"
+            />
+          </div>
+
+          <div>
+            <label for="login-pass" class="block text-[11px] font-bold text-slate-200 mb-1">گذرواژه</label>
+            <input
+              id="login-pass"
+              type="password"
+              required
+              dir="ltr"
+              placeholder="••••••••"
+              class="w-full h-10 px-3.5 rounded-xl bg-[#003566] border border-[#003566] focus:border-[#FFD60A] focus:outline-none text-xs text-white placeholder-slate-400 transition"
+            />
+          </div>
+
+          <button
+            type="submit"
+            id="modal-login-submit"
+            class="w-full mt-1 py-3 rounded-xl bg-[#FFC300] hover:bg-[#FFD60A] text-[#000814] text-xs font-extrabold shadow-lg transition active:scale-[0.98] cursor-pointer"
+          >
+            تأیید هویت و باز کردن قفل
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // تنظیمات اتصال به مسیرهای واقعی سرور (برای استفاده نهایی روی true بگذارید)
+    // =========================================================================
+    const HOME_URL = '/';
+    const LOGIN_URL = '/login';
+    const ENABLE_LIVE_HOME_REDIRECT = false;
+    const ENABLE_LIVE_LOGIN_REDIRECT = false;
+
+    // مختصات ثابت محور چرخش لیزر، صفحه دیافراگم و دهانه دتکتور در viewBox="0 0 860 360"
+    const PIVOT_X = 140;
+    const PIVOT_Y = 186;
+    const NOZZLE_OFFSET = 84;
+    const BENCH_Y = 304;
+
+    const IRIS_CX = 430;
+    const IRIS_CY = 186;
+    const BLADE_COUNT = 12;
+    const PIVOT_RADIUS = 70;
+    const DETECTOR_FACE_X = 666;
+    const DETECTOR_CENTER_Y = 186;
+    const DETECTOR_HALF_HEIGHT = 33.5;
+
+    // زاویه چرخش تیغه‌های دیافراگم (0 = بسته کامل جلوی پرتو، منفی = بازتر شدن)
+    const ANGLE_CLOSED = 0;
+    const ANGLE_HOVER_PEEK = -5;
+    const ANGLE_CLICK_TRY = -9.5;
+    const ANGLE_UNLOCKED = -46;
+
+    // محدوده زاویه حرکت لیزر روی سطح دیافراگم بسته
+    const MIN_LASER_DEG = -10.5;
+    const MAX_LASER_DEG = 10.5;
+
+    // وضعیت‌های زنده انیمیشن
+    let targetBladeAngle = ANGLE_CLOSED;
+    let currentBladeAngle = ANGLE_CLOSED;
+    let targetLaserDeg = -1.5;
+    let currentLaserDeg = -1.5;
+
+    let hasUserMoved = false;
+    let isHovered = false;
+    let isUnlocked = false;
+    let denyClickCount = 0;
+    let currentRole = 'professors';
+    let scanPhase = 0;
+
+    // متغیرهای بوم امواج و جرقه‌های برخورد لیزر (Canvas)
+    const svgEl = document.getElementById('iris-chamber-svg');
+    const irisHitArea = document.getElementById('iris-aperture-interactive');
+    const fxCanvas = document.getElementById('iris-fx-canvas');
+    const fxCtx = fxCanvas.getContext('2d');
+    const pulseWaves = [];
+    const scanSparks = [];
+    let viewW = window.innerWidth;
+    let viewH = window.innerHeight;
+    let lastFrameTs = performance.now();
+
+    let messageResetTimer = null;
+    let toastHideTimer = null;
+
+    // =========================================================================
+    // ساخت تیغه‌های ۱۲گانه مکانیکی-نوری و خطوط مدرج دور قاب دیافراگم
+    // =========================================================================
+    function buildDialAndIrisBlades() {
+      const tickGroup = document.getElementById('dial-tick-marks');
+      const bladesLayer = document.getElementById('iris-blades-layer');
+      const zeroCapLayer = document.getElementById('iris-blade-zero-cap');
+
+      if (!tickGroup || !bladesLayer || !zeroCapLayer) return;
+
+      // ۱. رسم ۲۴ نشانگر درجه‌بندی دقیق دور پوسته جلوی دیافراگم
+      let ticksHtml = '';
+      for (let i = 0; i < 24; i++) {
+        const angle = (i * 15 * Math.PI) / 180;
+        const isMajor = i % 2 === 0;
+        const rInner = isMajor ? 73.5 : 75.5;
+        const rOuter = 80;
+        const x1 = (rInner * Math.cos(angle)).toFixed(1);
+        const y1 = (rInner * Math.sin(angle)).toFixed(1);
+        const x2 = (rOuter * Math.cos(angle)).toFixed(1);
+        const y2 = (rOuter * Math.sin(angle)).toFixed(1);
+        const strokeCol = isMajor ? '#FFD60A' : '#64748B';
+        ticksHtml += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="${isMajor ? 'dial-major-tick' : ''}" stroke="${strokeCol}" stroke-width="${isMajor ? 2 : 1.1}" opacity="${isMajor ? 0.72 : 0.45}" />`;
+      }
+      tickGroup.innerHTML = ticksHtml;
+
+      // ۲. هندسه یک تیغه شاتر واقعی که در زاویه صفر مرکز را کامل می‌بندد و تا زاویه -46 کاملاً باز می‌شود
+      const bladeShapePath = 'M 82 -0.5 L -92 6.2 L -82 64 L -18 96 L 64 82 L 94 28 Z';
+      const bladeEdgePath = 'M 70 0 L -92 6.2';
+
+      let bladesHtml = '';
+      for (let k = 0; k < BLADE_COUNT; k++) {
+        const baseDeg = k * (360 / BLADE_COUNT);
+        const fillUrl = k % 2 === 0 ? 'url(#bladeSurfaceGrad)' : 'url(#bladeSurfaceAlt)';
+        bladesHtml += `
+          <g transform="rotate(${baseDeg})">
+            <g class="iris-blade-rotor" data-index="${k}">
+              <path d="${bladeShapePath}" fill="${fillUrl}" stroke="#000814" stroke-width="2" stroke-linejoin="round" />
+              <path d="${bladeEdgePath}" class="blade-highlight-edge" fill="none" stroke="#FFD60A" stroke-width="1.25" opacity="0.48" stroke-linecap="round" />
+            </g>
+          </g>
+        `;
+      }
+      bladesLayer.innerHTML = bladesHtml;
+
+      // ۳. نسخه برش‌خورده تیغه ۰ روی تیغه ۱۱ برای بافت پیوسته شاتر
+      zeroCapLayer.innerHTML = `
+        <g transform="rotate(0)">
+          <g id="blade-zero-cap-rotor">
+            <path d="${bladeShapePath}" fill="url(#bladeSurfaceGrad)" stroke="#000814" stroke-width="2" stroke-linejoin="round" />
+            <path d="${bladeEdgePath}" class="blade-highlight-edge" fill="none" stroke="#FFD60A" stroke-width="1.25" opacity="0.48" stroke-linecap="round" />
+          </g>
+        </g>
+      `;
+    }
+
+    /**
+     * اعمال زاویه چرخش فعلی روی تمام ۱۲ تیغه و جابه‌جایی فیزیکی اهرم تنظیم بالای دیافراگم
+     */
+    function applyBladeAngle(angleDeg) {
+      const rotors = document.querySelectorAll('.iris-blade-rotor');
+      const transformStr = `rotate(${angleDeg.toFixed(2)}, ${PIVOT_RADIUS}, 0)`;
+      rotors.forEach(el => el.setAttribute('transform', transformStr));
+
+      const zeroCap = document.getElementById('blade-zero-cap-rotor');
+      if (zeroCap) zeroCap.setAttribute('transform', transformStr);
+
+      const openRatio = Math.max(0, Math.min(1, angleDeg / ANGLE_UNLOCKED));
+      const lever = document.getElementById('iris-lever-group');
+      if (lever) {
+        lever.setAttribute('transform', `translate(${(openRatio * 12).toFixed(1)}, 0)`);
+      }
+    }
+
+    // =========================================================================
+    // مدیریت بوم افکت‌های نوری و تبدیل مختصات SVG به صفحه نمایش
+    // =========================================================================
+    function resizeCanvas() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      viewW = window.innerWidth;
+      viewH = window.innerHeight;
+      fxCanvas.width = Math.floor(viewW * dpr);
+      fxCanvas.height = Math.floor(viewH * dpr);
+      fxCanvas.style.width = `${viewW}px`;
+      fxCanvas.style.height = `${viewH}px`;
+      fxCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function svgToScreen(sx, sy) {
+      try {
+        const pt = svgEl.createSVGPoint();
+        pt.x = sx;
+        pt.y = sy;
+        const ctm = svgEl.getScreenCTM();
+        if (!ctm) return { x: 0, y: 0 };
+        const res = pt.matrixTransform(ctm);
+        return { x: res.x, y: res.y };
+      } catch (err) {
+        return { x: 0, y: 0 };
+      }
+    }
+
+    function spawnPulseWave(sx, sy, color, maxRadius = 110, width = 2.6) {
+      const origin = svgToScreen(sx, sy);
+      pulseWaves.push({
+        x: origin.x,
+        y: origin.y,
+        r: 10,
+        maxR: maxRadius,
+        color,
+        width,
+        alpha: 0.9
+      });
+    }
+
+    function spawnSparksAt(sx, sy, color, count = 8, outwardSpread = false) {
+      const origin = svgToScreen(sx, sy);
+      for (let i = 0; i < count; i++) {
+        if (scanSparks.length > 180) scanSparks.shift();
+        const ang = outwardSpread
+          ? Math.random() * Math.PI * 2
+          : Math.PI + (Math.random() - 0.5) * 1.65;
+        const speed = outwardSpread
+          ? 70 + Math.random() * 195
+          : 55 + Math.random() * 150;
+        scanSparks.push({
+          x: origin.x,
+          y: origin.y,
+          vx: Math.cos(ang) * speed,
+          vy: Math.sin(ang) * speed - (outwardSpread ? 0 : 28),
+          life: 0.3 + Math.random() * 0.42,
+          maxLife: 0.72,
+          size: 1.4 + Math.random() * 2,
+          color: Math.random() < 0.35 ? '#FFFFFF' : color
+        });
+      }
+    }
+
+    function drawFxCanvas(dt) {
+      fxCtx.clearRect(0, 0, viewW, viewH);
+      const benchScreenY = svgToScreen(430, BENCH_Y).y;
+
+      fxCtx.save();
+      fxCtx.globalCompositeOperation = 'lighter';
+
+      for (let i = pulseWaves.length - 1; i >= 0; i--) {
+        const w = pulseWaves[i];
+        w.r += dt * 190;
+        w.alpha = Math.max(0, 1 - w.r / w.maxR);
+        if (w.alpha <= 0.01) {
+          pulseWaves.splice(i, 1);
+          continue;
+        }
+        fxCtx.beginPath();
+        fxCtx.arc(w.x, w.y, w.r, 0, Math.PI * 2);
+        fxCtx.strokeStyle = w.color;
+        fxCtx.globalAlpha = w.alpha * 0.72;
+        fxCtx.lineWidth = w.width * w.alpha + 0.6;
+        fxCtx.stroke();
+      }
+
+      for (let i = scanSparks.length - 1; i >= 0; i--) {
+        const p = scanSparks[i];
+        p.life -= dt;
+        if (p.life <= 0) {
+          scanSparks.splice(i, 1);
+          continue;
+        }
+        p.vy += 320 * dt;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        if (p.y >= benchScreenY && p.vy > 0) {
+          p.y = benchScreenY;
+          p.vy *= -0.4;
+          p.vx *= 0.7;
+        }
+        const a = Math.max(0, p.life / p.maxLife);
+        fxCtx.globalAlpha = a;
+        fxCtx.fillStyle = p.color;
+        fxCtx.beginPath();
+        fxCtx.arc(p.x, p.y, p.size * a + 0.4, 0, Math.PI * 2);
+        fxCtx.fill();
+      }
+
+      fxCtx.restore();
+    }
+
+    // =========================================================================
+    // تغییر رنگ تم لیزر، دیافراگم و هاله‌ها (طلایی قفل / سرخ هشدار / سبز باز)
+    // =========================================================================
+    function setChamberPalette(primaryColor, glowColor) {
+      document.getElementById('in-beam-haze')?.setAttribute('stroke', glowColor);
+      document.getElementById('in-beam-halo')?.setAttribute('stroke', primaryColor);
+      document.getElementById('in-beam-body')?.setAttribute('stroke', primaryColor);
+      document.getElementById('out-beam-haze')?.setAttribute('stroke', glowColor);
+      document.getElementById('out-beam-halo')?.setAttribute('stroke', primaryColor);
+      document.getElementById('out-beam-body')?.setAttribute('stroke', primaryColor);
+
+      document.getElementById('laser-accent-band')?.setAttribute('fill', primaryColor);
+      document.getElementById('laser-warn-tri')?.setAttribute('stroke', primaryColor);
+      document.getElementById('laser-warn-dot')?.setAttribute('fill', primaryColor);
+      document.getElementById('laser-aperture-glow')?.setAttribute('fill', primaryColor);
+
+      document.getElementById('iris-hotspot-outer')?.setAttribute('fill', glowColor);
+      document.getElementById('iris-hotspot-mid')?.setAttribute('fill', primaryColor);
+      document.getElementById('iris-bezel-accent-left')?.setAttribute('stroke', primaryColor);
+      document.getElementById('iris-bezel-accent-right')?.setAttribute('stroke', primaryColor);
+      document.getElementById('iris-scan-bar')?.setAttribute('stroke', primaryColor);
+      document.getElementById('iris-bench-glow')?.setAttribute('fill', glowColor);
+      document.getElementById('iris-lever-knob')?.setAttribute('stroke', primaryColor);
+
+      document.getElementById('iris-lock-rect')?.setAttribute('stroke', primaryColor);
+      document.getElementById('iris-lock-shackle')?.setAttribute('stroke', primaryColor);
+      document.getElementById('det-lock-body')?.setAttribute('stroke', primaryColor);
+      document.getElementById('det-lock-shackle')?.setAttribute('stroke', primaryColor);
+      document.getElementById('det-lock-dot')?.setAttribute('fill', primaryColor);
+
+      document.querySelectorAll('.blade-highlight-edge').forEach(el => {
+        el.setAttribute('stroke', primaryColor);
+      });
+      document.querySelectorAll('.dial-major-tick').forEach(el => {
+        el.setAttribute('stroke', primaryColor);
+      });
+    }
+
+    // =========================================================================
+    // حلقه اصلی انیمیشن: زاویه لیزر، برخورد با تیغه‌های دیافراگم و عبور به دتکتور
+    // =========================================================================
+    function animationTick(now) {
+      const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameTs) / 1000));
+      lastFrameTs = now;
+
+      // ۱. حرکت نرم تیغه‌های دیافراگم و زاویه سر لیزر
+      const bladeLerp = isUnlocked ? 5.2 : 9.0;
+      currentBladeAngle += (targetBladeAngle - currentBladeAngle) * Math.min(1, dt * bladeLerp);
+      applyBladeAngle(currentBladeAngle);
+
+      const laserLerp = isUnlocked ? 7.0 : 11.5;
+      currentLaserDeg += (targetLaserDeg - currentLaserDeg) * Math.min(1, dt * laserLerp);
+      const rad = (currentLaserDeg * Math.PI) / 180;
+      const dx = Math.cos(rad);
+      const dy = Math.sin(rad);
+
+      // چرخش سر لیزر و انحنای کابل برق
+      document.getElementById('laser-head-group')?.setAttribute(
+        'transform',
+        `translate(${PIVOT_X}, ${PIVOT_Y}) rotate(${currentLaserDeg.toFixed(2)})`
+      );
+      const cableStartX = (PIVOT_X + (-82) * dx).toFixed(1);
+      const cableStartY = (PIVOT_Y + (-82) * dy).toFixed(1);
+      const ctrl1X = (parseFloat(cableStartX) - 42).toFixed(1);
+      const ctrl1Y = (parseFloat(cableStartY) + 12).toFixed(1);
+      const dCable = `M ${cableStartX} ${cableStartY} C ${ctrl1X} ${ctrl1Y}, 18 298, -110 304`;
+      document.getElementById('laser-power-cable')?.setAttribute('d', dCable);
+      document.getElementById('laser-power-cable-sheen')?.setAttribute('d', dCable);
+
+      // مختصات نوک نازل و نقطه تقاطع پرتو با صفحه جلویی دیافراگم (x = 430)
+      const nozzleX = PIVOT_X + NOZZLE_OFFSET * dx;
+      const nozzleY = PIVOT_Y + NOZZLE_OFFSET * dy;
+      const tIris = (IRIS_CX - PIVOT_X) / dx;
+      const irisHitY = PIVOT_Y + tIris * dy;
+
+      // به‌روزرسانی پرتو ورودی تا مرکز/سطح بسته دیافراگم
+      ['in-beam-haze', 'in-beam-halo', 'in-beam-body', 'in-beam-core', 'in-beam-pulse'].forEach(id => {
+        const line = document.getElementById(id);
+        if (!line) return;
+        line.setAttribute('x1', nozzleX.toFixed(1));
+        line.setAttribute('y1', nozzleY.toFixed(1));
+        line.setAttribute('x2', IRIS_CX.toFixed(1));
+        line.setAttribute('y2', irisHitY.toFixed(1));
+      });
+
+      // ۲. بررسی عبور پرتو از دیافراگم (فقط پس از تأیید هویت و باز شدن واقعی تیغه‌ها)
+      const openRadiusY = 70 * Math.sin((Math.abs(currentBladeAngle) + 2.2) * Math.PI / 180);
+      const beamPassesThrough = isUnlocked && currentBladeAngle < -12 && Math.abs(irisHitY - IRIS_CY) < openRadiusY - 4;
+
+      const outgoingGroup = document.getElementById('outgoing-laser-beam');
+      const hotspot = document.getElementById('iris-impact-hotspot');
+      const lockGlyph = document.getElementById('iris-front-lock-glyph');
+      const detFlare = document.getElementById('detector-hit-flare');
+      const scanGroup = document.getElementById('iris-scanner-line-group');
+
+      if (beamPassesThrough) {
+        // پرتو مستقیم از میان دیافراگم باز عبور کرده و به شیشه دتکتور می‌خورد
+        const tDet = (DETECTOR_FACE_X - PIVOT_X) / dx;
+        const detHitY = PIVOT_Y + tDet * dy;
+        const hitDetector = Math.abs(detHitY - DETECTOR_CENTER_Y) <= DETECTOR_HALF_HEIGHT;
+
+        if (outgoingGroup) outgoingGroup.setAttribute('opacity', '1');
+        ['out-beam-haze', 'out-beam-halo', 'out-beam-body', 'out-beam-core', 'out-beam-pulse'].forEach(id => {
+          const line = document.getElementById(id);
+          if (!line) return;
+          line.setAttribute('x1', IRIS_CX.toFixed(1));
+          line.setAttribute('y1', irisHitY.toFixed(1));
+          line.setAttribute('x2', hitDetector ? DETECTOR_FACE_X.toFixed(1) : '960');
+          line.setAttribute('y2', hitDetector ? detHitY.toFixed(1) : (PIVOT_Y + ((960 - PIVOT_X) / dx) * dy).toFixed(1));
+        });
+
+        if (hotspot) hotspot.style.opacity = '0';
+        if (lockGlyph) lockGlyph.style.opacity = '0';
+        if (detFlare) detFlare.style.opacity = hitDetector ? '1' : '0';
+        if (scanGroup) scanGroup.setAttribute('opacity', '0');
+      } else {
+        // حالت عادی 401: دیافراگم بسته است و جلوی پرتو را گرفته
+        if (outgoingGroup) outgoingGroup.setAttribute('opacity', '0');
+        if (detFlare) detFlare.style.opacity = '0';
+        if (lockGlyph) lockGlyph.style.opacity = '0.92';
+
+        if (hotspot) {
+          hotspot.style.opacity = '1';
+          hotspot.setAttribute('transform', `translate(${IRIS_CX}, ${irisHitY.toFixed(1)})`);
+          const pulseScale = 1 + Math.sin(now / 120) * 0.08 + (isHovered ? 0.12 : 0);
+          document.getElementById('iris-hotspot-outer')?.setAttribute('r', (22 * pulseScale).toFixed(1));
+        }
+
+        // خط اسکنر عمودی ملایم روی سطح دیافراگم بسته
+        if (scanGroup) {
+          scanPhase += dt * (isHovered ? 2.4 : 1.4);
+          const scanOffsetY = Math.sin(scanPhase) * 60;
+          scanGroup.setAttribute('opacity', '1');
+          scanGroup.setAttribute('transform', `translate(0, ${scanOffsetY.toFixed(1)})`);
+        }
+
+        // جرقه‌های ریز هنگام برخورد مداوم پرتو به تیغه‌های بسته
+        if (Math.random() < (isHovered ? 0.55 : 0.25)) {
+          const sparkCol = messageResetTimer ? '#FF4D6D' : '#FFD60A';
+          spawnSparksAt(IRIS_CX, irisHitY, sparkCol, 1, false);
+        }
+      }
+
+      // ۳. رسم امواج پالس و جرقه‌های روی بوم Canvas
+      drawFxCanvas(dt);
+
+      requestAnimationFrame(animationTick);
+    }
+
+    // =========================================================================
+    // تعامل کاربر: حرکت موس برای نشانه روی دیافراگم، هاور، کلیک و رد عبور
+    // =========================================================================
+    function markUserMoved() {
+      if (!hasUserMoved) {
+        hasUserMoved = true;
+        const hint = document.getElementById('laser-aim-hint');
+        if (hint) hint.style.opacity = '0';
+      }
+    }
+
+    function aimLaserAtClientPoint(clientX, clientY) {
+      if (isUnlocked) return;
+      try {
+        const pt = svgEl.createSVGPoint();
+        pt.x = clientX;
+        pt.y = clientY;
+        const ctm = svgEl.getScreenCTM();
+        if (!ctm) return;
+        const svgPt = pt.matrixTransform(ctm.inverse());
+
+        const dx = Math.max(40, svgPt.x - PIVOT_X);
+        const dy = svgPt.y - PIVOT_Y;
+        const deg = (Math.atan2(dy, dx) * 180) / Math.PI;
+        targetLaserDeg = Math.min(MAX_LASER_DEG, Math.max(MIN_LASER_DEG, deg));
+        markUserMoved();
+      } catch (err) {
+        // جلوگیری از خطا پیش از آماده شدن CTM
+      }
+    }
+
+    function setHoveredState(active) {
+      if (isUnlocked) return;
+      isHovered = active;
+
+      const desc = document.getElementById('error-desc-text');
+      if (active) {
+        targetBladeAngle = ANGLE_HOVER_PEEK;
+        spawnPulseWave(IRIS_CX, IRIS_CY, '#FFD60A', 95, 2.0);
+        if (desc && !messageResetTimer) {
+          desc.textContent = 'دیافراگم قفل است — برای باز شدن مسیر، وارد حساب شوید';
+        }
+      } else {
+        targetBladeAngle = ANGLE_CLOSED;
+        if (desc && !messageResetTimer) {
+          desc.textContent = 'هویت شما هنوز شناسایی نشده؛ دیافراگم جلوی پرتو لیزر رو بسته';
+        }
+      }
+    }
+
+    /**
+     * واکنش کلیک روی دیافراگم بسته: لرزش، مقاومت تیغه‌ها، پالس سرخ و باز شدن مودال ورود در کلیک دوم
+     */
+    function triggerLockedApertureAttempt() {
+      if (isUnlocked) return;
+      denyClickCount += 1;
+
+      const tIris = (IRIS_CX - PIVOT_X) / Math.cos((currentLaserDeg * Math.PI) / 180);
+      const hitY = PIVOT_Y + tIris * Math.sin((currentLaserDeg * Math.PI) / 180);
+
+      targetBladeAngle = ANGLE_CLICK_TRY;
+      setChamberPalette('#FF4D6D', '#D90429');
+      spawnPulseWave(IRIS_CX, hitY, '#FF4D6D', 120, 3.2);
+      spawnSparksAt(IRIS_CX, hitY, '#FF4D6D', 16, false);
+
+      const frame = document.getElementById('unified-401-frame');
+      if (frame) {
+        frame.classList.remove('shake-deny');
+        void frame.offsetWidth;
+        frame.classList.add('shake-deny');
+      }
+
+      const flash = document.getElementById('screen-flash-overlay');
+      if (flash) {
+        flash.style.backgroundColor = '#D90429';
+        flash.style.opacity = '0.14';
+        setTimeout(() => { flash.style.opacity = '0'; }, 130);
+      }
+
+      const desc = document.getElementById('error-desc-text');
+      if (desc) {
+        desc.textContent = 'عدم احراز هویت! تا وارد نشوید، دیافراگم باز نمی‌شود';
+        desc.style.color = '#FF4D6D';
+      }
+
+      if (messageResetTimer) clearTimeout(messageResetTimer);
+      messageResetTimer = setTimeout(() => {
+        messageResetTimer = null;
+        if (!isUnlocked) {
+          setChamberPalette('#FFD60A', '#FFC300');
+          targetBladeAngle = isHovered ? ANGLE_HOVER_PEEK : ANGLE_CLOSED;
+          if (desc) {
+            desc.style.color = '#FFD60A';
+            desc.textContent = isHovered
+              ? 'دیافراگم قفل است — برای باز شدن مسیر، وارد حساب شوید'
+              : 'هویت شما هنوز شناسایی نشده؛ دیافراگم جلوی پرتو لیزر رو بسته';
+          }
+        }
+      }, 650);
+
+      if (denyClickCount >= 2) {
+        setTimeout(() => {
+          if (!isUnlocked) openLoginModal();
+        }, 420);
+      }
+    }
+
+    function bindApertureEvents() {
+      // دنبال کردن موس در سراسر صفحه برای تکان خوردن پرتو روی تیغه‌های بسته
+      window.addEventListener('mousemove', (e) => {
+        aimLaserAtClientPoint(e.clientX, e.clientY);
+      }, { passive: true });
+
+      // تعامل مستقیم با دیافراگم (هاور، کلیک، کیبورد)
+      if (irisHitArea) {
+        irisHitArea.addEventListener('mouseenter', () => setHoveredState(true));
+        irisHitArea.addEventListener('mouseleave', () => setHoveredState(false));
+        irisHitArea.addEventListener('click', (e) => {
+          e.stopPropagation();
+          triggerLockedApertureAttempt();
+        });
+        irisHitArea.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            triggerLockedApertureAttempt();
+          }
+        });
+      }
+
+      // کلیک در فضای صحنه هم مقاومت سپر/دیافراگم را نشان دهد
+      svgEl.addEventListener('mousedown', (e) => {
+        if (isUnlocked) return;
+        aimLaserAtClientPoint(e.clientX, e.clientY);
+        if (e.target !== irisHitArea?.firstElementChild) {
+          triggerLockedApertureAttempt();
+        }
+      });
+
+      // پشتیبانی کامل از لمس در موبایل و تبلت
+      svgEl.addEventListener('touchstart', (e) => {
+        if (isUnlocked || !e.touches || !e.touches[0]) return;
+        e.preventDefault();
+        aimLaserAtClientPoint(e.touches[0].clientX, e.touches[0].clientY);
+        setHoveredState(true);
+        triggerLockedApertureAttempt();
+      }, { passive: false });
+
+      svgEl.addEventListener('touchmove', (e) => {
+        if (isUnlocked || !e.touches || !e.touches[0]) return;
+        e.preventDefault();
+        aimLaserAtClientPoint(e.touches[0].clientX, e.touches[0].clientY);
+      }, { passive: false });
+
+      window.addEventListener('touchend', () => {
+        if (!isUnlocked) {
+          setTimeout(() => { if (!isUnlocked) setHoveredState(false); }, 1000);
+        }
+      }, { passive: true });
+
+      // کنترل دقیق زاویه لیزر با کلیدهای جهت‌نما بالا/پایین
+      window.addEventListener('keydown', (e) => {
+        if (isUnlocked) return;
+        const activeTag = document.activeElement ? document.activeElement.tagName : '';
+        if (activeTag === 'INPUT' || activeTag === 'TEXTAREA') return;
+
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          markUserMoved();
+          targetLaserDeg = Math.min(MAX_LASER_DEG, targetLaserDeg + 1.2);
+        } else if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          markUserMoved();
+          targetLaserDeg = Math.max(MIN_LASER_DEG, targetLaserDeg - 1.2);
+        }
+      });
+    }
+
+    // =========================================================================
+    // توابع مودال ورود، باز شدن کامل دیافراگم و عبور پرتو به دتکتور
+    // =========================================================================
+    function openLoginModal() {
+      if (ENABLE_LIVE_LOGIN_REDIRECT) {
+        window.location.href = LOGIN_URL;
+        return;
+      }
+      selectLoginRole(currentRole);
+      document.getElementById('login-modal')?.classList.remove('hidden');
+    }
+
+    function closeLoginModal() {
+      document.getElementById('login-modal')?.classList.add('hidden');
+    }
+
+    function selectLoginRole(role) {
+      currentRole = role;
+      document.querySelectorAll('.role-pill').forEach(btn => {
+        btn.className = 'role-pill py-2 rounded-xl text-[11px] font-bold border border-[#003566] bg-[#000814] text-slate-300 hover:border-[#FFD60A]/50 transition cursor-pointer';
+      });
+      const active = document.getElementById('role-' + role);
+      if (active) {
+        active.className = 'role-pill py-2 rounded-xl text-[11px] font-extrabold border border-[#FFC300] bg-[#FFC300] text-[#000814] transition cursor-pointer';
+      }
+      const labels = { reviewers: 'داوران', professors: 'اساتید', students: 'دانشجویان' };
+      const submitBtn = document.getElementById('modal-login-submit');
+      if (submitBtn) {
+        submitBtn.textContent = `تأیید هویت و ورود به پنل ${labels[role]}`;
+      }
+    }
+
+    /**
+     * شبیه‌سازی موفقیت ورود: تراز شدن لیزر، باز شدن دیافراگم و عبور پرتو سبز به دتکتور
+     */
+    function handleLoginSubmit(event) {
+      event.preventDefault();
+      closeLoginModal();
+
+      isUnlocked = true;
+      isHovered = false;
+      targetLaserDeg = 0; // تراز مستقیم رو به مرکز دتکتور
+      targetBladeAngle = ANGLE_UNLOCKED;
+
+      setChamberPalette('#10B981', '#10B981');
+      spawnPulseWave(IRIS_CX, IRIS_CY, '#10B981', 145, 3.4);
+      spawnSparksAt(IRIS_CX, IRIS_CY, '#10B981', 26, true);
+      setTimeout(() => {
+        spawnPulseWave(DETECTOR_FACE_X, DETECTOR_CENTER_Y, '#10B981', 110, 2.8);
+        spawnSparksAt(DETECTOR_FACE_X, DETECTOR_CENTER_Y, '#10B981', 18, true);
+      }, 280);
+
+      // سبز شدن LED و باز شدن ضامن قفل دتکتور
+      const led = document.getElementById('detector-status-led');
+      if (led) {
+        led.setAttribute('fill', '#10B981');
+        led.classList.remove('anim-standby-led');
+      }
+      const detShackle = document.getElementById('det-lock-shackle');
+      if (detShackle) {
+        detShackle.style.transform = 'translateY(-4px) rotate(-18deg)';
+        detShackle.style.transformOrigin = '4.5px -2px';
+      }
+      const reticle = document.getElementById('detector-lock-reticle');
+      if (reticle) {
+        reticle.setAttribute('opacity', '1');
+        reticle.setAttribute('stroke-dashoffset', '0');
+      }
+
+      const hint = document.getElementById('laser-aim-hint');
+      if (hint) hint.style.opacity = '0';
+
+      const flash = document.getElementById('screen-flash-overlay');
+      if (flash) {
+        flash.style.backgroundColor = '#10B981';
+        flash.style.opacity = '0.2';
+        setTimeout(() => { flash.style.opacity = '0'; }, 240);
+      }
+
+      const watermark = document.getElementById('bg-401-watermark');
+      if (watermark) {
+        watermark.textContent = '200';
+        watermark.setAttribute('fill', '#10B981');
+        watermark.setAttribute('fill-opacity', '0.24');
+        watermark.setAttribute('stroke', '#10B981');
+        watermark.setAttribute('stroke-opacity', '0.32');
+      }
+
+      const title = document.getElementById('error-title-text');
+      const desc = document.getElementById('error-desc-text');
+      if (title) {
+        title.textContent = 'هویت شما با موفقیت تأیید شد';
+        title.className = 'text-xl sm:text-3xl font-extrabold text-[#10B981] text-glow-emerald transition-colors duration-300';
+      }
+      if (desc) {
+        desc.textContent = 'دیافراگم باز شد و پرتو لیزر به دتکتور متصل گردید';
+        desc.style.color = '#E2E8F0';
+      }
+
+      document.getElementById('primary-login-btn')?.classList.add('hidden');
+      document.getElementById('reset-demo-btn')?.classList.remove('hidden');
+
+      showToast('ورود موفق! در نسخه متصل به سرور به پنل کاربری منتقل می‌شوید.', true);
+    }
+
+    /**
+     * بازنشانی صفحه به حالت قفل 401 برای تست مجدد
+     */
+    function resetApertureDemo() {
+      isUnlocked = false;
+      isHovered = false;
+      denyClickCount = 0;
+      hasUserMoved = false;
+      targetLaserDeg = -1.5;
+      targetBladeAngle = ANGLE_CLOSED;
+
+      setChamberPalette('#FFD60A', '#FFC300');
+
+      const led = document.getElementById('detector-status-led');
+      if (led) {
+        led.setAttribute('fill', '#FF4D6D');
+        led.classList.add('anim-standby-led');
+      }
+      const detShackle = document.getElementById('det-lock-shackle');
+      if (detShackle) detShackle.style.transform = '';
+      const reticle = document.getElementById('detector-lock-reticle');
+      if (reticle) {
+        reticle.setAttribute('opacity', '0');
+        reticle.setAttribute('stroke-dashoffset', '289');
+      }
+      const hint = document.getElementById('laser-aim-hint');
+      if (hint) hint.style.opacity = '';
+
+      const watermark = document.getElementById('bg-401-watermark');
+      if (watermark) {
+        watermark.textContent = '401';
+        watermark.setAttribute('fill', '#FFC300');
+        watermark.setAttribute('fill-opacity', '0.22');
+        watermark.setAttribute('stroke', '#FFD60A');
+        watermark.setAttribute('stroke-opacity', '0.22');
+      }
+
+      const title = document.getElementById('error-title-text');
+      const desc = document.getElementById('error-desc-text');
+      if (title) {
+        title.textContent = 'ابتدا وارد حساب کاربری خود شوید';
+        title.className = 'text-xl sm:text-3xl font-extrabold text-white drop-shadow-[0_4px_18px_rgba(0,8,20,0.95)] transition-colors duration-300';
+      }
+      if (desc) {
+        desc.textContent = 'هویت شما هنوز شناسایی نشده؛ دیافراگم جلوی پرتو لیزر رو بسته';
+        desc.style.color = '#FFD60A';
+      }
+
+      document.getElementById('primary-login-btn')?.classList.remove('hidden');
+      document.getElementById('reset-demo-btn')?.classList.add('hidden');
+    }
+
+    function goToHomePage() {
+      if (ENABLE_LIVE_HOME_REDIRECT) {
+        window.location.href = HOME_URL;
+        return;
+      }
+      showToast('در نسخه سرور، مستقیم به صفحه اصلی (/) منتقل می‌شوید.', true);
+    }
+
+    function showToast(msg, isSuccess = false) {
+      const toast = document.getElementById('status-toast');
+      const box = document.getElementById('toast-box');
+      const dot = document.getElementById('toast-dot');
+      const text = document.getElementById('toast-text');
+      if (!toast || !box || !dot || !text) return;
+
+      const color = isSuccess ? '#10B981' : '#FFD60A';
+      box.style.borderColor = color;
+      dot.style.backgroundColor = color;
+      text.textContent = msg;
+
+      toast.classList.remove('opacity-0', 'translate-y-4');
+      toast.classList.add('opacity-100', 'translate-y-0');
+
+      if (toastHideTimer) clearTimeout(toastHideTimer);
+      toastHideTimer = setTimeout(() => {
+        toast.classList.remove('opacity-100', 'translate-y-0');
+        toast.classList.add('opacity-0', 'translate-y-4');
+      }, 2800);
+    }
+
+    // راه‌اندازی صفحه و حلقه انیمیشن پس از بارگذاری کامل
+    window.onload = function () {
+      resizeCanvas();
+      window.addEventListener('resize', resizeCanvas);
+      buildDialAndIrisBlades();
+      applyBladeAngle(ANGLE_CLOSED);
+      bindApertureEvents();
+      lastFrameTs = performance.now();
+      requestAnimationFrame(animationTick);
+    };
+  </script>
+</body>
+</html>
