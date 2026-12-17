@@ -616,6 +616,17 @@ def chess_leaderboard(request):
     return JsonResponse(_maze_leaderboard_data(request.user))
 
 
+MAZE_LEVEL_INVENTORIES = {
+    1: 2, 2: 2, 3: 2, 4: 3, 5: 3,
+    6: 3, 7: 4, 8: 3, 9: 4, 10: 4,
+}
+MAZE_MAX_DEATHS = 3
+
+
+def _maze_max_time_s(level):
+    return 22 + level * 9
+
+
 @require_POST
 @login_required(login_url='student:login')
 def chess_score(request):
@@ -636,19 +647,39 @@ def chess_score(request):
     except (TypeError, ValueError):
         return JsonResponse({'ok': False, 'error': 'invalid_numbers'}, status=400)
 
-    if not (1 <= level <= 10) or time_ms < 800 or time_ms > 3600000 or pulses < 1 or deaths < 0:
+    if not (1 <= level <= 10) or pulses < 1 or pulses > 500 or deaths < 0:
         return JsonResponse({'ok': False, 'error': 'out_of_range'}, status=400)
 
-    optical_saved = bool(payload.get('optical_saved', False))
+    max_time_s = _maze_max_time_s(level)
+    if time_ms < 800 or time_ms > max_time_s * 1000:
+        return JsonResponse({'ok': False, 'error': 'time_limit_exceeded'}, status=400)
+    if deaths >= MAZE_MAX_DEATHS:
+        return JsonResponse({'ok': False, 'error': 'max_deaths_exceeded'}, status=400)
+
+    inv_total = MAZE_LEVEL_INVENTORIES[level]
+    if 'elements_used' in payload:
+        try:
+            elements_used = int(payload.get('elements_used'))
+        except (TypeError, ValueError):
+            return JsonResponse({'ok': False, 'error': 'invalid_elements'}, status=400)
+        if not (0 <= elements_used <= inv_total):
+            return JsonResponse({'ok': False, 'error': 'invalid_elements'}, status=400)
+    else:
+        optical_saved = bool(payload.get('optical_saved', False))
+        elements_used = max(0, inv_total - 1) if optical_saved else inv_total
+
     difficulty = 1.0 + (level - 1) * (2.0 / 9.0)
     base = round(1000 * difficulty)
-    par_time_s = 12 + level * 6
-    time_bonus = max(0, round((par_time_s - (time_ms / 1000.0)) * 18))
+    elapsed_s = time_ms / 1000.0
+    speed_ratio = max(0.0, (max_time_s - elapsed_s) / max_time_s)
+    time_bonus = round((speed_ratio ** 1.35) * (1500 + level * 200))
     par_pulses = 10 + level * 4
-    pulse_bonus = max(0, (par_pulses - pulses) * 12)
-    optical_bonus = 300 if optical_saved else 0
-    no_death_bonus = 250 if deaths == 0 else 0
-    level_score = base + time_bonus + pulse_bonus + optical_bonus + no_death_bonus
+    pulse_bonus = max(0, (par_pulses - pulses) * 14)
+    unused_elements = max(0, inv_total - elements_used)
+    optical_bonus = (unused_elements * 400) + (900 if elements_used == 0 else 0)
+    no_death_bonus = 350 if deaths == 0 else 0
+    death_penalty = deaths * 220
+    level_score = max(100, base + time_bonus + pulse_bonus + optical_bonus + no_death_bonus - death_penalty)
 
     with transaction.atomic():
         get_object_or_404(User.objects.select_for_update(), pk=request.user.pk, is_active=True)
@@ -676,5 +707,16 @@ def chess_score(request):
         'level_scores': record.level_scores,
         'total_score': record.total_score,
         'max_level': record.max_level,
+        'breakdown': {
+            'base': base,
+            'time_bonus': time_bonus,
+            'pulse_bonus': pulse_bonus,
+            'optical_bonus': optical_bonus,
+            'no_death_bonus': no_death_bonus,
+            'death_penalty': death_penalty,
+            'elements_used': elements_used,
+            'unused_elements': unused_elements,
+            'max_time_s': max_time_s,
+        },
         **_maze_leaderboard_data(request.user),
     })

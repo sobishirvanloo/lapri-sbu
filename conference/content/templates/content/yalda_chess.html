@@ -3,10 +3,10 @@
 {% block extra_head %}
 <link rel="stylesheet" href="/assets/css/yalda-utilities.css">
 <link rel="stylesheet" href="/assets/css/yalda.css?v=5">
-<link rel="stylesheet" href="/assets/css/opto_maze.css?v=10">
+<link rel="stylesheet" href="/assets/css/opto_maze.css?v=11">
 <script defer src="/assets/js/yalda.js?v=5"></script>
 <script defer src="/assets/js/vendor/three.min.js"></script>
-<script defer src="/assets/js/opto_maze.js?v=9"></script>
+<script defer src="/assets/js/opto_maze.js?v=10"></script>
 {% endblock %}
 {% block content %}
 <div id="yalda" dir="rtl">
@@ -56,7 +56,7 @@
             <div class="opto-hud-title-row">
               <h2 class="opto-hud-title">هزارتوی اپتوژنتیک (Opto-Mouse Maze Pro 3D)</h2>
               <div class="opto-hud-actions">
-                <button type="button" id="opto-fullscreen-btn" class="opto-btn primary" title="نمایش تمام‌صفحه">⛶ تمام‌صفحه</button>
+                <button type="button" id="opto-fullscreen-btn" class="opto-btn opto-fs-cta" data-fullframe-toggle title="فول‌فریم کردن بازی (ESC برای خروج)">⛶ فول‌فریم کامل</button>
                 <button type="button" id="opto-zoom-in" class="opto-btn" title="بزرگ‌نمایی">+</button>
                 <button type="button" id="opto-zoom-out" class="opto-btn" title="کوچک‌نمایی">−</button>
                 <button type="button" id="opto-cam-reset" class="opto-btn">🎥 بازنشانی دوربین</button>
@@ -65,10 +65,11 @@
             </div>
             <div class="opto-stats">
               <span class="opto-pill">مرحله: <strong id="hud-level">1 / 10</strong></span>
-              <span class="opto-pill">زمان: <strong id="hud-time">0.0s</strong></span>
+              <span class="opto-pill" id="hud-time-pill">زمان: <strong id="hud-time">0.0s / 31s</strong></span>
               <span class="opto-pill">سنسور: <strong id="hud-detectors">0 / 1</strong></span>
               <span class="opto-pill">پالس نوری: <strong id="hud-pulses">0</strong></span>
-              <span class="opto-pill">برخورد: <strong id="hud-deaths">0</strong></span>
+              <span class="opto-pill" id="hud-deaths-pill">برخورد: <strong id="hud-deaths">0 / 3</strong></span>
+              <span class="opto-pill">المان مصرفی: <strong id="hud-elements">0 / 2</strong></span>
               <span class="opto-pill">امتیاز کل: <strong id="hud-score">0</strong></span>
               <span class="opto-pill opto-gate-pill" id="hud-gate-pill" hidden>دروازه زرد: <strong id="hud-gate">0.0s</strong></span>
             </div>
@@ -88,30 +89,60 @@
                 <div class="opto-eye-lid right" aria-hidden="true"></div>
                 <div class="opto-lens-glint left" aria-hidden="true"><span class="opto-eye-pupil"></span></div>
                 <div class="opto-lens-glint right" aria-hidden="true"><span class="opto-eye-pupil"></span></div>
+                <div class="opto-crt-glow" aria-hidden="true"></div>
+                <div class="opto-hand-spark left" aria-hidden="true"></div>
+                <div class="opto-hand-spark right" aria-hidden="true"></div>
               </div>
+              <div class="opto-live-scanline" aria-hidden="true"></div>
               <div class="opto-live-tint" aria-hidden="true"></div>
               <span class="opto-live-badge"><span class="opto-live-dot"></span> LIVE</span>
-              <div class="opto-live-caption">اپراتور آزمایشگاه اپتوژنتیک</div>
+              <div id="opto-live-caption" class="opto-live-caption">اپراتور آزمایشگاه • در حال رصد</div>
             </div>
           </div>
         </div>
 
-        <!-- بوم سه‌بعدی WebGL میز اپتیکی -->
-        <div class="opto-canvas-wrap">
-          <canvas id="opto-maze-canvas"></canvas>
-          <span class="opto-cam-hint">نصب/چرخش المان: کلیک روی حفره M6 (یا R) · چرخش دوربین: کشیدن · حرکت: WASD / جهت‌نما</span>
-          <div id="opto-overlay" class="opto-overlay-msg" hidden>
-            <div class="opto-overlay-card">
-              <h3 id="opto-overlay-title"></h3>
-              <p id="opto-overlay-desc"></p>
-              <button type="button" id="opto-overlay-btn" class="opto-btn primary"></button>
+        <!-- چیدمان ستونی المان‌های اپتیکی در کنار میز اپتیکی سه‌بعدی -->
+        <div class="opto-bench-row">
+          <aside class="opto-tools-dock" aria-label="ستون المان‌های اپتیکی">
+            <div class="opto-tools-dock-head">
+              <div class="opto-tools-dock-title">
+                <span class="opto-dock-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 22 8.5 22 15.5 12 22 2 15.5 2 8.5 12 2"/><line x1="12" y1="22" x2="12" y2="15.5"/><polyline points="22 8.5 12 15.5 2 8.5"/></svg>
+                </span>
+                <span>المان‌های اپتیکی</span>
+              </div>
+              <span id="opto-economy-badge" class="opto-economy-badge">💎 بدون المان: بیشترین امتیاز</span>
+            </div>
+            <div id="opto-tools" class="opto-tools-col"></div>
+            <div id="opto-tool-actions" class="opto-tool-actions"></div>
+          </aside>
+
+          <!-- بوم سه‌بعدی WebGL میز اپتیکی -->
+          <div class="opto-canvas-wrap">
+            <canvas id="opto-maze-canvas"></canvas>
+            <button type="button" id="opto-canvas-fullscreen" class="opto-canvas-fs-btn" data-fullframe-toggle title="فول‌فریم کردن بازی">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+              <span>فول‌فریم</span>
+            </button>
+            <span class="opto-cam-hint">نصب/چرخش المان: کلیک روی حفره M6 (یا R) · چرخش دوربین: کشیدن · حرکت: WASD / جهت‌نما</span>
+            <div id="opto-overlay" class="opto-overlay-msg" hidden>
+              <div class="opto-overlay-card">
+                <h3 id="opto-overlay-title"></h3>
+                <p id="opto-overlay-desc"></p>
+                <button type="button" id="opto-overlay-btn" class="opto-btn primary"></button>
+              </div>
             </div>
           </div>
         </div>
 
-        <!-- نوار ابزار المان‌های اپتیکی + کنترل لمسی موبایل -->
+        <!-- کنترل‌های جهت لمسی و قوانین امتیازدهی -->
         <div class="opto-toolbar">
-          <div id="opto-tools" class="opto-tools"></div>
+          <div class="opto-quick-rules">
+            <span class="opto-rule-chip">⏱ تایم کمتر = امتیاز بیشتر</span>
+            <span class="opto-rule-chip">💎 استفاده نکردن از المان‌ها = پاداش ویژه</span>
+            <span class="opto-rule-chip danger">⚠ حداکثر ۳ برخورد با لیزر</span>
+            <button type="button" id="opto-restart-btn" class="opto-btn">↺ شروع مجدد مرحله</button>
+          </div>
           <div class="opto-dpad" aria-label="کنترل جهت موش">
             <span></span>
             <button type="button" data-dir="up" aria-label="بالا">↑</button>

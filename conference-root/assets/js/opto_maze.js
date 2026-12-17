@@ -10,6 +10,7 @@
 
     var liveCam = document.getElementById("opto-live-cam");
     var liveImgWrap = document.getElementById("opto-live-img-wrap");
+    var liveCaption = document.getElementById("opto-live-caption");
     var pupilEls = root.querySelectorAll(".opto-eye-pupil");
     var mouseCard = document.getElementById("opto-mouse-card");
     var mouseStateEl = document.getElementById("opto-mouse-state");
@@ -19,17 +20,25 @@
     var overlayBtn = document.getElementById("opto-overlay-btn");
     var levelBarEl = document.getElementById("opto-level-bar");
     var toolsEl = document.getElementById("opto-tools");
+    var toolActionsEl = document.getElementById("opto-tool-actions");
+    var economyBadgeEl = document.getElementById("opto-economy-badge");
     var levelHintEl = document.getElementById("opto-level-hint");
 
     var hudLevel = document.getElementById("hud-level");
     var hudTime = document.getElementById("hud-time");
+    var hudTimePill = document.getElementById("hud-time-pill");
     var hudDetectors = document.getElementById("hud-detectors");
     var hudPulses = document.getElementById("hud-pulses");
     var hudDeaths = document.getElementById("hud-deaths");
+    var hudDeathsPill = document.getElementById("hud-deaths-pill");
+    var hudElements = document.getElementById("hud-elements");
     var hudScore = document.getElementById("hud-score");
     var hudGatePill = document.getElementById("hud-gate-pill");
     var hudGate = document.getElementById("hud-gate");
     var fullScreenBtn = document.getElementById("opto-fullscreen-btn");
+    var canvasFsBtn = document.getElementById("opto-canvas-fullscreen");
+    var fullFrameBtns = root.querySelectorAll("[data-fullframe-toggle]");
+    var restartBtn = document.getElementById("opto-restart-btn");
     var soundBtn = document.getElementById("opto-sound-btn");
     var camResetBtn = document.getElementById("opto-cam-reset");
     var zoomInBtn = document.getElementById("opto-zoom-in");
@@ -790,11 +799,29 @@
             }
         }
     ];
+    var MAX_DEATHS = 3;
+    function getMaxTimeS(lvl) {
+        return 22 + lvl.id * 9;
+    }
+    function getInventoryTotal(lvl) {
+        return Object.values(lvl.inventory || {}).reduce(function (a, b) { return a + (Number(b) || 0); }, 0);
+    }
+
     var TOOL_NAMES = {
         blocker: "مسدودکننده پرتو",
         mirror: "آینه چرخان",
         splitter: "تقسیم‌کننده پرتو",
         attenuator: "فیلتر کاهنده"
+    };
+
+    var TOOL_ICONS = {
+        mirror: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="18" x2="18" y2="6" stroke-width="2.6"/><path d="M3 10h8v-7" stroke="#f59e0b" stroke-width="2"/><polyline points="8 5 11 2 14 5" stroke="#f59e0b"/></svg>',
+        splitter: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="7" width="10" height="10" rx="2"/><line x1="7" y1="17" x2="17" y2="7"/><path d="M2 12h19" stroke="#06b6d4"/><path d="M12 12V3" stroke="#10b981"/></svg>',
+        attenuator: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="4" width="6" height="16" rx="2" fill="currentColor" fill-opacity="0.16"/><line x1="2" y1="12" x2="9" y2="12" stroke="#ef4444" stroke-width="2.4"/><line x1="15" y1="12" x2="22" y2="12" stroke="#38bdf8" stroke-dasharray="2 2"/></svg>',
+        blocker: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="12" y="4" width="6" height="16" rx="1.5" fill="currentColor" fill-opacity="0.22"/><line x1="2" y1="12" x2="12" y2="12" stroke="#ef4444" stroke-width="2.4"/><line x1="19" y1="8" x2="22" y2="6"/><line x1="19" y1="16" x2="22" y2="18"/></svg>',
+        rotate: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>',
+        remove: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>',
+        clear: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>'
     };
 
     var GUEST_STORE_KEY = "quantum_opto_maze_guest_v1";
@@ -1383,6 +1410,8 @@
         state.paused = false;
         state.shockwave = 0;
         state.detectorsLit = {};
+        state.detectorHold = {};
+        state.warnCooldown = 0;
 
         for (var y = 0; y < ROWS; y++) {
             for (var x = 0; x < COLS; x++) {
@@ -1455,75 +1484,119 @@
     }
 
     function renderToolbar() {
-        if (!toolsEl) return;
-        toolsEl.innerHTML = "";
         var lvl = LEVELS[state.levelIdx];
         var keys = Object.keys(lvl.inventory || {});
-        keys.forEach(function (kind) {
-            var maxCount = lvl.inventory[kind] || 0;
-            var left = maxCount - countPlaced(kind);
-            var btn = document.createElement("button");
-            btn.type = "button";
-            btn.className = "opto-btn" + (!state.removeMode && state.selectedTool === kind ? " active" : "");
-            btn.textContent = TOOL_NAMES[kind] + " (" + left + "/" + maxCount + ")";
-            btn.addEventListener("click", function () {
-                state.removeMode = false;
-                state.selectedTool = kind;
-                updateGhostPreview();
-                renderToolbar();
-            });
-            toolsEl.appendChild(btn);
-        });
+        var invTotal = getInventoryTotal(lvl);
+        var usedCount = state.placed.length;
+        var unused = Math.max(0, invTotal - usedCount);
 
-        var rotBtn = document.createElement("button");
-        rotBtn.type = "button";
-        rotBtn.className = "opto-btn";
-        rotBtn.title = "کلید میانبر R";
-        rotBtn.textContent = "↻ چرخش (" + state.ghostAngle + "°)";
-        rotBtn.addEventListener("click", rotateActiveOptic);
-        toolsEl.appendChild(rotBtn);
-
-        var rmBtn = document.createElement("button");
-        rmBtn.type = "button";
-        rmBtn.className = "opto-btn danger" + (state.removeMode ? " active" : "");
-        rmBtn.textContent = state.removeMode ? "🗑 حالت حذف: روشن" : "🗑 حذف المان";
-        rmBtn.addEventListener("click", function () {
-            state.removeMode = !state.removeMode;
-            updateGhostPreview();
-            renderToolbar();
-        });
-        toolsEl.appendChild(rmBtn);
-
-        if (state.placed.length > 0) {
-            var clearBtn = document.createElement("button");
-            clearBtn.type = "button";
-            clearBtn.className = "opto-btn";
-            clearBtn.textContent = "↺ جمع‌آوری همه";
-            clearBtn.addEventListener("click", function () {
-                state.placed = [];
-                state.lastEditedOptic = null;
-                state.removeMode = false;
-                var invKeys = Object.keys(lvl.inventory || {});
-                if (invKeys.length) state.selectedTool = invKeys[0];
-                playTone(320, 0.07, "triangle", 0.05);
-                rebuildPlaced3D();
-                updateGhostPreview();
-                renderToolbar();
-            });
-            toolsEl.appendChild(clearBtn);
+        if (economyBadgeEl) {
+            if (usedCount === 0) {
+                var zeroBonus = unused * 400 + 900;
+                economyBadgeEl.textContent = "💎 بدون المان: +" + zeroBonus + " پاداش ویژه";
+                economyBadgeEl.className = "opto-economy-badge";
+            } else if (unused > 0) {
+                economyBadgeEl.textContent = "⚡ صرفه‌جویی " + unused + " المان: +" + (unused * 400);
+                economyBadgeEl.className = "opto-economy-badge is-partial";
+            } else {
+                economyBadgeEl.textContent = "همه المان‌ها استفاده شد (+۰ پاداش)";
+                economyBadgeEl.className = "opto-economy-badge is-empty";
+            }
         }
+
+        if (toolsEl) {
+            toolsEl.innerHTML = "";
+            keys.forEach(function (kind) {
+                var maxCount = lvl.inventory[kind] || 0;
+                var left = maxCount - countPlaced(kind);
+                var btn = document.createElement("button");
+                btn.type = "button";
+                btn.className = "opto-tool-btn"
+                    + (!state.removeMode && state.selectedTool === kind ? " active" : "")
+                    + (left <= 0 ? " is-used-up" : "");
+                btn.innerHTML = '<span class="opto-tool-ico" aria-hidden="true">' + (TOOL_ICONS[kind] || "") + "</span>"
+                    + '<span class="opto-tool-meta">'
+                    + '<span class="opto-tool-name">' + TOOL_NAMES[kind] + "</span>"
+                    + '<span class="opto-tool-count">باقی‌مانده: ' + left + " از " + maxCount + "</span>"
+                    + "</span>";
+                btn.addEventListener("click", function () {
+                    state.removeMode = false;
+                    state.selectedTool = kind;
+                    updateGhostPreview();
+                    renderToolbar();
+                });
+                toolsEl.appendChild(btn);
+            });
+        }
+
+        if (toolActionsEl) {
+            toolActionsEl.innerHTML = "";
+            var rotBtn = document.createElement("button");
+            rotBtn.type = "button";
+            rotBtn.className = "opto-btn";
+            rotBtn.title = "کلید میانبر R";
+            rotBtn.innerHTML = (TOOL_ICONS.rotate || "") + "<span>چرخش المان (" + state.ghostAngle + "°)</span>";
+            rotBtn.addEventListener("click", rotateActiveOptic);
+            toolActionsEl.appendChild(rotBtn);
+
+            var rmBtn = document.createElement("button");
+            rmBtn.type = "button";
+            rmBtn.className = "opto-btn danger" + (state.removeMode ? " active" : "");
+            rmBtn.innerHTML = (TOOL_ICONS.remove || "") + "<span>" + (state.removeMode ? "حالت حذف: روشن" : "حذف المان") + "</span>";
+            rmBtn.addEventListener("click", function () {
+                state.removeMode = !state.removeMode;
+                updateGhostPreview();
+                renderToolbar();
+            });
+            toolActionsEl.appendChild(rmBtn);
+
+            if (state.placed.length > 0) {
+                var clearBtn = document.createElement("button");
+                clearBtn.type = "button";
+                clearBtn.className = "opto-btn";
+                clearBtn.innerHTML = (TOOL_ICONS.clear || "") + "<span>جمع‌آوری همه</span>";
+                clearBtn.addEventListener("click", function () {
+                    state.placed = [];
+                    state.lastEditedOptic = null;
+                    state.removeMode = false;
+                    var invKeys = Object.keys(lvl.inventory || {});
+                    if (invKeys.length) state.selectedTool = invKeys[0];
+                    playTone(320, 0.07, "triangle", 0.05);
+                    rebuildPlaced3D();
+                    updateGhostPreview();
+                    renderToolbar();
+                    updateHud();
+                });
+                toolActionsEl.appendChild(clearBtn);
+            }
+        }
+        if (hudElements) hudElements.textContent = usedCount + " / " + invTotal;
     }
 
     function updateHud() {
         var lvl = LEVELS[state.levelIdx];
+        var maxTimeS = getMaxTimeS(lvl);
+        var elapsedS = state.elapsedMs / 1000;
+        var remainS = Math.max(0, maxTimeS - elapsedS);
+        var invTotal = getInventoryTotal(lvl);
+
         if (hudLevel) hudLevel.textContent = (state.levelIdx + 1) + " / " + LEVELS.length;
-        if (hudTime) hudTime.textContent = (state.elapsedMs / 1000).toFixed(1) + "s";
+        if (hudTime) hudTime.textContent = elapsedS.toFixed(1) + "s / " + maxTimeS + "s";
+        if (hudTimePill) {
+            hudTimePill.classList.toggle("is-warning", remainS <= 10 && remainS > 5);
+            hudTimePill.classList.toggle("is-danger", remainS <= 5);
+        }
         if (hudDetectors) {
             var litCount = Object.keys(state.detectorsLit || {}).filter(function (k) { return !!state.detectorsLit[k]; }).length;
             hudDetectors.textContent = litCount + " / " + (lvl.detectors ? lvl.detectors.length : 0);
         }
         if (hudPulses) hudPulses.textContent = String(state.pulses);
-        if (hudDeaths) hudDeaths.textContent = String(state.deaths);
+        if (hudDeaths) hudDeaths.textContent = state.deaths + " / " + MAX_DEATHS;
+        if (hudDeathsPill) {
+            hudDeathsPill.classList.toggle("is-warning", state.deaths === 1);
+            hudDeathsPill.classList.toggle("is-danger", state.deaths >= 2);
+        }
+        if (hudElements) hudElements.textContent = state.placed.length + " / " + invTotal;
         if (hudScore) hudScore.textContent = String(state.totalScore);
         if (hudGatePill && hudGate) {
             var maxGate = 0;
@@ -1552,6 +1625,19 @@
         if (overlayEl) overlayEl.setAttribute("hidden", "");
     }
 
+    var opMotion = {
+        time: 0,
+        curX: 0,
+        curY: 0,
+        cursorX: 0,
+        cursorY: 0,
+        cursorActive: false,
+        pulseKick: 0,
+        alertKick: 0,
+        winKick: 0,
+        reactionTimer: null
+    };
+
     function setMouseTelemetry(label, moving, reaction) {
         if (mouseStateEl) mouseStateEl.textContent = label;
         if (mouseCard) {
@@ -1572,21 +1658,45 @@
 
     function triggerOperatorReaction(kind) {
         if (!liveCam) return;
-        liveCam.classList.remove("is-pulse", "is-alert");
+        if (opMotion.reactionTimer) clearTimeout(opMotion.reactionTimer);
+        liveCam.classList.remove("is-pulse", "is-alert", "is-win");
         void liveCam.offsetWidth;
-        liveCam.classList.add(kind === "alert" ? "is-alert" : "is-pulse");
-        setTimeout(function () {
-            liveCam.classList.remove("is-pulse", "is-alert");
-        }, kind === "alert" ? 460 : 240);
+        if (kind === "alert") {
+            liveCam.classList.add("is-alert");
+            opMotion.alertKick = 1.0;
+            if (liveCaption) liveCaption.textContent = "هشدار برخورد لیزری!";
+        } else if (kind === "win") {
+            liveCam.classList.add("is-win");
+            opMotion.winKick = 1.0;
+            if (liveCaption) liveCaption.textContent = "آزمایش موفق ✓";
+        } else {
+            liveCam.classList.add("is-pulse");
+            opMotion.pulseKick = 1.0;
+            if (liveCaption) liveCaption.textContent = "ارسال پالس اپتوژنتیک...";
+        }
+        opMotion.reactionTimer = setTimeout(function () {
+            liveCam.classList.remove("is-pulse", "is-alert", "is-win");
+            if (liveCaption && !state.paused) {
+                liveCaption.textContent = "اپراتور آزمایشگاه • در حال رصد";
+            }
+        }, kind === "alert" ? 600 : (kind === "win" ? 1400 : 280));
     }
 
-    // Random natural blinking for LIVE operator portrait
+    // Random natural blinking + double blink for LIVE operator portrait
     (function scheduleBlink() {
-        var delay = 2800 + Math.random() * 3200;
+        var delay = 2200 + Math.random() * 2800;
         setTimeout(function () {
             if (liveCam) {
                 liveCam.classList.add("is-blinking");
-                setTimeout(function () { liveCam.classList.remove("is-blinking"); }, 135);
+                setTimeout(function () {
+                    liveCam.classList.remove("is-blinking");
+                    if (Math.random() < 0.28) {
+                        setTimeout(function () {
+                            liveCam.classList.add("is-blinking");
+                            setTimeout(function () { liveCam.classList.remove("is-blinking"); }, 115);
+                        }, 130);
+                    }
+                }, 130);
             }
             scheduleBlink();
         }, delay);
@@ -1609,14 +1719,21 @@
     };
     function setFullFrame(on) {
         root.classList.toggle("is-fullframe", on);
+        document.body.classList.toggle("opto-fullframe-open", on);
         if (fullScreenBtn) {
-            fullScreenBtn.textContent = on ? "✕ خروج از تمام‌صفحه" : "⛶ تمام‌صفحه";
+            fullScreenBtn.classList.toggle("is-active", on);
+            fullScreenBtn.textContent = on ? "✕ خروج از فول‌فریم" : "⛶ فول‌فریم کامل";
         }
-        setTimeout(resizeRenderer, 40);
+        if (canvasFsBtn) {
+            canvasFsBtn.classList.toggle("is-active", on);
+            var span = canvasFsBtn.querySelector("span");
+            if (span) span.textContent = on ? "خروج از فول‌فریم" : "فول‌فریم";
+        }
+        setTimeout(resizeRenderer, 50);
     }
 
-    if (fullScreenBtn) {
-        fullScreenBtn.addEventListener("click", function () {
+    fullFrameBtns.forEach(function (btn) {
+        btn.addEventListener("click", function () {
             var next = !root.classList.contains("is-fullframe");
             setFullFrame(next);
             try {
@@ -1627,13 +1744,19 @@
                 }
             } catch (e) {}
         });
+    });
+
+    if (restartBtn) {
+        restartBtn.addEventListener("click", function () {
+            loadLevel(state.levelIdx);
+        });
     }
 
     document.addEventListener("fullscreenchange", function () {
         if (!document.fullscreenElement && root.classList.contains("is-fullframe")) {
             setFullFrame(false);
         }
-        setTimeout(resizeRenderer, 40);
+        setTimeout(resizeRenderer, 50);
     });
 
     window.addEventListener("keydown", function (e) {
@@ -1766,6 +1889,11 @@
     }
 
     window.addEventListener("mousemove", function (e) {
+        var vw = window.innerWidth || 1280;
+        var vh = window.innerHeight || 800;
+        opMotion.cursorX = (e.clientX / vw - 0.5) * 2;
+        opMotion.cursorY = (e.clientY / vh - 0.5) * 2;
+        opMotion.cursorActive = true;
         if (dragState.active) {
             moveOrbit(e.clientX, e.clientY);
             return;
@@ -2022,37 +2150,71 @@
         }
         fiberMesh = new THREE.Mesh(new THREE.TubeGeometry(currentFiberCurve, 22, 0.022, 6, false), fiberMat);
         scene.add(fiberMesh);
+    }
 
-        // Live operator eye/head tracking of mouse position
-        var tx = ((state.mouse.x / COLS) - 0.5) * 9;
-        var ty = ((state.mouse.y / ROWS) - 0.5) * 5;
+    function updateOperatorMotion(dt) {
+        opMotion.time += dt;
+        var mouseTargetX = ((state.mouse.x / COLS) - 0.5) * 2;
+        var mouseTargetY = ((state.mouse.y / ROWS) - 0.5) * 2;
+        var targetX = opMotion.cursorActive ? (mouseTargetX * 0.65 + opMotion.cursorX * 0.35) : mouseTargetX;
+        var targetY = opMotion.cursorActive ? (mouseTargetY * 0.65 + opMotion.cursorY * 0.35) : mouseTargetY;
+
+        opMotion.curX += (targetX - opMotion.curX) * Math.min(1, dt * 7);
+        opMotion.curY += (targetY - opMotion.curY) * Math.min(1, dt * 7);
+
+        opMotion.pulseKick = Math.max(0, opMotion.pulseKick - dt * 3.8);
+        opMotion.alertKick = Math.max(0, opMotion.alertKick - dt * 2.2);
+        opMotion.winKick = Math.max(0, opMotion.winKick - dt * 1.4);
+
+        var breatheY = Math.sin(opMotion.time * 2.1) * 1.8;
+        var breatheScale = 1.03 + Math.sin(opMotion.time * 2.1) * 0.015;
+        var shakeX = opMotion.alertKick > 0 ? Math.sin(opMotion.time * 52) * opMotion.alertKick * 4.5 : 0;
+        var nodY = opMotion.pulseKick * 2.1 + Math.sin(opMotion.time * 18) * opMotion.winKick * 3.5;
+
+        var tx = opMotion.curX * 4.6 + shakeX;
+        var ty = opMotion.curY * 2.4 + breatheY + nodY;
+        var rot = opMotion.curX * 1.7 + (shakeX * 0.35);
+
         if (liveImgWrap) {
-            liveImgWrap.style.transform = "translate(" + tx.toFixed(1) + "px, " + ty.toFixed(1) + "px) rotate(" + (tx * 0.32).toFixed(2) + "deg)";
+            liveImgWrap.style.transform =
+                "translate3d(" + tx.toFixed(2) + "px, " + ty.toFixed(2) + "px, 0) "
+                + "rotate(" + rot.toFixed(2) + "deg) "
+                + "scale(" + breatheScale.toFixed(4) + ")";
         }
         pupilEls.forEach(function (el) {
-            el.style.transform = "translate(" + (-50 + tx * 3.5).toFixed(0) + "%, " + (-50 + ty * 3.5).toFixed(0) + "%)";
+            var px = -50 + opMotion.curX * 26;
+            var py = -50 + opMotion.curY * 22;
+            el.style.transform = "translate(" + px.toFixed(1) + "%, " + py.toFixed(1) + "%)";
         });
     }
 
     function computeLevelScore(lvl, payload) {
         var difficulty = 1.0 + (lvl.id - 1) * (2.0 / 9.0);
         var base = Math.round(1000 * difficulty);
-        var parTimeS = 12 + lvl.id * 6;
-        var timeBonus = Math.max(0, Math.round((parTimeS - (payload.time_ms / 1000.0)) * 18));
+        var maxTimeS = getMaxTimeS(lvl);
+        var elapsedS = payload.time_ms / 1000.0;
+        var speedRatio = Math.max(0, (maxTimeS - elapsedS) / maxTimeS);
+        var timeBonus = Math.round(Math.pow(speedRatio, 1.35) * (1500 + lvl.id * 200));
         var parPulses = 10 + lvl.id * 4;
-        var pulseBonus = Math.max(0, (parPulses - payload.pulses) * 12);
-        var opticalBonus = payload.optical_saved ? 300 : 0;
-        var noDeathBonus = payload.deaths === 0 ? 250 : 0;
-        return base + timeBonus + pulseBonus + opticalBonus + noDeathBonus;
+        var pulseBonus = Math.max(0, (parPulses - payload.pulses) * 14);
+        var invTotal = getInventoryTotal(lvl);
+        var unused = Math.max(0, invTotal - payload.elements_used);
+        var opticalBonus = (unused * 400) + (payload.elements_used === 0 ? 900 : 0);
+        var noDeathBonus = payload.deaths === 0 ? 350 : 0;
+        var deathPenalty = payload.deaths * 220;
+        return Math.max(100, base + timeBonus + pulseBonus + opticalBonus + noDeathBonus - deathPenalty);
     }
 
     function submitScore(lvl, onResult) {
+        var invTotal = getInventoryTotal(lvl);
+        var elementsUsed = state.placed.length;
         var payload = {
             level: lvl.id,
             time_ms: Math.max(800, Math.round(state.elapsedMs)),
             pulses: Math.max(1, state.pulses),
             deaths: state.deaths,
-            optical_saved: state.placed.length < Object.values(lvl.inventory || {}).reduce(function (a, b) { return a + b; }, 0)
+            elements_used: elementsUsed,
+            optical_saved: elementsUsed < invTotal
         };
         var estScore = computeLevelScore(lvl, payload);
         var prevScore = Number(state.cleared[String(lvl.id)] || 0);
@@ -2203,8 +2365,24 @@
         if (!state.running || state.paused) return;
         state.elapsedMs += dt * 1000;
         state.timeAcc += dt;
+        if (state.warnCooldown > 0) state.warnCooldown = Math.max(0, state.warnCooldown - dt);
 
         var lvl = LEVELS[state.levelIdx];
+        var maxTimeS = getMaxTimeS(lvl);
+        if (state.elapsedMs / 1000 > maxTimeS) {
+            state.paused = true;
+            triggerOperatorReaction("alert");
+            setMouseTelemetry("پایان مهلت مجاز!", false, "alert");
+            playTone(150, 0.28, "sawtooth", 0.08);
+            showOverlay(
+                "⏰ زمان مجاز مرحله تمام شد!",
+                "سقف زمان این مرحله (" + maxTimeS + " ثانیه) به پایان رسید. هرچه سریع‌تر مرحله را تمام کنید امتیاز بیشتری می‌گیرید!",
+                "شروع مجدد مرحله ↺",
+                function () { loadLevel(state.levelIdx); }
+            );
+            updateHud();
+            return;
+        }
         lvl.plates.forEach(function (pl) {
             if (Math.hypot(state.mouse.x - pl.x, state.mouse.y - pl.y) < 0.45) {
                 if (!state.platesState[pl.targetGate]) playTone(880, 0.1, "sine", 0.06);
@@ -2251,13 +2429,14 @@
             shockwaveRing.material.opacity = 0;
         }
 
-        // Lasers & Ray-tracing
+        // Lasers & Ray-tracing (with strict photodiode capacitor on sweeping beams)
         var segments = [];
         var lit = {};
         lvl.lasers.forEach(function (ls) {
             if (ls.gateId && state.platesState[ls.gateId] > 0) return;
             var active = true, warning = false;
             var dx = ls.dx || 0, dy = ls.dy || 1;
+            var hitMap = {};
             if (ls.type === "pulsing") {
                 var cyc = (state.timeAcc + (ls.phase || 0)) % ls.period;
                 var onEnd = ls.period * ls.duty;
@@ -2268,9 +2447,21 @@
                 dx = Math.cos(ang); dy = Math.sin(ang);
             }
             if (active) {
-                traceRay(ls.x, ls.y, dx, dy, false, 0, segments, lit, null);
+                traceRay(ls.x, ls.y, dx, dy, false, 0, segments, hitMap, null);
+                Object.keys(hitMap).forEach(function (dIdx) {
+                    if (hitMap[dIdx]) {
+                        lit[dIdx] = true;
+                        if (ls.type === "sweeping") state.detectorHold[dIdx] = 0.9;
+                    }
+                });
             } else if (warning) {
                 traceWarningRay(ls.x, ls.y, dx, dy, segments);
+            }
+        });
+        Object.keys(state.detectorHold || {}).forEach(function (dIdx) {
+            if (state.detectorHold[dIdx] > 0) {
+                if (!lit[dIdx]) lit[dIdx] = true;
+                state.detectorHold[dIdx] = Math.max(0, state.detectorHold[dIdx] - dt);
             }
         });
         state.detectorsLit = lit;
@@ -2290,14 +2481,13 @@
             exitGlowMat.emissive.setHex(allDetectorsLit ? 0x10b981 : 0xef4444);
         }
 
-        // Laser collision check
+        // Strict laser collision check (max 3 hits)
         for (var s = 0; s < segments.length; s++) {
             var seg = segments[s];
             if (seg.warning || seg.safe) continue;
-            if (distPointToSeg(state.mouse.x, state.mouse.y, seg.x1, seg.y1, seg.x2, seg.y2) < 0.21) {
+            if (distPointToSeg(state.mouse.x, state.mouse.y, seg.x1, seg.y1, seg.x2, seg.y2) < 0.23) {
                 state.deaths += 1;
                 triggerOperatorReaction("alert");
-                setMouseTelemetry("برخورد با لیزر!", false, "alert");
                 if (canvas.parentElement) {
                     canvas.parentElement.classList.remove("is-hit");
                     void canvas.parentElement.offsetWidth;
@@ -2305,6 +2495,19 @@
                     setTimeout(function () { canvas.parentElement && canvas.parentElement.classList.remove("is-hit"); }, 280);
                 }
                 playTone(170, 0.22, "sawtooth", 0.08);
+                if (state.deaths >= MAX_DEATHS) {
+                    state.paused = true;
+                    setMouseTelemetry("توقف آزمایش (۳ برخورد)", false, "alert");
+                    showOverlay(
+                        "⚠ نقض پروتکل ایمنی لیزر!",
+                        "حداکثر تعداد برخورد مجاز (" + MAX_DEATHS + " بار) پر شد. مرحله باید با رعایت قوانین از نو آغاز شود.",
+                        "شروع مجدد مرحله ↺",
+                        function () { loadLevel(state.levelIdx); }
+                    );
+                    updateHud();
+                    return;
+                }
+                setMouseTelemetry("برخورد " + state.deaths + " از " + MAX_DEATHS + " (-۲۲۰ امتیاز)", false, "alert");
                 state.mouse.x = state.start.x;
                 state.mouse.y = state.start.y;
                 state.mouse.vx = 0;
@@ -2313,9 +2516,16 @@
             }
         }
 
-        // Exit reached
-        if (allDetectorsLit && Math.hypot(state.mouse.x - state.exit.x, state.mouse.y - state.exit.y) < 0.48) {
+        // Exit check (warns if detectors not lit yet)
+        var exitDist = Math.hypot(state.mouse.x - state.exit.x, state.mouse.y - state.exit.y);
+        if (!allDetectorsLit && exitDist < 0.52 && state.warnCooldown <= 0) {
+            state.warnCooldown = 1.6;
+            setMouseTelemetry("ابتدا سنسورها را روشن کنید!", true, "alert");
+            playTone(260, 0.14, "square", 0.04);
+        }
+        if (allDetectorsLit && exitDist < 0.48) {
             state.paused = true;
+            triggerOperatorReaction("win");
             setMouseTelemetry("رسیدن به اتاقک سبز!", false, "pulse");
             playTone(523, 0.12, "sine", 0.07);
             setTimeout(function () { playTone(659, 0.12, "sine", 0.07); }, 100);
@@ -2332,7 +2542,13 @@
                 if (!overlayDesc) return;
                 if (res && res.ok) {
                     var rankPart = res.my_rank ? (" · رتبه: #" + res.my_rank) : "";
-                    overlayDesc.textContent = "امتیاز مرحله: +" + res.level_score + " | مجموع امتیاز: " + res.total_score + rankPart + " (زمان: " + elapsedSec + "s)";
+                    var b = res.breakdown || {};
+                    var detailParts = ["زمان: " + elapsedSec + "s"];
+                    if (b.time_bonus) detailParts.push("سرعت: +" + b.time_bonus);
+                    if (b.optical_bonus) detailParts.push("صرفه‌جویی المان: +" + b.optical_bonus);
+                    if (b.death_penalty) detailParts.push("جریمه برخورد: -" + b.death_penalty);
+                    else if (b.no_death_bonus) detailParts.push("بدون برخورد: +" + b.no_death_bonus);
+                    overlayDesc.textContent = "امتیاز مرحله: +" + res.level_score + " (" + detailParts.join(" · ") + ") | مجموع: " + res.total_score + rankPart;
                 } else {
                     overlayDesc.textContent = "امتیاز تمرینی: +" + (res ? res.level_score : 0) + " | مجموع: " + state.totalScore + " (برای ثبت رسمی در جدول برترین‌ها وارد شوید)";
                 }
@@ -2369,6 +2585,7 @@
         state.lastTs = ts;
         resizeRenderer();
         update(dt);
+        updateOperatorMotion(dt);
         renderer.render(scene, camera);
         requestAnimationFrame(loop);
     }

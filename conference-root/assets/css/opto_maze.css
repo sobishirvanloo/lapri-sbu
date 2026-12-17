@@ -160,6 +160,45 @@
     font-size: 13.5px;
 }
 
+#view-chess .opto-pill.is-warning {
+    background: #fef3c7;
+    border-color: #f59e0b;
+    color: #92400e;
+}
+
+#view-chess .opto-pill.is-warning strong {
+    color: #b45309;
+}
+
+#view-chess .opto-pill.is-danger {
+    background: #fee2e2;
+    border-color: #ef4444;
+    color: #991b1b;
+}
+
+#view-chess .opto-pill.is-danger strong {
+    color: #dc2626;
+}
+
+#view-chess .opto-btn.opto-fs-cta {
+    background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
+    border-color: #38bdf8;
+    color: #ffffff;
+    padding: 9px 18px;
+    box-shadow: 0 6px 18px rgba(2, 132, 199, 0.34);
+}
+
+#view-chess .opto-btn.opto-fs-cta:hover {
+    background: linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%);
+    color: #ffffff;
+}
+
+#view-chess .opto-btn.opto-fs-cta.is-active {
+    background: linear-gradient(135deg, #dc2626 0%, #991b1b 100%);
+    border-color: #f87171;
+    box-shadow: 0 6px 18px rgba(220, 38, 38, 0.34);
+}
+
 #view-chess .opto-btn {
     padding: 7px 12px;
     border-radius: 11px;
@@ -226,6 +265,14 @@
 }
 
 /* Full-Frame / Fullscreen Mode */
+body.opto-fullframe-open > header,
+body.opto-fullframe-open > nav,
+body.opto-fullframe-open .robot-bot-button,
+body.opto-fullframe-open #site-chatbot-root,
+body.opto-fullframe-open #chatbot-launcher {
+    display: none !important;
+}
+
 #view-chess .opto-stage.is-fullframe {
     position: fixed;
     inset: 0;
@@ -262,10 +309,14 @@
     height: 58px;
 }
 
-#view-chess .opto-stage.is-fullframe .opto-canvas-wrap {
+#view-chess .opto-stage.is-fullframe .opto-bench-row {
     flex: 1 1 auto;
     min-height: 220px;
-    height: auto;
+}
+
+#view-chess .opto-stage.is-fullframe .opto-canvas-wrap {
+    height: 100%;
+    min-height: 220px;
 }
 
 #view-chess .opto-stage.is-fullframe .opto-toolbar,
@@ -311,25 +362,25 @@
 
 .opto-live-cam.is-pulse {
     border-color: #ffd60a;
-    box-shadow: 0 0 26px rgba(255, 214, 10, 0.85), 0 0 0 3px rgba(255, 214, 10, 0.5);
+    box-shadow: 0 0 28px rgba(255, 214, 10, 0.88), 0 0 0 3px rgba(255, 214, 10, 0.55);
 }
 
 .opto-live-cam.is-alert {
     border-color: #ef4444;
-    box-shadow: 0 0 26px rgba(239, 68, 68, 0.88), 0 0 0 3px rgba(239, 68, 68, 0.5);
+    box-shadow: 0 0 28px rgba(239, 68, 68, 0.92), 0 0 0 3px rgba(239, 68, 68, 0.55);
 }
 
-@keyframes opBreathe {
-    0%, 100% { transform: scale(1.03) translateY(0px); }
-    50% { transform: scale(1.06) translateY(-2.5px); }
+.opto-live-cam.is-win {
+    border-color: #10b981;
+    box-shadow: 0 0 28px rgba(16, 185, 129, 0.88), 0 0 0 3px rgba(16, 185, 129, 0.5);
 }
 
 .opto-live-img-wrap {
     position: relative;
     width: 100%;
     height: 100%;
-    transition: transform 0.12s ease-out;
-    animation: opBreathe 3.8s ease-in-out infinite;
+    transform-origin: 50% 42%;
+    will-change: transform;
 }
 
 .opto-live-img {
@@ -342,64 +393,122 @@
 
 .opto-eye-lid {
     position: absolute;
-    width: 3.8%;
-    height: 2.3%;
+    height: 2.2%;
     border-radius: 999px;
-    background: linear-gradient(180deg, #daa58a 0%, #c68d73 100%);
+    background: linear-gradient(180deg, #deb096 0%, #c68d73 100%);
     transform: translate(-50%, -50%) scaleY(0);
     transform-origin: center top;
     opacity: 0;
     pointer-events: none;
-    transition: transform 0.06s linear, opacity 0.05s linear;
+    transition: transform 0.065s linear, opacity 0.05s linear;
 }
-.opto-eye-lid.left { left: 47.2%; top: 33.1%; }
-.opto-eye-lid.right { left: 56.6%; top: 32.8%; }
+.opto-eye-lid.left { left: 51.1%; top: 31.05%; width: 3.5%; }
+.opto-eye-lid.right { left: 57.1%; top: 30.85%; width: 2.9%; }
 
 .opto-live-cam.is-blinking .opto-eye-lid {
     transform: translate(-50%, -50%) scaleY(1);
-    opacity: 0.94;
+    opacity: 0.96;
 }
 
 .opto-lens-glint {
     position: absolute;
-    width: 4.2%;
-    height: 2.8%;
-    border-radius: 999px;
+    height: 3.8%;
+    border-radius: 8px;
     transform: translate(-50%, -50%);
     pointer-events: none;
-    transition: background 0.12s ease, box-shadow 0.12s ease;
+    transition: background 0.14s ease, box-shadow 0.14s ease;
 }
-.opto-lens-glint.left { left: 47.2%; top: 33.1%; }
-.opto-lens-glint.right { left: 56.6%; top: 32.8%; }
+.opto-lens-glint.left { left: 51.2%; top: 31.8%; width: 4.5%; }
+.opto-lens-glint.right { left: 57.2%; top: 31.6%; width: 3.5%; }
 
 .opto-eye-pupil {
     position: absolute;
-    width: 3px;
-    height: 3px;
+    width: 2px;
+    height: 2px;
     border-radius: 50%;
-    background: #38bdf8;
-    box-shadow: 0 0 6px #38bdf8;
+    background: rgba(255, 255, 255, 0.55);
+    box-shadow: 0 0 4px rgba(56, 189, 248, 0.55);
     left: 50%;
-    top: 50%;
+    top: 40%;
     transform: translate(-50%, -50%);
-    opacity: 0.75;
-    transition: transform 0.08s linear;
+    opacity: 0.5;
+    will-change: transform;
 }
 
 .opto-live-cam.is-pulse .opto-lens-glint {
-    background: rgba(255, 214, 10, 0.38);
-    box-shadow: 0 0 12px rgba(255, 214, 10, 0.8);
+    background: radial-gradient(circle, rgba(255, 214, 10, 0.35) 0%, rgba(56, 189, 248, 0.12) 70%, transparent 100%);
+    box-shadow: 0 0 10px rgba(255, 214, 10, 0.48);
 }
 
 .opto-live-cam.is-alert .opto-lens-glint {
-    background: rgba(239, 68, 68, 0.45);
-    box-shadow: 0 0 12px rgba(239, 68, 68, 0.9);
+    background: radial-gradient(circle, rgba(239, 68, 68, 0.42) 0%, rgba(239, 68, 68, 0.1) 70%, transparent 100%);
+    box-shadow: 0 0 10px rgba(239, 68, 68, 0.65);
+}
+
+.opto-crt-glow {
+    position: absolute;
+    left: 68%;
+    top: 44%;
+    width: 14%;
+    height: 22%;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(56, 189, 248, 0.16) 0%, rgba(56, 189, 248, 0) 75%);
+    pointer-events: none;
+    opacity: 0.45;
+    transition: opacity 0.15s ease, background 0.15s ease;
+}
+
+.opto-live-cam.is-pulse .opto-crt-glow {
+    background: radial-gradient(circle, rgba(255, 214, 10, 0.34) 0%, rgba(255, 214, 10, 0) 75%);
+    opacity: 0.85;
+}
+
+.opto-live-cam.is-alert .opto-crt-glow {
+    background: radial-gradient(circle, rgba(239, 68, 68, 0.38) 0%, rgba(239, 68, 68, 0) 75%);
+    opacity: 0.9;
+}
+
+.opto-hand-spark {
+    position: absolute;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    transform: translate(-50%, -50%) scale(0.4);
+    border: 2px solid #ffd60a;
+    opacity: 0;
+    pointer-events: none;
+}
+.opto-hand-spark.left { left: 34.5%; top: 82%; }
+.opto-hand-spark.right { left: 63.5%; top: 81%; }
+
+@keyframes handPulseRing {
+    0% { transform: translate(-50%, -50%) scale(0.35); opacity: 0.95; }
+    100% { transform: translate(-50%, -50%) scale(1.65); opacity: 0; }
+}
+
+.opto-live-cam.is-pulse .opto-hand-spark {
+    animation: handPulseRing 0.34s ease-out;
+}
+
+.opto-live-scanline {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 18px;
+    background: linear-gradient(180deg, transparent, rgba(56, 189, 248, 0.14), transparent);
+    pointer-events: none;
+    animation: liveScan 3.2s linear infinite;
+}
+
+@keyframes liveScan {
+    0% { top: -20px; }
+    100% { top: 100%; }
 }
 
 .opto-live-tint {
     position: absolute;
     inset: 0;
-    background: linear-gradient(180deg, rgba(0, 29, 61, 0.06) 0%, rgba(0, 53, 102, 0.25) 100%);
+    background: linear-gradient(180deg, rgba(0, 29, 61, 0.04) 0%, rgba(0, 53, 102, 0.24) 100%);
     pointer-events: none;
 }
 
@@ -506,17 +615,221 @@
     padding: 2px 5px;
 }
 
+/* Optical Bench + Vertical Column Optical Tools Dock */
+.opto-bench-row {
+    display: grid;
+    grid-template-columns: 244px minmax(0, 1fr);
+    gap: 14px;
+    align-items: stretch;
+}
+
+.opto-tools-dock {
+    background: linear-gradient(180deg, #f8fafc 0%, #eff6ff 100%);
+    border: 1.5px solid #bae6fd;
+    border-radius: 20px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    box-shadow: 0 8px 24px rgba(2, 132, 199, 0.08);
+}
+
+.opto-tools-dock-head {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid #cbd5e1;
+}
+
+.opto-tools-dock-title {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 13px;
+    font-weight: 900;
+    color: #001d3d;
+}
+
+.opto-dock-icon {
+    width: 28px;
+    height: 28px;
+    border-radius: 9px;
+    background: #0284c7;
+    color: #ffffff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.opto-economy-badge {
+    display: block;
+    font-size: 10.5px;
+    font-weight: 800;
+    padding: 4px 8px;
+    border-radius: 9px;
+    background: #ecfdf5;
+    border: 1px solid #6ee7b7;
+    color: #047857;
+    text-align: center;
+}
+
+.opto-economy-badge.is-partial {
+    background: #f0f9ff;
+    border-color: #7dd3fc;
+    color: #0369a1;
+}
+
+.opto-economy-badge.is-empty {
+    background: #f8fafc;
+    border-color: #cbd5e1;
+    color: #64748b;
+}
+
+.opto-tools-col {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    flex: 1 1 auto;
+}
+
+#view-chess .opto-tool-btn {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 8px 10px;
+    border-radius: 14px;
+    border: 1.5px solid #cbd5e1;
+    background: #ffffff;
+    color: #0f172a;
+    text-align: right;
+    cursor: pointer;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05);
+    transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+}
+
+#view-chess .opto-tool-btn:hover {
+    background: #f0f9ff;
+    border-color: #38bdf8;
+}
+
+#view-chess .opto-tool-btn.active {
+    background: #001d3d;
+    border-color: #38bdf8;
+    color: #ffffff;
+    box-shadow: 0 6px 16px rgba(0, 29, 61, 0.28);
+}
+
+#view-chess .opto-tool-btn.is-used-up:not(.active) {
+    opacity: 0.62;
+}
+
+.opto-tool-ico {
+    width: 36px;
+    height: 36px;
+    border-radius: 11px;
+    background: #e0f2fe;
+    color: #0369a1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    border: 1px solid #bae6fd;
+}
+
+#view-chess .opto-tool-btn.active .opto-tool-ico {
+    background: rgba(56, 189, 248, 0.2);
+    border-color: #38bdf8;
+    color: #ffd60a;
+}
+
+.opto-tool-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+.opto-tool-name {
+    font-size: 12px;
+    font-weight: 800;
+    line-height: 1.3;
+}
+
+.opto-tool-count {
+    font-size: 10.5px;
+    font-weight: 700;
+    color: #64748b;
+}
+
+#view-chess .opto-tool-btn.active .opto-tool-count {
+    color: #bae6fd;
+}
+
+.opto-tool-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding-top: 8px;
+    border-top: 1px solid #cbd5e1;
+}
+
+#view-chess .opto-tool-actions .opto-btn {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    font-size: 11.5px;
+    padding: 7px 10px;
+}
+
 /* Large, Full-Frame 3D WebGL Viewport */
 .opto-canvas-wrap {
     position: relative;
     width: 100%;
-    height: clamp(510px, 72vh, 840px);
+    height: clamp(500px, 68vh, 800px);
     background: #ffffff;
     border-radius: 20px;
     border: 1px solid #cbd5e1;
     overflow: hidden;
     box-shadow: inset 0 0 32px rgba(15, 23, 42, 0.04);
     transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+#view-chess .opto-canvas-fs-btn {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    z-index: 4;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 13px;
+    border-radius: 12px;
+    border: 1.5px solid #38bdf8;
+    background: rgba(0, 29, 61, 0.88);
+    color: #ffffff;
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 800;
+    cursor: pointer;
+    box-shadow: 0 6px 16px rgba(0, 29, 61, 0.25);
+    backdrop-filter: blur(6px);
+    transition: background 0.15s ease, transform 0.12s ease;
+}
+
+#view-chess .opto-canvas-fs-btn:hover {
+    background: #0284c7;
+    transform: translateY(-1px);
+}
+
+#view-chess .opto-canvas-fs-btn.is-active {
+    background: #dc2626;
+    border-color: #f87171;
 }
 
 .opto-canvas-wrap.is-hit {
@@ -596,14 +909,32 @@
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    margin-top: 14px;
+    margin-top: 12px;
 }
 
-.opto-tools {
+.opto-quick-rules {
     display: flex;
     flex-wrap: wrap;
-    gap: 8px;
     align-items: center;
+    gap: 8px;
+}
+
+.opto-rule-chip {
+    display: inline-flex;
+    align-items: center;
+    padding: 6px 11px;
+    border-radius: 10px;
+    background: #f0f9ff;
+    border: 1px solid #bae6fd;
+    color: #0369a1;
+    font-size: 11px;
+    font-weight: 800;
+}
+
+.opto-rule-chip.danger {
+    background: #fef2f2;
+    border-color: #fecaca;
+    color: #b91c1c;
 }
 
 .opto-dpad {
@@ -947,13 +1278,35 @@
     display: none;
 }
 
+@media (max-width: 920px) {
+    .opto-bench-row {
+        grid-template-columns: 1fr;
+    }
+    .opto-tools-col {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .opto-tool-actions {
+        flex-direction: row;
+        flex-wrap: wrap;
+    }
+    #view-chess .opto-tool-actions .opto-btn {
+        flex: 1 1 120px;
+    }
+}
+
 @media (max-width: 720px) {
     #view-chess { padding: 84px 0 48px !important; }
     .opto-stage { padding: 12px; border-radius: 20px; }
-    .opto-canvas-wrap { height: clamp(360px, 56vh, 490px); }
-    #view-chess .opto-stage.is-fullframe { padding: 6px 8px; gap: 5px; }
+    .opto-canvas-wrap { height: clamp(340px, 50vh, 460px); }
+    .opto-tools-col { grid-template-columns: 1fr; }
+    #view-chess .opto-stage.is-fullframe { padding: 6px 8px; gap: 5px; overflow-y: auto; }
+    #view-chess .opto-stage.is-fullframe .opto-bench-row { grid-template-columns: 1fr; flex: none; }
+    #view-chess .opto-stage.is-fullframe .opto-tools-col { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    #view-chess .opto-stage.is-fullframe .opto-canvas-wrap { height: clamp(280px, 46vh, 400px); flex: none; }
     #view-chess .opto-stage.is-fullframe .opto-hud-title,
-    #view-chess .opto-stage.is-fullframe .opto-level-hint { display: none; }
+    #view-chess .opto-stage.is-fullframe .opto-level-hint,
+    #view-chess .opto-stage.is-fullframe .opto-quick-rules { display: none; }
     #view-chess .opto-stage.is-fullframe .opto-hud-left { gap: 5px; }
     #view-chess .opto-stage.is-fullframe .opto-stats { gap: 4px; }
     #view-chess .opto-stage.is-fullframe .opto-pill { padding: 4px 7px; font-size: 10.5px; }
@@ -964,7 +1317,7 @@
     #view-chess .opto-stage.is-fullframe .opto-mouse-mascot { width: 42px; height: 42px; }
     #view-chess .opto-stage.is-fullframe .opto-mouse-state,
     #view-chess .opto-stage.is-fullframe .opto-live-caption { font-size: 8px; padding: 1px 4px; }
-    .opto-cam-hint { top: 8px; bottom: auto; left: 8px; right: 8px; text-align: center; font-size: 10px; padding: 4px 8px; }
+    .opto-cam-hint { top: auto; bottom: 8px; left: 8px; right: 8px; text-align: center; font-size: 10px; padding: 4px 8px; }
     .opto-cam-stack { width: 100%; justify-content: flex-end; }
     .opto-live-cam { width: 212px; height: 160px; }
     .opto-mouse-card { width: 96px; height: 160px; }

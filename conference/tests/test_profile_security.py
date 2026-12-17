@@ -261,3 +261,76 @@ class HeaderProfileAvatarSecurityTests(TestCase):
             self.client.post("/profile/", {"remove_avatar": "on"})
         self.client.logout()
         self.assertEqual(self.client.get(leaders[0]["avatar_url"]).status_code, 404)
+
+    def test_strict_game_rules_speed_and_no_element_bonuses(self):
+        student = make_user("strict_gamer", User.Roles.STUDENT, first_name="امیر", last_name="پارسا")
+        self.client.force_login(student)
+
+        page = self.client.get("/quantum-yalda/opto-mouse-maze/")
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, "opto-fullscreen-btn")
+        self.assertContains(page, "opto-canvas-fullscreen")
+        self.assertContains(page, "opto-tools-dock")
+        self.assertContains(page, "opto-bench-row")
+
+        # Exceeding strict level time limit (Level 1 max = 31s) is rejected
+        slow = self.client.post(
+            "/quantum-yalda/opto-mouse-maze/score/",
+            data='{"level":1,"time_ms":35000,"pulses":8,"deaths":0,"elements_used":1}',
+            content_type="application/json",
+        )
+        self.assertEqual(slow.status_code, 400)
+        self.assertEqual(slow.json()["error"], "time_limit_exceeded")
+
+        # Reaching strict max deaths (3 hits) is rejected
+        dead = self.client.post(
+            "/quantum-yalda/opto-mouse-maze/score/",
+            data='{"level":1,"time_ms":6000,"pulses":8,"deaths":3,"elements_used":1}',
+            content_type="application/json",
+        )
+        self.assertEqual(dead.status_code, 400)
+        self.assertEqual(dead.json()["error"], "max_deaths_exceeded")
+
+        # Spoofing negative or over-inventory elements_used is rejected
+        bad_el = self.client.post(
+            "/quantum-yalda/opto-mouse-maze/score/",
+            data='{"level":1,"time_ms":6000,"pulses":8,"deaths":0,"elements_used":9}',
+            content_type="application/json",
+        )
+        self.assertEqual(bad_el.status_code, 400)
+
+        # Compare scores: faster completion beats slower completion
+        fast_run = self.client.post(
+            "/quantum-yalda/opto-mouse-maze/score/",
+            data='{"level":1,"time_ms":3000,"pulses":6,"deaths":0,"elements_used":1}',
+            content_type="application/json",
+        ).json()
+        slow_run = self.client.post(
+            "/quantum-yalda/opto-mouse-maze/score/",
+            data='{"level":1,"time_ms":25000,"pulses":6,"deaths":0,"elements_used":1}',
+            content_type="application/json",
+        ).json()
+        self.assertGreater(fast_run["breakdown"]["time_bonus"], slow_run["breakdown"]["time_bonus"])
+        self.assertGreater(fast_run["level_score"], slow_run["level_score"])
+
+        # Compare scores: zero elements > partial elements > all elements used
+        zero_el = self.client.post(
+            "/quantum-yalda/opto-mouse-maze/score/",
+            data='{"level":1,"time_ms":5000,"pulses":6,"deaths":0,"elements_used":0}',
+            content_type="application/json",
+        ).json()
+        part_el = self.client.post(
+            "/quantum-yalda/opto-mouse-maze/score/",
+            data='{"level":1,"time_ms":5000,"pulses":6,"deaths":0,"elements_used":1}',
+            content_type="application/json",
+        ).json()
+        full_el = self.client.post(
+            "/quantum-yalda/opto-mouse-maze/score/",
+            data='{"level":1,"time_ms":5000,"pulses":6,"deaths":0,"elements_used":2}',
+            content_type="application/json",
+        ).json()
+        self.assertGreater(zero_el["breakdown"]["optical_bonus"], part_el["breakdown"]["optical_bonus"])
+        self.assertGreater(part_el["breakdown"]["optical_bonus"], full_el["breakdown"]["optical_bonus"])
+        self.assertEqual(full_el["breakdown"]["optical_bonus"], 0)
+        self.assertGreater(zero_el["level_score"], part_el["level_score"])
+        self.assertGreater(part_el["level_score"], full_el["level_score"])
