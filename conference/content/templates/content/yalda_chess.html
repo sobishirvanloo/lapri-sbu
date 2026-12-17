@@ -3,9 +3,10 @@
 {% block extra_head %}
 <link rel="stylesheet" href="/assets/css/yalda-utilities.css">
 <link rel="stylesheet" href="/assets/css/yalda.css?v=4">
-<link rel="stylesheet" href="/assets/css/opto_maze.css?v=1">
+<link rel="stylesheet" href="/assets/css/opto_maze.css?v=2">
 <script defer src="/assets/js/yalda.js?v=4"></script>
-<script defer src="/assets/js/opto_maze.js?v=1"></script>
+<script defer src="/assets/js/vendor/three.min.js"></script>
+<script defer src="/assets/js/opto_maze.js?v=2"></script>
 {% endblock %}
 {% block content %}
 <div id="yalda" dir="rtl">
@@ -48,12 +49,15 @@
                data-mirror-label="{{ copy.board.mirror_label }}"
                data-hit="{{ copy.board.hit }}">
 
-            <!-- نوار وضعیت بالا + قاب زنده اپراتور -->
+            <!-- نوار وضعیت بالا + قاب زنده اپراتور و موش -->
             <div class="opto-hud">
               <div class="space-y-2">
                 <div class="flex flex-wrap items-center justify-between gap-2">
-                  <h2 class="text-base sm:text-xl font-extrabold text-[#001D3D]">هزارتوی اپتوژنتیک (Opto-Mouse Maze Pro)</h2>
-                  <button type="button" id="opto-sound-btn" class="opto-btn">🔊 صدا: روشن</button>
+                  <h2 class="text-base sm:text-xl font-extrabold text-[#001D3D]">هزارتوی اپتوژنتیک (Opto-Mouse Maze Pro 3D)</h2>
+                  <div class="flex items-center gap-1.5">
+                    <button type="button" id="opto-cam-reset" class="opto-btn">🎥 بازنشانی دوربین</button>
+                    <button type="button" id="opto-sound-btn" class="opto-btn">🔊 صدا: روشن</button>
+                  </div>
                 </div>
                 <div class="opto-stats">
                   <span class="opto-pill">مرحله: <strong id="hud-level">1 / 10</strong></span>
@@ -63,21 +67,32 @@
                 </div>
               </div>
 
-              <!-- قاب دوربین زنده اختصاصی اپراتور -->
-              <div id="opto-live-cam" class="opto-live-cam" aria-label="دوربین زنده اپراتور آزمایشگاه">
-                <div id="opto-live-img-wrap" class="opto-live-img-wrap">
-                  <img src="/assets/img/game_operator.png" alt="اپراتور آزمایشگاه اپتوژنتیک" class="opto-live-img">
+              <!-- قاب دوربین زنده اختصاصی اپراتور + کارت انیمیشنی موش آزمایشگاهی -->
+              <div class="opto-cam-stack">
+                <div id="opto-mouse-card" class="opto-mouse-card" aria-label="وضعیت انیمیشنی موش آزمایشگاهی">
+                  <img src="/assets/img/game_mous.png" alt="موش آزمایشگاهی اپتوژنتیک" class="opto-mouse-mascot">
+                  <span id="opto-mouse-state" class="opto-mouse-state">آماده به حرکت</span>
                 </div>
-                <div class="opto-live-tint" aria-hidden="true"></div>
-                <div class="opto-live-blink" aria-hidden="true"></div>
-                <span class="opto-live-badge"><span class="opto-live-dot"></span> LIVE</span>
-                <div class="opto-live-caption">اپراتور آزمایشگاه</div>
+
+                <div id="opto-live-cam" class="opto-live-cam" aria-label="دوربین زنده اپراتور آزمایشگاه">
+                  <div id="opto-live-img-wrap" class="opto-live-img-wrap">
+                    <img src="/assets/img/game_operator_stylized.png" alt="اپراتور آزمایشگاه اپتوژنتیک" class="opto-live-img">
+                    <div class="opto-eye-lid left" aria-hidden="true"></div>
+                    <div class="opto-eye-lid right" aria-hidden="true"></div>
+                    <div class="opto-lens-glint left" aria-hidden="true"><span class="opto-eye-pupil"></span></div>
+                    <div class="opto-lens-glint right" aria-hidden="true"><span class="opto-eye-pupil"></span></div>
+                  </div>
+                  <div class="opto-live-tint" aria-hidden="true"></div>
+                  <span class="opto-live-badge"><span class="opto-live-dot"></span> LIVE</span>
+                  <div class="opto-live-caption">اپراتور آزمایشگاه</div>
+                </div>
               </div>
             </div>
 
-            <!-- بوم سه‌بعدی/ایزومتریک میز اپتیکی -->
+            <!-- بوم سه‌بعدی WebGL میز اپتیکی -->
             <div class="opto-canvas-wrap">
               <canvas id="opto-maze-canvas"></canvas>
+              <span class="opto-cam-hint">چرخش دوربین: کشیدن موس · زوم: اسکرول · حرکت: WASD / جهت‌نما</span>
               <div id="opto-overlay" class="opto-overlay-msg" hidden>
                 <div class="opto-overlay-card">
                   <h3 id="opto-overlay-title" class="text-lg font-extrabold text-[#001D3D] mb-2"></h3>

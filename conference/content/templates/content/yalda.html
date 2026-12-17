@@ -67,8 +67,8 @@
 
             {% if section.title %}
             <h2 class="text-2xl sm:text-3xl font-extrabold text-white">
-              {% if section.title == 'مسابقه شطرنج نوری (Optical Chess)' %}
-              {% with words=section.title.split %}{{ words.0 }} <span class="text-[#10B981]">{{ words|slice:"1:3"|join:" " }}</span> {{ words|slice:"3:"|join:" " }}{% endwith %}
+              {% if section.title == 'هزارتوی اپتوژنتیک (Opto-Mouse Maze Pro)' or section.title == 'مسابقه شطرنج نوری (Optical Chess)' %}
+              {% with words=section.title.split %}{{ words.0 }} <span class="text-[#10B981]">{{ words.1 }}</span> {{ words|slice:"2:"|join:" " }}{% endwith %}
               {% else %}{{ section.title }}{% endif %}
             </h2>
             {% endif %}
@@ -125,7 +125,7 @@
             <div class="aspect-square max-w-[300px] mx-auto rounded-2xl bg-white border-2 border-[#38BDF8] p-3 relative overflow-hidden flex flex-col items-center justify-between">
               <div class="w-full flex items-center justify-between">
                 <span class="px-2 py-0.5 rounded-full bg-[#001D3D] text-[#38BDF8] text-[10px] font-extrabold">هزارتوی اپتوژنتیک</span>
-                <img src="/assets/img/game_operator.png" alt="اپراتور آزمایشگاه" class="w-12 h-12 rounded-xl object-cover border-2 border-[#38BDF8] shadow-md">
+                <img src="/assets/img/game_operator_stylized.png" alt="اپراتور آزمایشگاه" class="w-12 h-12 rounded-xl object-cover border-2 border-[#38BDF8] shadow-md">
               </div>
               <img src="/assets/img/game_mous.png" alt="موش آزمایشگاهی اپتوژنتیک" class="w-44 h-44 object-contain">
               <span class="text-[11px] font-extrabold text-[#001D3D]">۱۰ مرحله سه‌بعدی · جدول امتیازات زنده</span>

@@ -123,8 +123,8 @@ class YaldaSignup(ParticipantAnswers):
     created_at = models.DateTimeField('زمان ثبت‌نام', auto_now_add=True)
 
     class Meta:
-        verbose_name = 'ثبت‌نام شطرنج نوری'
-        verbose_name_plural = 'ثبت‌نام‌های شطرنج نوری'
+        verbose_name = 'ثبت‌نام هزارتوی اپتوژنتیک'
+        verbose_name_plural = 'ثبت‌نام‌های هزارتوی اپتوژنتیک'
 
     def __str__(self):
         return self.name or 'شرکت‌کننده'

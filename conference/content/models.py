@@ -103,7 +103,7 @@ class DayProgramItem(models.Model):
 class YaldaSection(Illustrated):
     key = models.CharField('بخش', max_length=16, unique=True, choices=(
         ('golden', 'فوتون طلایی'), ('yalda', 'فوتون یلدایی'),
-        ('chess', 'شطرنج نوری'), ('innovation', 'چالش نوآوری'),
+        ('chess', 'هزارتوی اپتوژنتیک'), ('innovation', 'چالش نوآوری'),
     ))
     eyebrow = models.CharField('برچسب بخش', max_length=160, blank=True)
     title = models.CharField('عنوان', max_length=200)
@@ -122,7 +122,7 @@ class YaldaSection(Illustrated):
         blank=True,
         default='مهلت استفاده از این بخش به پایان رسیده است.',
     )
-    submissions_open = models.BooleanField('ارسال اثر یا ثبت‌نام شطرنج باز است', default=True)
+    submissions_open = models.BooleanField('ارسال اثر یا ثبت‌نام بازی باز است', default=True)
     voting_open = models.BooleanField('رأی‌گیری باز است', default=True)
 
     class Meta:

@@ -17,7 +17,7 @@ class YaldaCopyTests(TestCase):
         page = self.client.get('/quantum-yalda/')
         for text in ('انجمن علمی فیزیک و فناوری‌های کوانتومی', 'ورود به مسابقات و رأی‌گیری',
                      'پوستر رسمی مسابقه فوتون طلایی', 'پوستر رسمی مسابقه فوتون یلدایی',
-                     'Optical Chess Top 3', 'Final Top 3 Winners'):
+                     'Opto-Mouse Maze Top 3', 'Final Top 3 Winners'):
             self.assertContains(page, text)
         self.assertContains(page, 'data-image-error="تصویر باید JPG، PNG یا WebP و حداکثر ۴ مگابایت باشد."', count=2)
         self.assertContains(self.client.get('/quantum-yalda/gallery/'), 'اثری برای نمایش وجود ندارد.')
