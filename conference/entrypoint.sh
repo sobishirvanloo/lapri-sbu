@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # Container entrypoint: wait for MySQL, apply migrations, collect static
-# files, ensure reference data exists, then hand over to gunicorn.
+# files, ensure reference data exists, then hand over to daphne (ASGI).
 #
 set -euo pipefail
 
@@ -37,10 +37,5 @@ python manage.py setup_groups
 python manage.py seed_criteria
 python manage.py seed_content
 
-echo "==> starting gunicorn"
-exec gunicorn config.wsgi:application \
-    --bind 0.0.0.0:8000 \
-    --workers "${GUNICORN_WORKERS:-3}" \
-    --timeout "${GUNICORN_TIMEOUT:-60}" \
-    --access-logfile - \
-    --error-logfile -
+echo "==> starting daphne (ASGI: HTTP + WebSocket)"
+exec daphne -b 0.0.0.0 -p 8000 --proxy-headers config.asgi:application

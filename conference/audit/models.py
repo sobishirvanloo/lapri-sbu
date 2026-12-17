@@ -9,6 +9,7 @@ class AuditLog(models.Model):
         PROFESSOR = "professor", "اساتید"
         STUDENT = "student", "دانشجویی"
         CREATOR = "creator", "مدیریت محتوا"
+        SUPPORT = "support", "پشتیبانی"
         SYSTEM = "system", "سیستم"
 
     class Event(models.TextChoices):
@@ -25,6 +26,9 @@ class AuditLog(models.Model):
         ADMIN_DELETE = "admin_delete", "حذف در پنل مدیریت"
         EXPORT = "export", "خروجی گرفتن"
         PASSWORD_SETUP_SENT = "password_setup_sent", "ارسال ایمیل تنظیم رمز"
+        SUPPORT_CHAT = "support_chat", "پیام چت پشتیبانی"
+        SUPPORT_TICKET = "support_ticket", "ثبت/پاسخ تیکت پشتیبانی"
+        SUPPORT_BAN = "support_ban", "مسدودسازی کاربر از پشتیبانی"
 
     area = models.CharField(
         max_length=16, choices=Area.choices, default=Area.SYSTEM, db_index=True

@@ -10,6 +10,7 @@
         <meta name="theme-color" content="#001d3d">
         <link rel="stylesheet" href="{% static 'css/portal.css' %}?v=2" media="screen">
     {% endif %}
+    {% block extra_head %}{% endblock %}
 </head>
 <body class="area-{{ area|default:'public' }}">
 <header class="site-header">

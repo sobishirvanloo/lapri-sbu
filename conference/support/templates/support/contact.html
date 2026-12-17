@@ -1,0 +1,108 @@
+{% extends 'content/base_public.html' %}
+{% load static %}
+{% block title %}ارتباط با ما | {{ site_settings.short_title }}{% endblock %}
+{% block extra_head %}
+    <link rel="stylesheet" href="{% static 'support/support.css' %}?v=1">
+{% endblock %}
+{% block content %}
+<div class="support-page" dir="rtl">
+    <section class="support-wrap">
+        <header class="support-head">
+            <span class="support-kicker">پشتیبانی و ارتباط با دبیرخانه</span>
+            <h1>ارتباط با ما</h1>
+            <p>
+                سوال یا مشکلی دارید؟ برای گفت‌وگوی آنلاین با اپراتور، از ویجت چت گوشه پایین صفحه استفاده کنید،
+                یا در همین صفحه تیکت ثبت کنید تا پاسخ را در همین‌جا ببینید.
+            </p>
+        </header>
+
+        {% if messages %}
+            <ul class="support-messages">
+                {% for message in messages %}
+                    <li class="support-message {{ message.tags }}">{{ message }}</li>
+                {% endfor %}
+            </ul>
+        {% endif %}
+
+        <div class="support-grid">
+            <section class="support-card" aria-labelledby="ticket-form-title">
+                <h2 id="ticket-form-title">ثبت تیکت جدید</h2>
+                {% if not user.is_authenticated %}
+                    <p class="support-muted">
+                        برای ثبت تیکت و پیگیری آن، ابتدا وارد حساب کاربری خود شوید.
+                    </p>
+                    <div class="support-login-links">
+                        <a class="support-btn" href="{% url 'student:login' %}?next={{ request.path|urlencode }}">ورود دانشجویان</a>
+                        <a class="support-btn ghost" href="{% url 'professor:login' %}?next={{ request.path|urlencode }}">ورود اساتید</a>
+                        <a class="support-btn ghost" href="{% url 'reviewer:login' %}?next={{ request.path|urlencode }}">ورود داوران</a>
+                    </div>
+                {% elif banned %}
+                    <p class="support-banned">
+                        امکان ثبت تیکت و استفاده از چت آنلاین برای حساب شما مسدود شده است.
+                    </p>
+                {% else %}
+                    <form method="post" class="support-form" novalidate>
+                        {% csrf_token %}
+                        {% if form.non_field_errors %}
+                            <ul class="support-errors">
+                                {% for error in form.non_field_errors %}<li>{{ error }}</li>{% endfor %}
+                            </ul>
+                        {% endif %}
+                        <label for="{{ form.category.id_for_label }}">دسته‌بندی درخواست</label>
+                        {{ form.category }}
+                        {% for error in form.category.errors %}<p class="support-errors">{{ error }}</p>{% endfor %}
+
+                        <label for="{{ form.subject.id_for_label }}">موضوع</label>
+                        {{ form.subject }}
+                        {% for error in form.subject.errors %}<p class="support-errors">{{ error }}</p>{% endfor %}
+
+                        <label for="{{ form.message.id_for_label }}">شرح درخواست</label>
+                        {{ form.message }}
+                        {% for error in form.message.errors %}<p class="support-errors">{{ error }}</p>{% endfor %}
+
+                        <button type="submit" class="support-btn">ارسال تیکت</button>
+                        <p class="support-hint">
+                            تیکت‌های فنی و گزارش خطا به سوپرادمین و تیکت‌های اجرایی به مدیر شرکت‌کنندگان می‌رسد.
+                            حداکثر ۲ تیکت در ساعت می‌توانید ثبت کنید.
+                        </p>
+                    </form>
+                {% endif %}
+            </section>
+
+            <section class="support-card" aria-labelledby="my-tickets-title">
+                <h2 id="my-tickets-title">تیکت‌های من</h2>
+                {% if not user.is_authenticated %}
+                    <p class="support-muted">برای مشاهده تیکت‌های خود وارد حساب کاربری شوید.</p>
+                {% else %}
+                    {% for ticket in tickets %}
+                        <article class="support-ticket">
+                            <header>
+                                <strong>#{{ ticket.pk }} · {{ ticket.subject }}</strong>
+                                <span class="support-badge status-{{ ticket.status }}">{{ ticket.get_status_display }}</span>
+                                <span class="support-badge cat-{{ ticket.category }}">{{ ticket.get_category_display }}</span>
+                            </header>
+                            <time>{{ ticket.created_at|jdate:"%Y/%m/%d %H:%M" }}</time>
+                            <p class="support-ticket-body">{{ ticket.message|linebreaksbr }}</p>
+                            {% if ticket.replies.all %}
+                                <div class="support-replies">
+                                    {% for reply in ticket.replies.all %}
+                                        <div class="support-reply">
+                                            <div class="support-reply-head">
+                                                <strong>{{ reply.author_name }}</strong>
+                                                <time>{{ reply.created_at|jdate:"%Y/%m/%d %H:%M" }}</time>
+                                            </div>
+                                            <p>{{ reply.body|linebreaksbr }}</p>
+                                        </div>
+                                    {% endfor %}
+                                </div>
+                            {% endif %}
+                        </article>
+                    {% empty %}
+                        <p class="support-muted">هنوز تیکتی ثبت نکرده‌اید.</p>
+                    {% endfor %}
+                {% endif %}
+            </section>
+        </div>
+    </section>
+</div>
+{% endblock %}

@@ -29,6 +29,23 @@ services:
       - web
 
   # ---------------------------------------------------------------------------
+  # redis: channel layer for the live support chat (WebSockets).
+  # No persistence is needed: the data is transient presence/notification state.
+  # Port 6379 is NEVER published.
+  # ---------------------------------------------------------------------------
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks:
+      - web
+
+  # ---------------------------------------------------------------------------
   # db: single MySQL server, two isolated databases / two isolated app users.
   # Port 3306 is NEVER published; only caddy and future apps reach it.
   # ---------------------------------------------------------------------------
@@ -64,7 +81,7 @@ services:
   # ---------------------------------------------------------------------------
   # conference: Django application (reviewer / student portals + admin sites)
   #   * built from ./conference (no published ports: only Caddy reaches it)
-  #   * waits for MySQL to be healthy, then migrates and starts gunicorn
+  #   * waits for MySQL and Redis to be healthy, then migrates and starts daphne (ASGI)
   # ---------------------------------------------------------------------------
   conference:
     build:
@@ -75,8 +92,11 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      redis:
+        condition: service_healthy
     environment:
       DOMAIN: ${DOMAIN}
+      CONF_REDIS_URL: ${CONF_REDIS_URL:-redis://redis:6379/0}
       CONF_SECRET_KEY: ${CONF_SECRET_KEY}
       CONF_DEBUG: "0"
       CONF_DB_NAME: ${CONF_DB_NAME}
@@ -92,7 +112,6 @@ services:
       CONF_SMTP_USE_TLS: ${CONF_SMTP_USE_TLS:-1}
       CONF_SMTP_USE_SSL: ${CONF_SMTP_USE_SSL:-0}
       CONF_DEFAULT_FROM_EMAIL: ${CONF_DEFAULT_FROM_EMAIL:-}
-      GUNICORN_WORKERS: ${GUNICORN_WORKERS:-3}
     volumes:
       # Uploaded site files (images, PDFs) managed by the creator panel.
       - media_data:/app/media

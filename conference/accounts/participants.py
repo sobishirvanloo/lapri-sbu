@@ -32,6 +32,12 @@ class ProfessorProfileForm(forms.ModelForm):
         fields = ('first_name', 'last_name', 'email', 'is_active')
 
 
+class SupportAgentCreationForm(UserCreationForm):
+    class Meta(UserCreationForm.Meta):
+        model = User
+        fields = ('username', 'first_name', 'last_name', 'email')
+
+
 def participants():
     return User.objects.filter(
         role__in=(*User.PROFESSOR_ROLES, User.Roles.STUDENT), is_staff=False, is_superuser=False
@@ -128,6 +134,41 @@ def directory(request, faculty=False):
     page = Paginator(ordered, 40).get_page(request.GET.get('page'))
     return admin_page(request, 'participants/directory.html', page=page, query=query,
                       faculty=faculty, title='مدیریت اساتید' if faculty else 'مدیریت حساب‌ها')
+
+
+@sensitive_post_parameters('password1', 'password2')
+@require_http_methods(['GET', 'POST'])
+@transaction.atomic
+def support_agents(request):
+    """Participants admin creates limited chat-support agent accounts."""
+    if not student_admin_site.has_permission(request) or not request.user.has_perm('accounts.add_user'):
+        raise PermissionDenied
+    form = SupportAgentCreationForm(request.POST or None)
+    if request.method == 'POST' and form.is_valid():
+        agent = form.save(commit=False)
+        agent.role = User.Roles.SUPPORT_AGENT
+        agent.is_staff = False
+        agent.is_superuser = False
+        agent.is_active = True
+        agent.save()
+        log_event(
+            event=AuditLog.Event.ADMIN_ADD,
+            area='support',
+            request=request,
+            user=request.user,
+            object_repr=f'support agent: {agent.username}',
+            details={'target_id': agent.pk, 'target_username': agent.username, 'role': agent.role},
+        )
+        messages.success(request, f'ادمین پاسخگو {agent.display_name} ساخته شد.')
+        return redirect('student_admin:support_agents')
+    agents = User.objects.filter(role=User.Roles.SUPPORT_AGENT).order_by('username')
+    return admin_page(
+        request,
+        'participants/support_agents.html',
+        form=form,
+        agents=agents,
+        title='ادمین‌های پاسخگوی چت',
+    )
 
 
 @sensitive_post_parameters('password1', 'password2')

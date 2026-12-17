@@ -222,7 +222,7 @@ docker compose logs -f conference
 
 سپس سوپرادمین را خودتان با `create_admin` بسازید (بخش بعد).
 
-سرویس `conference` هنگام بالا آمدن به‌صورت خودکار این کارها را انجام می‌دهد: منتظر healthy شدن MySQL می‌ماند، `migrate`، `collectstatic`، `setup_groups`، `seed_criteria` و `seed_content` را اجرا می‌کند و سپس gunicorn را روی پورت داخلی 8000 بالا می‌آورد. این سرویس هیچ پورتی روی هاست publish نمی‌کند.
+سرویس `conference` هنگام بالا آمدن به‌صورت خودکار این کارها را انجام می‌دهد: منتظر healthy شدن MySQL و Redis می‌ماند، `migrate`، `collectstatic`، `setup_groups`، `seed_criteria` و `seed_content` را اجرا می‌کند و سپس `daphne` (ASGI: HTTP + WebSocket) را روی پورت داخلی 8000 بالا می‌آورد. این سرویس هیچ پورتی روی هاست publish نمی‌کند. سرویس `redis` (بدون پورت منتشرشده) فقط Channel Layer چت آنلاین است.
 
 ### ساخت حساب‌های مدیریتی (بدون کاربر پیش‌فرض)
 
@@ -275,7 +275,8 @@ docker compose exec conference python manage.py shell -c \
 | `reviewer_admin` (مدیر داوری) | `/reviewer/login/` | `/reviewer/` | `/reviewer/admin/` |
 | `student_admin` (مدیر شرکت‌کنندگان) | `/student/login/` | `/student/` | `/student/admin/` |
 | `creator_admin` (مدیر محتوا) | `/creator/login/` | `/creator/` | `/creator/admin/` |
-| `superadmin` (مدیر کل) | هر چهار صفحهٔ ورود | هر چهار پنل کاربری | هر سه پنل مدیریت |
+| `support_agent` (ادمین پاسخگوی چت) | `/support/login/` | `/support/` | — |
+| `superadmin` (مدیر کل) | هر چهار صفحهٔ ورود + `/support/login/` | هر چهار پنل کاربری + `/support/` | هر سه پنل مدیریت |
 
 **نحوهٔ ورود هر نقش:**
 
@@ -285,7 +286,8 @@ docker compose exec conference python manage.py shell -c \
 - **مدیر داوری (`reviewer_admin`)** از `/reviewer/login/` وارد می‌شود و به `/reviewer/` و `/reviewer/admin/` دسترسی دارد، نه به مدیریت شرکت‌کنندگان.
 - **مدیر شرکت‌کنندگان (`student_admin`)** با حساب قبلی از `/student/login/` وارد داشبورد اختصاصی می‌شود. مسیر مدیریت `/student/admin/` و گروه `student_admins` تغییر نکرده‌اند.
 - **مدیر محتوا (`creator_admin`)** از `https://conference.<domain>/creator/login/` وارد می‌شود و به داشبورد `/creator/` و پنل مدیریت محتوا `/creator/admin/` دسترسی دارد. او هیچ دسترسی‌ای به کاربران، داوری یا داده‌های دانشجویی ندارد.
-- **مدیر کل (`superadmin`)** در هر چهار صفحهٔ ورود پذیرفته می‌شود و پس از ورود به همهٔ این پنل‌ها دسترسی دارد:
+- **ادمین پاسخگو (`support_agent`)** فقط از `/support/login/` وارد پنل چت آنلاین `/support/` می‌شود؛ `is_staff=False` است و به هیچ پنل مدیریتی یا داشبورد دیگری راه ندارد. حساب او را مدیر شرکت‌کنندگان از `/student/admin/support-agents/` یا با `create_admin --role support_agent` می‌سازد.
+- **مدیر کل (`superadmin`)** در هر چهار صفحهٔ ورود و `/support/login/` پذیرفته می‌شود و پس از ورود به همهٔ این پنل‌ها دسترسی دارد:
   - `/professor/`
   - `/reviewer/` و `/reviewer/admin/`
   - `/student/` و `/student/admin/`
@@ -384,6 +386,43 @@ sudo docker compose up -d --build conference
 - داده‌های اولیه (۶ محور و ۴ تاریخ مهم) با دستور idempotent `seed_content` ساخته می‌شوند؛ entrypoint هم آن را خودکار اجرا می‌کند.
 
 ---
+
+## پشتیبانی، تیکتینگ و چت آنلاین
+
+### معماری و زیرساخت
+- اپلیکیشن `support` (مدل‌ها: `support/models.py`، ویوها: `support/views.py`، مصرف‌کننده‌های WebSocket: `support/consumers.py`، مسیرهای WS: `support/routing.py`).
+- `redis` در `docker-compose.yml` به‌عنوان Channel Layer اضافه شده و پورت آن publish نمی‌شود. آدرس از `CONF_REDIS_URL` خوانده می‌شود (پیش‌فرض compose: `redis://redis:6379/0`). در اجرای محلی با `CONF_DEBUG=1` یا `DJANGO_DB_ENGINE=sqlite` بدون این متغیر، لایهٔ درون‌حافظه‌ای استفاده می‌شود.
+- کانتینر `conference` با `daphne` روی `config.asgi:application` اجرا می‌شود تا HTTP و WebSocket هر دو روی پورت 8000 سرو شوند؛ Caddy بدون تغییر، مسیر `/ws/` را نیز reverse-proxy می‌کند (`CONF_REDIS_URL` در compose به سرویس conference داده شده است).
+- وابستگی‌های جدید: `channels==4.2.2`، `channels-redis==4.2.1`، `daphne==4.1.2`.
+
+### صفحهٔ «ارتباط با ما» و تیکت‌ها
+- آدرس `/contact/` (لینک «ارتباط با ما» در منوی هدر همهٔ صفحات عمومی). ثبت تیکت و مشاهدهٔ «تیکت‌های من» فقط برای کاربران واردشده فعال است؛ مهمان لینک ورود به پنل‌های دانشجو/استاد/داور را می‌بیند.
+- فرم تیکت: دسته‌بندی («فنی و گزارش باگ سایت» / «غیرفنی و اجرایی»)، موضوع و شرح درخواست.
+- مسیریابی: تیکت فنی فقط در پنل سوپرادمین دیده می‌شود؛ تیکت اجرایی به مدیر شرکت‌کنندگان می‌رسد (`TicketAdmin.get_queryset` در `support/admin.py`). مدیریت در `/student/admin/support/ticket/`: تغییر وضعیت (باز / در حال بررسی / بسته‌شده)، پاسخ درون‌خطی (`TicketReply`) و اکشن «مسدود کردن کاربر تیکت».
+- محدودیت نرخ: حداکثر ۲ تیکت در ساعت برای هر کاربر و هر IP.
+
+### چت آنلاین زنده
+- ویجت شناور در پایین سمت راست همهٔ صفحات عمومی (`content/base_public.html` → `support/_chat_widget.html`) با پالت روشن متمایز از رنگ تیرهٔ سایت؛ فایل‌ها: `support/static/support/chat.css` و `chat.js`.
+- کاربر واردشده از طریق WebSocket `/ws/support/chat/` پیام می‌فرستد و می‌گیرد. پیام‌های قبلی همان گفت‌وگوی باز با `/chat/history/` بارگذاری می‌شود.
+- نام و نام خانوادگی اپراتور پاسخگو در هدر پنجره به کاربر نمایش داده می‌شود.
+- تخصیص خودکار: پیام جدید به کم‌بارترین اپراتور آنلاین (کمترین تعداد چت باز) تخصیص می‌یابد. اگر اپراتور آنلاین نباشد، گفت‌وگو در «صف انتظار» می‌ماند و اپراتور با دکمهٔ «پذیرش گفت‌وگو» یا ارسال اولین پاسخ آن را برمی‌دارد.
+- حضور آنلاین با اتصال `/ws/support/agent/` و heartbeat هر ۲۵ ثانیه ثبت می‌شود؛ آخرین فعالیت بیش از ۱۲۰ ثانیه کهنه شود، اپراتور آفلاین حساب می‌شود.
+
+### پنل اپراتور پاسخگو
+- ورود `/support/login/`، خروج POST `/support/logout/`، تغییر رمز `/support/password/change/`، پنل `/support/`.
+- نقش‌های مجاز: `support_agent` و `superadmin`؛ سایر نقش‌ها ۴۰۳ می‌گیرند. حساب اپراتور `is_staff=False` است و عضوی از گروه‌های مدیریتی نیست.
+- اپراتور در فهرست و جزئیات چت فقط «نام و نام خانوادگی» و «نام کاربری» کاربر را می‌بیند؛ ایمیل، تلفن و رمز عبور هرگز در APIها برگردانده نمی‌شوند.
+- امکانات پنل: صف انتظار، گفت‌وگوهای من، گفت‌وگوهای اخیر، ارسال پاسخ، پذیرش، بستن گفت‌وگو و مسدود کردن کاربر.
+- ساخت حساب اپراتور توسط مدیر شرکت‌کنندگان: `/student/admin/support-agents/` یا:
+  `docker compose exec conference python manage.py create_admin --username support1 --role support_agent --email s@example.com`
+
+### امنیت و ضداسپم
+- محدودیت نرخ چت: حداکثر ۱۰ پیام در دقیقه برای هر کاربر و هر IP؛ محدودیت تیکت: حداکثر ۲ در ساعت برای هر کاربر و هر IP (کد در `support/services.py`).
+- پاک‌سازی متن در سرور (حذف کاراکترهای کنترلی، محدودیت طول ۲۰۰۰ برای چت و ۴۰۰۰ برای تیکت) و رندر در UI فقط با `textContent` (بدون `innerHTML`)؛ قالب‌ها autoescape دارند.
+- کنترل دسترسی در API/WebSocket: هر اپراتور فقط به گفت‌وگوی تخصیص‌یافته/صف دسترسی دارد (اولین پاسخ اتاق بی‌صاحب را برای او claim می‌کند)، هر کاربر فقط تاریخچهٔ چت خودش را می‌گیرد و کانال WebSocket کاربر به اتاق خودش محدود است (IDOR).
+- مسدودسازی (`is_support_banned`) جلوی ارسال چت و تیکت را می‌گیرد و اتاق‌های باز کاربر را می‌بندد؛ حساب‌های staff/superuser قابل مسدودسازی نیستند.
+- لاگ: همهٔ پیام‌ها در `ChatMessage` با `sender_name`، `sender_username`، `is_agent`، `sender_ip` و `created_at` ذخیره می‌شوند و رویدادهای `support_chat` / `support_ticket` / `support_ban` در `AuditLog` (با نام اپراتور و کاربر) ثبت می‌گردد.
+- تست‌ها: `conference/tests/test_support.py` — مسیردهی تیکت، RBAC و ساخت اپراتور، ریت‌لیمیت، XSS، IDOR، تخصیص کم‌بارترین اپراتور، تفکیک اطلاعات حساس و WebSocket.
 
 ## اپلیکیشن کنفرانس (فاز ۲)
 

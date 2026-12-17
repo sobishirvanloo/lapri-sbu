@@ -1,0 +1,53 @@
+{% load static %}
+<link rel="stylesheet" href="{% static 'support/chat.css' %}?v=1">
+<div id="support-chat-root"
+     dir="rtl"
+     data-authenticated="{% if request.user.is_authenticated %}1{% else %}0{% endif %}"
+     data-history-url="{% url 'support:chat_history' %}"
+     data-contact-url="{% url 'support:contact' %}">
+    <button type="button" id="support-chat-launcher" aria-label="گفت‌وگوی آنلاین با پشتیبانی" aria-expanded="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"/>
+        </svg>
+        <span class="support-chat-launcher-dot" aria-hidden="true"></span>
+    </button>
+
+    <section id="support-chat-panel" hidden aria-label="گفت‌وگوی آنلاین پشتیبانی">
+        <header class="support-chat-header">
+            <div class="support-chat-title">
+                <span class="support-chat-avatar" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"/>
+                    </svg>
+                </span>
+                <div>
+                    <strong>پشتیبانی آنلاین همایش</strong>
+                    <span id="support-chat-agent" class="support-chat-agent">در حال اتصال…</span>
+                </div>
+            </div>
+            <button type="button" id="support-chat-close" aria-label="بستن پنجره چت">✕</button>
+        </header>
+
+        {% if not request.user.is_authenticated %}
+            <div class="support-chat-guest">
+                <p>برای گفت‌وگوی آنلاین با پشتیبانی، ابتدا وارد حساب کاربری خود شوید.</p>
+                <div class="support-chat-guest-links">
+                    <a href="{% url 'student:login' %}?next={{ request.path|urlencode }}">ورود دانشجویان</a>
+                    <a href="{% url 'professor:login' %}?next={{ request.path|urlencode }}">ورود اساتید</a>
+                    <a href="{% url 'reviewer:login' %}?next={{ request.path|urlencode }}">ورود داوران</a>
+                </div>
+                <a class="support-chat-contact-link" href="{% url 'support:contact' %}">صفحه ارتباط با ما و ثبت تیکت</a>
+            </div>
+        {% else %}
+            <div id="support-chat-messages" class="support-chat-messages" aria-live="polite"></div>
+            <p id="support-chat-notice" class="support-chat-notice" hidden></p>
+            <form id="support-chat-form" class="support-chat-form" autocomplete="off">
+                <input type="text" id="support-chat-input" maxlength="2000" placeholder="پیام خود را بنویسید…" aria-label="متن پیام" />
+                <button type="submit">ارسال</button>
+            </form>
+        {% endif %}
+    </section>
+</div>
+{% if request.user.is_authenticated %}
+<script src="{% static 'support/chat.js' %}?v=1" defer></script>
+{% endif %}

@@ -14,6 +14,8 @@ REVIEWER_ADMIN_PERMISSIONS = [
 
 STUDENT_ADMIN_PERMISSIONS = [
     ('content', 'yaldasignup', ('view',)),
+    ('support', 'ticket', ('change', 'view')),
+    ('support', 'ticketreply', ('add', 'view')),
     ("accounts", "user", ("add", "change", "delete", "view")),
     ("audit", "auditlog", ("view",)),
 ]

@@ -19,6 +19,7 @@
         <a class="brand" href="{{ prefix }}#top">{{ site_settings.short_title }}</a>
         <nav aria-label="منوی اصلی">
             {% include 'content/_menu.html' %}
+            <a href="{% url 'support:contact' %}">ارتباط با ما</a>
             <details class="navigation">
                 <summary><span class="wide">{{ site_copy.public_chrome.nav_more }}</span><span class="compact">{{ site_copy.public_chrome.nav_menu }}</span></summary>
                 <div class="dropdown">
@@ -42,6 +43,6 @@
     {% if site_copy.public_chrome.footer_portals %}<a class="link" href="#portals">{{ site_copy.public_chrome.footer_portals }}</a>{% endif %}
     <p>{{ site_settings.footer_note }}</p>
 </div></footer>
-
+{% include 'support/_chat_widget.html' %}
 </body>
 </html>

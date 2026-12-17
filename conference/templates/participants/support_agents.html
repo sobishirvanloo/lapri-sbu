@@ -1,0 +1,27 @@
+{% extends 'admin/base_site.html' %}
+{% load static fa %}
+{% block extrastyle %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/participants.css' %}">{% endblock %}
+{% block content %}
+<section class="participants profile">
+    <p>ادمین پاسخگو فقط به پنل چت پشتیبانی (<bdi>/support/</bdi>) دسترسی دارد و به هیچ بخش مدیریتی دیگری راه ندارد. رمز اولیه را به خود شخص تحویل دهید.</p>
+
+    <h2>ساخت حساب ادمین پاسخگو</h2>
+    <form method="post">
+        {% csrf_token %}
+        {{ form.as_div }}
+        <button type="submit">ساختن حساب</button>
+    </form>
+
+    <h2>ادمین‌های پاسخگو</h2>
+    {% for agent in agents %}
+        <div class="person-row">
+            <strong><bdi>{{ agent.display_name }}</bdi></strong>
+            <span><bdi>{{ agent.username }}</bdi> · {{ agent.is_active|yesno:'فعال,غیرفعال' }}</span>
+        </div>
+    {% empty %}
+        <p>هنوز ادمین پاسخگویی ساخته نشده است.</p>
+    {% endfor %}
+
+    <a href="{% url 'student_admin:participants' %}">بازگشت به فهرست حساب‌ها</a>
+</section>
+{% endblock %}

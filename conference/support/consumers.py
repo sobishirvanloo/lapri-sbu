@@ -1,0 +1,116 @@
+"""WebSocket consumers for the live support chat."""
+from channels.db import database_sync_to_async
+from channels.generic.websocket import AsyncJsonWebsocketConsumer
+
+from support import services
+from support.realtime import AGENT_INBOX_GROUP, agent_group, room_group
+
+
+class UserChatConsumer(AsyncJsonWebsocketConsumer):
+    """The logged-in participant side of one open chat room."""
+
+    room_id = None
+    user = None
+
+    async def connect(self):
+        user = self.scope.get("user")
+        if user is None or not user.is_authenticated or not user.is_active:
+            await self.close(code=4401)
+            return
+        if services.is_support_banned(user):
+            await self.close(code=4403)
+            return
+        self.user = user
+        snapshot = await database_sync_to_async(services.open_room_snapshot)(user)
+        if snapshot:
+            self.room_id = snapshot["room_id"]
+            await self.channel_layer.group_add(room_group(self.room_id), self.channel_name)
+        await self.accept()
+        await self.send_json(
+            {
+                "type": "chat.ready",
+                "room_id": self.room_id,
+                "agent": snapshot["agent"] if snapshot else None,
+            }
+        )
+
+    async def disconnect(self, code):
+        if self.room_id:
+            await self.channel_layer.group_discard(room_group(self.room_id), self.channel_name)
+
+    async def receive_json(self, content, **kwargs):
+        if not isinstance(content, dict):
+            return
+        if content.get("type") == "ping":
+            await self.send_json({"type": "pong"})
+            return
+        body = content.get("body")
+        if not isinstance(body, str):
+            return
+        ip = services.scope_client_ip(self.scope)
+        result = await database_sync_to_async(services.post_user_chat_message)(self.user, body, ip)
+        if not result["ok"]:
+            await self.send_json({"type": "chat.error", "code": result["code"], "text": result["text"]})
+            if result.get("close"):
+                await self.close(code=4403)
+            return
+
+        room_id = result["room_id"]
+        if room_id != self.room_id:
+            if self.room_id:
+                await self.channel_layer.group_discard(room_group(self.room_id), self.channel_name)
+            self.room_id = room_id
+            await self.channel_layer.group_add(room_group(room_id), self.channel_name)
+            await self.send_json({"type": "chat.ready", "room_id": room_id, "agent": result["agent"]})
+        elif result.get("agent_changed"):
+            await self.send_json({"type": "chat.agent", "agent": result["agent"]})
+
+        await self.channel_layer.group_send(
+            room_group(room_id), {"type": "chat.message", "message": result["message"]}
+        )
+        agent = result.get("agent") or {}
+        await self.channel_layer.group_send(
+            AGENT_INBOX_GROUP,
+            {"type": "inbox.event", "event": {"kind": "message", "room_id": room_id, "agent_id": agent.get("id")}},
+        )
+
+    async def chat_message(self, event):
+        await self.send_json({"type": "chat.message", "message": event["message"]})
+
+    async def chat_agent(self, event):
+        await self.send_json({"type": "chat.agent", "agent": event["agent"]})
+
+    async def chat_closed(self, event):
+        await self.send_json({"type": "chat.closed"})
+
+
+class AgentInboxConsumer(AsyncJsonWebsocketConsumer):
+    """Support agent presence + notifications for new chat activity."""
+
+    user = None
+
+    async def connect(self):
+        user = self.scope.get("user")
+        if user is None or not services.can_operate_chat(user):
+            await self.close(code=4401)
+            return
+        self.user = user
+        await database_sync_to_async(services.touch_agent_online)(user)
+        await self.channel_layer.group_add(AGENT_INBOX_GROUP, self.channel_name)
+        await self.channel_layer.group_add(agent_group(user.pk), self.channel_name)
+        await self.accept()
+        await self.send_json({"type": "agent.ready"})
+
+    async def disconnect(self, code):
+        if self.user is not None:
+            await database_sync_to_async(services.touch_agent_online)(self.user, online=False)
+            await self.channel_layer.group_discard(AGENT_INBOX_GROUP, self.channel_name)
+            await self.channel_layer.group_discard(agent_group(self.user.pk), self.channel_name)
+
+    async def receive_json(self, content, **kwargs):
+        if isinstance(content, dict) and content.get("type") == "ping":
+            await database_sync_to_async(services.touch_agent_online)(self.user)
+            await self.send_json({"type": "pong"})
+
+    async def inbox_event(self, event):
+        await self.send_json({"type": "inbox.event", "event": event["event"]})

@@ -58,11 +58,12 @@ class StudentAdminSite(RoleAdminSite):
         return super().index(request, {**(extra_context or {}), "stats": participant_stats(request)})
 
     def get_urls(self):
-        from accounts.participants import directory, professor, release_phone
+        from accounts.participants import directory, professor, release_phone, support_agents
         from accounts.registration import registration_settings
 
         return [
             path("registration/", self.admin_view(registration_settings), name="registration"),
+            path("support-agents/", self.admin_view(support_agents), name="support_agents"),
             path('registration/release-phone/', self.admin_view(release_phone), name='release_phone'),
             path("participants/", self.admin_view(directory), name="participants"),
             path("professors/", self.admin_view(directory), {"faculty": True}, name="professors"),

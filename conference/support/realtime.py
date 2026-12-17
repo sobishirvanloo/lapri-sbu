@@ -1,0 +1,41 @@
+"""Channel group names and broadcast helpers for the live chat."""
+import logging
+
+from asgiref.sync import async_to_sync
+from channels.layers import get_channel_layer
+
+logger = logging.getLogger(__name__)
+
+AGENT_INBOX_GROUP = "support_agents_inbox"
+
+
+def room_group(room_id):
+    return f"support_room_{room_id}"
+
+
+def agent_group(agent_id):
+    return f"support_agent_{agent_id}"
+
+
+def _send(group, payload):
+    layer = get_channel_layer()
+    if layer is None:
+        return False
+    try:
+        async_to_sync(layer.group_send)(group, payload)
+        return True
+    except Exception:  # Redis hiccup must never break an HTTP reply.
+        logger.exception("support realtime broadcast failed")
+        return False
+
+
+def notify_room(room_id, payload):
+    return _send(room_group(room_id), payload)
+
+
+def notify_agents(kind, *, room_id, agent_id=None):
+    event = {"kind": kind, "room_id": room_id, "agent_id": agent_id}
+    payload = {"type": "inbox.event", "event": event}
+    _send(AGENT_INBOX_GROUP, payload)
+    if agent_id:
+        _send(agent_group(agent_id), payload)

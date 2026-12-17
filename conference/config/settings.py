@@ -53,6 +53,7 @@ CSRF_TRUSTED_ORIGINS = [f"https://{CONFERENCE_HOST}"] + env_list(
 # Applications
 # ---------------------------------------------------------------------------
 INSTALLED_APPS = [
+    "daphne",
     "django.contrib.admin",
     "django.contrib.auth",
     "django.contrib.contenttypes",
@@ -65,6 +66,7 @@ INSTALLED_APPS = [
     "audit",
     "reviews",
     "services",
+    "support",
     "content",
 ]
 
@@ -102,6 +104,26 @@ TEMPLATES = [
 ]
 
 WSGI_APPLICATION = "config.wsgi.application"
+ASGI_APPLICATION = "config.asgi.application"
+
+# ---------------------------------------------------------------------------
+# Channels / realtime (live support chat)
+# An empty CONF_REDIS_URL falls back to the in-memory layer (single process,
+# development only). Production uses the bundled Redis service.
+# ---------------------------------------------------------------------------
+_redis_url = env("CONF_REDIS_URL", "").strip()
+if not _redis_url and not DEBUG and env("DJANGO_DB_ENGINE", "mysql") != "sqlite":
+    # Production default: the bundled compose redis service.
+    _redis_url = "redis://redis:6379/0"
+if _redis_url:
+    CHANNEL_LAYERS = {
+        "default": {
+            "BACKEND": "channels_redis.core.RedisChannelLayer",
+            "CONFIG": {"hosts": [_redis_url]},
+        }
+    }
+else:
+    CHANNEL_LAYERS = {"default": {"BACKEND": "channels.layers.InMemoryChannelLayer"}}
 
 # ---------------------------------------------------------------------------
 # Database

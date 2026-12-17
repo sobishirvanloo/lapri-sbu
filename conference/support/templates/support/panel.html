@@ -1,0 +1,64 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}پنل پشتیبانی آنلاین{% endblock %}
+{% block extra_head %}
+    <link rel="stylesheet" href="{% static 'support/support.css' %}?v=1">
+{% endblock %}
+{% block nav %}
+    <span class="nav-link">{{ user.display_name }}</span>
+    <a class="nav-link" href="{% url 'support:password_change' %}">تغییر رمز</a>
+    <form method="post" action="{% url 'support:logout' %}" class="inline-form">
+        {% csrf_token %}
+        <button type="submit" class="link-button">خروج</button>
+    </form>
+{% endblock %}
+{% block content %}
+<div id="agent-panel"
+     class="support-agent"
+     dir="rtl"
+     data-rooms-url="{% url 'support:api_rooms' %}"
+     data-my-id="{{ user.pk }}"
+     data-csrf-token="{{ csrf_token }}">
+    <h1>پشتیبانی آنلاین</h1>
+    <p class="support-agent-status">وضعیت حضور شما: <strong id="agent-presence">در حال اتصال…</strong></p>
+    <p id="agent-panel-notice" class="support-agent-notice" hidden></p>
+
+    <div class="support-agent-layout">
+        <aside class="support-agent-sidebar">
+            <h2>صف انتظار</h2>
+            <div id="agent-queue" class="support-room-list"></div>
+            <h2>گفت‌وگوهای من</h2>
+            <div id="agent-mine" class="support-room-list"></div>
+            <h2>گفت‌وگوهای اخیر</h2>
+            <div id="agent-recent" class="support-room-list"></div>
+        </aside>
+
+        <section class="support-agent-chat" id="agent-chat" hidden>
+            <header>
+                <div>
+                    <strong id="agent-chat-name"></strong>
+                    <span id="agent-chat-username" class="support-muted"></span>
+                </div>
+                <div class="support-agent-actions">
+                    <button type="button" id="agent-claim" hidden>پذیرش گفت‌وگو</button>
+                    <button type="button" id="agent-close" class="ghost" hidden>بستن گفت‌وگو</button>
+                    <button type="button" id="agent-ban" class="danger" hidden>مسدود کردن کاربر</button>
+                </div>
+            </header>
+            <div id="agent-messages" class="support-agent-messages" aria-live="polite"></div>
+            <form id="agent-reply-form" class="support-agent-reply" autocomplete="off">
+                <textarea id="agent-reply-input" rows="2" maxlength="2000" placeholder="پاسخ خود را بنویسید…"></textarea>
+                <button type="submit">ارسال پاسخ</button>
+            </form>
+            <p id="agent-error" class="support-errors" role="alert" hidden></p>
+        </section>
+
+        <section class="support-agent-empty" id="agent-empty">
+            یک گفت‌وگو را از فهرست کنار انتخاب کنید.
+        </section>
+    </div>
+</div>
+{% endblock %}
+{% block scripts %}
+    <script src="{% static 'support/panel.js' %}?v=1" defer></script>
+{% endblock %}

@@ -20,6 +20,7 @@ ROLE_AREAS = {
     User.Roles.REVIEWER_ADMIN: "reviewer",
     User.Roles.STUDENT_ADMIN: "student",
     User.Roles.CREATOR_ADMIN: "creator",
+    User.Roles.SUPPORT_AGENT: "support",
 }
 
 
@@ -55,6 +56,7 @@ class Command(BaseCommand):
                 User.Roles.REVIEWER_ADMIN,
                 User.Roles.STUDENT_ADMIN,
                 User.Roles.CREATOR_ADMIN,
+                User.Roles.SUPPORT_AGENT,
                 User.Roles.SUPERADMIN,
             ],
         )
@@ -168,7 +170,9 @@ class Command(BaseCommand):
                 f"superuser={user.is_superuser}, active={user.is_active})"
             )
         )
-        if role != User.Roles.SUPERADMIN:
+        if role == User.Roles.SUPPORT_AGENT:
+            self.stdout.write("login at https://<domain>/support/")
+        elif role != User.Roles.SUPERADMIN:
             self.stdout.write(
                 f"login at https://<domain>/{ROLE_AREAS[role]}/admin/"
             )

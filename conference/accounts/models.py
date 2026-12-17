@@ -20,6 +20,7 @@ class User(AbstractUser):
         PROFESSOR = "professor", "استاد"
         REVIEWER = "reviewer", "داور"
         STUDENT = "student", "دانشجو"
+        SUPPORT_AGENT = "support_agent", "ادمین پاسخگو"
         REVIEWER_ADMIN = "reviewer_admin", "مدیر داوری"
         STUDENT_ADMIN = "student_admin", "مدیر شرکت‌کنندگان"
         CREATOR_ADMIN = "creator_admin", "مدیر محتوا"
@@ -38,6 +39,7 @@ class User(AbstractUser):
 
     institution = models.CharField("دانشگاه یا مؤسسه", max_length=150, blank=True)
     review_field = models.CharField("شاخه داوری", max_length=150, blank=True, db_index=True)
+    is_support_banned = models.BooleanField("مسدود از پشتیبانی و چت", default=False)
     # Existing and staff-provisioned accounts may not have a phone.
     phone = models.CharField('شماره تلفن', max_length=11, unique=True, null=True, blank=True)
     # Distinct legacy usernames can normalize to the same number.
