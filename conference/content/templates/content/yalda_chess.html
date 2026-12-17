@@ -3,10 +3,10 @@
 {% block extra_head %}
 <link rel="stylesheet" href="/assets/css/yalda-utilities.css">
 <link rel="stylesheet" href="/assets/css/yalda.css?v=5">
-<link rel="stylesheet" href="/assets/css/opto_maze.css?v=6">
+<link rel="stylesheet" href="/assets/css/opto_maze.css?v=8">
 <script defer src="/assets/js/yalda.js?v=4"></script>
 <script defer src="/assets/js/vendor/three.min.js"></script>
-<script defer src="/assets/js/opto_maze.js?v=5"></script>
+<script defer src="/assets/js/opto_maze.js?v=7"></script>
 {% endblock %}
 {% block content %}
 <div id="yalda" dir="rtl">
@@ -35,13 +35,14 @@
       </div>
 
       <!-- صحنه تمام‌عرض بازی هزارتوی اپتوژنتیک -->
+      {{ maze_progress|json_script:"opto-maze-progress" }}
       <div id="opto-maze-root"
            class="opto-stage"
            data-mouse-img="/assets/img/game_mous.png"
-           data-authenticated="{% if can_participate %}1{% else %}0{% endif %}"
+           data-authenticated="{% if user.is_authenticated and user.is_active %}1{% else %}0{% endif %}"
+           data-csrf="{{ csrf_token }}"
            data-score-url="{% url 'content:yalda_chess_score' %}"
            data-leaderboard-url="{% url 'content:yalda_chess_leaderboard' %}"
-           data-progress='{{ maze_progress|default:"{}"|escape }}'
            data-mirror-label="{{ copy.board.mirror_label }}"
            data-hit="{{ copy.board.hit }}">
 
@@ -78,7 +79,7 @@
 
             <div id="opto-live-cam" class="opto-live-cam" aria-label="دوربین زنده اپراتور آزمایشگاه">
               <div id="opto-live-img-wrap" class="opto-live-img-wrap">
-                <img src="/assets/img/game_operator_stylized.png" alt="اپراتور آزمایشگاه اپتوژنتیک" class="opto-live-img">
+                <img src="/assets/img/game_operator.png" alt="اپراتور آزمایشگاه اپتوژنتیک" class="opto-live-img">
                 <div class="opto-eye-lid left" aria-hidden="true"></div>
                 <div class="opto-eye-lid right" aria-hidden="true"></div>
                 <div class="opto-lens-glint left" aria-hidden="true"><span class="opto-eye-pupil"></span></div>
@@ -86,7 +87,7 @@
               </div>
               <div class="opto-live-tint" aria-hidden="true"></div>
               <span class="opto-live-badge"><span class="opto-live-dot"></span> LIVE</span>
-              <div class="opto-live-caption">اپراتور آزمایشگاه</div>
+              <div class="opto-live-caption">اپراتور آزمایشگاه اپتوژنتیک</div>
             </div>
           </div>
         </div>
@@ -122,6 +123,13 @@
 
         <!-- انتخاب مراحل ۱ تا ۱۰ -->
         <div id="opto-level-bar" class="opto-levels"></div>
+        <div id="opto-save-status" class="opto-save-status">
+          {% if user.is_authenticated and user.is_active %}
+            ✅ امتیازات شما به صورت زنده برای <strong style="color:#0284c7;"><bdi>{{ user.display_name }}</bdi></strong> ذخیره می‌شود (<a href="{% url 'accounts:profile' %}" style="color:#0369a1;text-decoration:underline;min-height:0;">مشاهده کارنامه در پروفایل</a>).
+          {% else %}
+            ℹ️ در حال بازی به عنوان مهمان هستید؛ برای ثبت رسمی امتیاز در جدول برترین‌ها <a href="{% url 'student:login' %}?next={% url 'content:yalda_chess' %}" style="color:#0369a1;font-weight:800;text-decoration:underline;min-height:0;">وارد حساب خود شوید</a>.
+          {% endif %}
+        </div>
 
         <!-- راهنمای المان‌ها -->
         <div class="opto-legend-grid">
@@ -137,7 +145,9 @@
         <div class="opto-panel-card">
           <div class="opto-panel-head">
             <h3>🏆 ۳ نفر برتر لحظه‌ای هزارتوی اپتوژنتیک</h3>
-            <span class="opto-live-tag">به‌روزرسانی زنده</span>
+            <span id="opto-my-rank-badge" class="opto-live-tag">
+              {% if maze_leaderboard.my_rank %}رتبه شما: #{{ maze_leaderboard.my_rank }} · {{ maze_leaderboard.my_score }} امتیاز{% else %}به‌روزرسانی زنده{% endif %}
+            </span>
           </div>
           <div id="opto-top3-grid" class="opto-podium-grid">
             {% for row in maze_leaderboard.top3 %}

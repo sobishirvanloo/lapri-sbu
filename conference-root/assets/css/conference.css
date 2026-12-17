@@ -19,13 +19,15 @@ a:hover,summary:hover,button:hover,strong,.link,output { color:var(--gold); }
 .skip { position:fixed; top:-120px; background:var(--ink); z-index:20; }
 .skip:focus { top:0; }
 .wrap { width:min(1140px,92%); margin:auto; }
+header .wrap { width:min(1300px,96%); }
 header { position:sticky; top:0; background:var(--navy); z-index:10; border-bottom:1px solid var(--line); }
-.bar,nav,.brand,nav > a,.gold,.link { display:flex; align-items:center; gap:22px; }
-.bar { height:var(--bar); justify-content:space-between; font-size:15px; }
-.brand { font-weight:bold; max-width:32%; line-height:1.5; }
-.brand-logo { height:38px; width:auto; max-width:100%; display:block; object-fit:contain; }
+.bar,nav,.brand,nav > a,.gold,.link { display:flex; align-items:center; gap:14px; }
+.bar { height:var(--bar); justify-content:space-between; font-size:14px; }
+nav > a, header summary, .gold { white-space:nowrap; flex-shrink:0; }
+.brand { font-weight:bold; max-width:22%; line-height:1.5; flex-shrink:0; }
+.brand-logo { height:36px; width:auto; max-width:100%; display:block; object-fit:contain; }
 .gold,.link { display:inline-flex; }
-.gold { background:#ffc300; color:var(--ink); font-weight:bold; border-radius:12px; padding:8px 18px; gap:10px; justify-content:center; }
+.gold { background:#ffc300; color:var(--ink); font-weight:bold; border-radius:12px; padding:7px 14px; gap:8px; justify-content:center; white-space:nowrap; flex-shrink:0; }
 .gold:hover { background:var(--gold); color:var(--ink); }
 .gold::after { color:inherit; }
 header details { position:relative; }
@@ -87,6 +89,31 @@ footer { position:relative; z-index:2; }
     font:inherit; font-size:13px; font-weight:700; cursor:pointer; white-space:nowrap;
 }
 .nav-back:hover { border-color:var(--gold); color:var(--gold); }
+.header-account { display:inline-flex; align-items:center; gap:8px; flex-shrink:0; }
+.header-user-chip {
+    display:inline-flex; align-items:center; gap:8px; padding:4px 10px 4px 12px;
+    border-radius:999px; border:1px solid rgba(56,189,248,.45);
+    background:rgba(0,8,20,.65); color:#f8fafc; font-size:13px; font-weight:700;
+    min-height:38px; white-space:nowrap;
+}
+.header-user-chip:hover { border-color:var(--gold); color:var(--gold); }
+.header-avatar {
+    width:28px; height:28px; border-radius:50%; overflow:hidden; flex-shrink:0;
+    display:inline-flex; align-items:center; justify-content:center;
+    background:linear-gradient(135deg,#0284c7,#0369a1); color:#fff;
+    font-size:12px; font-weight:800; border:1px solid rgba(255,214,10,.55);
+}
+.header-avatar img { width:100%; height:100%; object-fit:cover; display:block; }
+.header-username { max-width:130px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.header-logout-form { display:inline; margin:0; }
+.nav-logout {
+    display:inline-flex; align-items:center; justify-content:center;
+    padding:6px 12px; min-height:38px; border-radius:10px;
+    border:1px solid rgba(239,68,68,.55); background:rgba(220,38,38,.18);
+    color:#fecaca; font:inherit; font-size:13px; font-weight:800; cursor:pointer;
+    white-space:nowrap;
+}
+.nav-logout:hover { background:#dc2626; border-color:#f87171; color:#fff; }
 .split { display:grid; grid-template-columns:3fr 2fr; gap:6%; }
 .intro > :last-child { padding-inline-start:10%; border-inline-start:1px solid var(--line); }
 h1,h2,h3,p { margin:6px 0 14px; }
@@ -209,4 +236,14 @@ article { flex:0 0 calc((100% - 36px)/3); min-width:0; scroll-snap-align:start; 
 @media (max-width:700px) and (orientation:portrait) {
     .banner img { object-position:center 32%; }
 }
-@media (max-width:480px) { .brand { display:none; } }
+@media (max-width:480px) {
+    .brand { display:none; }
+    .bar { gap:5px; font-size:12px; }
+    .bar .gold { padding:4px 8px; font-size:11.5px; gap:4px; min-height:34px; }
+    .navigation summary { min-height:34px; padding:0 4px; font-size:12px; }
+    .header-account { gap:4px; }
+    .header-avatar { width:22px; height:22px; font-size:10px; }
+    .header-username { max-width:62px; font-size:11px; }
+    .header-user-chip { padding:3px 6px; gap:4px; min-height:34px; }
+    .nav-logout, .nav-back { padding:4px 7px; font-size:11.5px; min-height:34px; }
+}

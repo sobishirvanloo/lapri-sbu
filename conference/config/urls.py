@@ -26,6 +26,8 @@ urlpatterns = [
     path("creator/", include("accounts.urls_creator")),
     # Uploaded files. Caddy proxies everything but /assets/* to this app.
     path("media/<path:path>", media_file, name="media"),
+    # Public authenticated profile & unified logout
+    path("", include("accounts.urls_public")),
     # Support ticketing page, live chat API and support-agent portal.
     path("", include("support.urls")),
     # Public site (landing page + editable pages) last, so it never shadows

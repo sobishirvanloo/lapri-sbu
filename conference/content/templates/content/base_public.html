@@ -7,7 +7,7 @@
     <meta name="theme-color" content="#001d3d">
     <title>{% block title %}{{ site_settings.site_title }}{% endblock %}</title>
     <link rel="icon" type="image/png" href="/assets/img/favicon.png">
-    <link rel="stylesheet" href="/assets/css/conference.css?v=12">
+    <link rel="stylesheet" href="/assets/css/conference.css?v=14">
     <script defer src="/assets/js/conference.js?v=4"></script>
     {% block extra_head %}{% endblock %}
 </head>
@@ -34,6 +34,20 @@
             </details>
         </nav>
         {% include 'content/_portals.html' %}
+        {% if user.is_authenticated %}
+        <div class="header-account">
+            <a href="{% url 'accounts:profile' %}" class="header-user-chip" title="پروفایل و ویرایش حساب">
+                <span class="header-avatar">
+                    {% if user.avatar %}<img src="{% url 'accounts:avatar' %}" alt="{{ user.username }}">{% else %}{{ user.display_name|first|default:user.username|first }}{% endif %}
+                </span>
+                <span class="header-username"><bdi>{{ user.username }}</bdi></span>
+            </a>
+            <form method="post" action="{% url 'accounts:logout' %}" class="header-logout-form">
+                {% csrf_token %}
+                <button type="submit" class="nav-logout">خروج</button>
+            </form>
+        </div>
+        {% endif %}
         <button type="button" class="nav-back" onclick="if (window.history.length > 1) { window.history.back(); } else { window.location.href = '{% url "content:home" %}'; }" aria-label="بازگشت به صفحه قبل">→ بازگشت</button>
     </div>
 </header>

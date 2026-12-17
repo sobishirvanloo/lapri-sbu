@@ -247,10 +247,14 @@
     gap: 8px;
 }
 
-#view-chess .opto-stage.is-fullframe .opto-live-cam,
+#view-chess .opto-stage.is-fullframe .opto-live-cam {
+    height: 132px;
+    width: 176px;
+}
+
 #view-chess .opto-stage.is-fullframe .opto-mouse-card {
-    height: 102px;
-    width: 106px;
+    height: 132px;
+    width: 96px;
 }
 
 #view-chess .opto-stage.is-fullframe .opto-mouse-mascot {
@@ -294,8 +298,8 @@
 
 .opto-live-cam {
     position: relative;
-    width: 146px;
-    height: 140px;
+    width: 244px;
+    height: 184px;
     border-radius: 18px;
     overflow: hidden;
     background: #001d3d;
@@ -332,40 +336,41 @@
     width: 100%;
     height: 100%;
     object-fit: cover;
+    object-position: center;
     display: block;
 }
 
 .opto-eye-lid {
     position: absolute;
-    width: 9.2%;
-    height: 5.8%;
+    width: 3.8%;
+    height: 2.3%;
     border-radius: 999px;
-    background: linear-gradient(180deg, #dfb19e 0%, #cfa08c 100%);
+    background: linear-gradient(180deg, #daa58a 0%, #c68d73 100%);
     transform: translate(-50%, -50%) scaleY(0);
     transform-origin: center top;
     opacity: 0;
     pointer-events: none;
     transition: transform 0.06s linear, opacity 0.05s linear;
 }
-.opto-eye-lid.left { left: 44.2%; top: 33.7%; }
-.opto-eye-lid.right { left: 58.8%; top: 33.6%; }
+.opto-eye-lid.left { left: 47.2%; top: 33.1%; }
+.opto-eye-lid.right { left: 56.6%; top: 32.8%; }
 
 .opto-live-cam.is-blinking .opto-eye-lid {
     transform: translate(-50%, -50%) scaleY(1);
-    opacity: 0.96;
+    opacity: 0.94;
 }
 
 .opto-lens-glint {
     position: absolute;
-    width: 9.6%;
-    height: 7.4%;
-    border-radius: 4px;
+    width: 4.2%;
+    height: 2.8%;
+    border-radius: 999px;
     transform: translate(-50%, -50%);
     pointer-events: none;
     transition: background 0.12s ease, box-shadow 0.12s ease;
 }
-.opto-lens-glint.left { left: 44.2%; top: 33.7%; }
-.opto-lens-glint.right { left: 58.8%; top: 33.6%; }
+.opto-lens-glint.left { left: 47.2%; top: 33.1%; }
+.opto-lens-glint.right { left: 56.6%; top: 32.8%; }
 
 .opto-eye-pupil {
     position: absolute;
@@ -441,8 +446,8 @@
 }
 
 .opto-mouse-card {
-    width: 112px;
-    height: 140px;
+    width: 116px;
+    height: 184px;
     border-radius: 18px;
     background: linear-gradient(180deg, #ffffff 0%, #e0f2fe 100%);
     border: 2px solid #38bdf8;
@@ -451,7 +456,7 @@
     flex-direction: column;
     align-items: center;
     justify-content: space-between;
-    padding: 8px 6px 6px;
+    padding: 10px 6px 8px;
     overflow: hidden;
     flex-shrink: 0;
     transition: border-color 0.15s ease, box-shadow 0.15s ease;
@@ -478,8 +483,8 @@
 }
 
 .opto-mouse-mascot {
-    width: 80px;
-    height: 80px;
+    width: 96px;
+    height: 96px;
     object-fit: contain;
     animation: mouseFloatIdle 2.4s ease-in-out infinite;
     filter: drop-shadow(0 6px 8px rgba(0, 29, 61, 0.22));
@@ -820,6 +825,21 @@
     }
 }
 
+.opto-save-status {
+    margin-top: 8px;
+    padding: 7px 12px;
+    border-radius: 11px;
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    color: #334155;
+    font-size: 11.5px;
+    font-weight: 700;
+}
+
+#view-chess .opto-stage.is-fullframe .opto-save-status {
+    display: none;
+}
+
 @media (max-width: 720px) {
     #view-chess { padding: 84px 0 48px !important; }
     .opto-stage { padding: 12px; border-radius: 20px; }
@@ -832,15 +852,15 @@
     #view-chess .opto-stage.is-fullframe .opto-pill { padding: 4px 7px; font-size: 10.5px; }
     #view-chess .opto-stage.is-fullframe .opto-btn { padding: 5px 8px; font-size: 11px; }
     #view-chess .opto-stage.is-fullframe .opto-dpad { grid-template-columns: repeat(3, 36px); grid-template-rows: repeat(2, 36px); }
-    #view-chess .opto-stage.is-fullframe .opto-live-cam,
-    #view-chess .opto-stage.is-fullframe .opto-mouse-card { height: 64px; width: 68px; border-radius: 12px; }
-    #view-chess .opto-stage.is-fullframe .opto-mouse-mascot { width: 34px; height: 34px; }
+    #view-chess .opto-stage.is-fullframe .opto-live-cam { height: 84px; width: 112px; border-radius: 12px; }
+    #view-chess .opto-stage.is-fullframe .opto-mouse-card { height: 84px; width: 72px; border-radius: 12px; }
+    #view-chess .opto-stage.is-fullframe .opto-mouse-mascot { width: 42px; height: 42px; }
     #view-chess .opto-stage.is-fullframe .opto-mouse-state,
     #view-chess .opto-stage.is-fullframe .opto-live-caption { font-size: 8px; padding: 1px 4px; }
     .opto-cam-hint { top: 8px; bottom: auto; left: 8px; right: 8px; text-align: center; font-size: 10px; padding: 4px 8px; }
     .opto-cam-stack { width: 100%; justify-content: flex-end; }
-    .opto-live-cam { width: 126px; height: 122px; }
-    .opto-mouse-card { width: 96px; height: 122px; }
+    .opto-live-cam { width: 212px; height: 160px; }
+    .opto-mouse-card { width: 96px; height: 160px; }
     .opto-legend-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .opto-podium-grid { grid-template-columns: 1fr; }
 }

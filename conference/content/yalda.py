@@ -18,6 +18,7 @@ from django.http import FileResponse, Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.cache import never_cache
+from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 from PIL import Image, ImageOps
 
@@ -400,13 +401,14 @@ def _form_error_message(form):
     return 'اطلاعات واردشده را بررسی کنید.'
 
 
+@ensure_csrf_cookie
 @require_http_methods(['GET', 'POST'])
 def chess(request):
     section = _section('chess', chess=True)
     if request.method == 'GET':
         ctx = _context(request, section)
         user_rec = None
-        if _participant(request.user):
+        if request.user.is_authenticated and request.user.is_active:
             user_rec = OptoMazeScore.objects.filter(user=request.user).first()
         ctx['maze_progress'] = {
             'total_score': user_rec.total_score if user_rec else 0,
@@ -565,7 +567,8 @@ def chess_leaderboard(request):
 @require_POST
 @login_required(login_url='student:login')
 def chess_score(request):
-    _authorize(request.user)
+    if not request.user.is_active:
+        raise PermissionDenied
     section = _section('chess', chess=True)
     _ensure_unlocked(published_yalda_event().first(), section)
     try:
@@ -596,7 +599,12 @@ def chess_score(request):
     level_score = base + time_bonus + pulse_bonus + optical_bonus + no_death_bonus
 
     with transaction.atomic():
-        _lock(request.user, section)
+        get_object_or_404(User.objects.select_for_update(), pk=request.user.pk, is_active=True)
+        yalda_block = get_object_or_404(ProgramBlock.objects.select_for_update(), slot='yalda', is_published=True)
+        locked_section = get_object_or_404(
+            YaldaSection.objects.select_for_update(), pk=section.pk, key=section.key, is_published=True
+        )
+        _ensure_unlocked(yalda_block, locked_section)
         record, _ = OptoMazeScore.objects.select_for_update().get_or_create(user=request.user)
         scores = dict(record.level_scores or {})
         prev = int(scores.get(str(level), 0))
@@ -612,6 +620,8 @@ def chess_score(request):
     return JsonResponse({
         'ok': True,
         'level_score': level_score,
+        'best_level_score': int(record.level_scores.get(str(level), level_score)),
+        'level_scores': record.level_scores,
         'total_score': record.total_score,
         'max_level': record.max_level,
         **_maze_leaderboard_data(request.user),

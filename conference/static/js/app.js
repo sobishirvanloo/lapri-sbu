@@ -71,3 +71,51 @@
 
     recalc();
 })();
+
+/* Safe live client-side avatar preview before server sanitization. */
+(function () {
+    "use strict";
+
+    var input = document.querySelector("[data-avatar-input]");
+    if (!input) return;
+
+    var img = document.getElementById("profile-avatar-preview");
+    var fallback = document.getElementById("profile-avatar-fallback");
+    var msg = document.getElementById("profile-avatar-client-msg");
+    var activeUrl = null;
+    var ALLOWED = { "image/jpeg": true, "image/png": true, "image/webp": true };
+
+    input.addEventListener("change", function () {
+        if (activeUrl) {
+            URL.revokeObjectURL(activeUrl);
+            activeUrl = null;
+        }
+        if (msg) {
+            msg.hidden = true;
+            msg.textContent = "";
+        }
+        var file = input.files && input.files[0];
+        if (!file) return;
+
+        if (!ALLOWED[file.type]) {
+            if (msg) {
+                msg.textContent = "لطفاً فقط تصویر JPG، PNG یا WebP انتخاب کنید.";
+                msg.hidden = false;
+            }
+            return;
+        }
+        if (file.size > 2 * 1024 * 1024) {
+            if (msg) {
+                msg.textContent = "حجم تصویر بیش از ۲ مگابایت است.";
+                msg.hidden = false;
+            }
+            return;
+        }
+        if (img) {
+            activeUrl = URL.createObjectURL(file);
+            img.src = activeUrl;
+            img.hidden = false;
+            if (fallback) fallback.hidden = true;
+        }
+    });
+})();

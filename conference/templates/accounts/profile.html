@@ -1,0 +1,192 @@
+{% extends "base.html" %}
+{% load fa %}
+{% block title %}پروفایل و پنل کاربری | {{ CONFERENCE_SHORT_TITLE }}{% endblock %}
+
+{% block nav %}
+    <a class="nav-link active" aria-current="page" href="{% url 'accounts:profile' %}">پروفایل من</a>
+    {% if dashboard_url %}
+        <a class="nav-link" href="{{ dashboard_url }}">پنل اختصاصی</a>
+    {% endif %}
+    <a class="nav-link" href="{% url 'content:yalda_chess' %}">هزارتوی اپتوژنتیک 3D</a>
+    <a class="nav-link" href="{% url 'content:home' %}">صفحه اصلی سایت</a>
+    {% if password_change_url %}
+        <a class="nav-link" href="{{ password_change_url }}">تغییر رمز</a>
+    {% endif %}
+    <form method="post" action="{% url 'accounts:logout' %}" class="inline-form">
+        {% csrf_token %}
+        <button type="submit" class="link-button">خروج</button>
+    </form>
+{% endblock %}
+
+{% block content %}
+<div class="profile-shell">
+    <div class="profile-page-head">
+        <div>
+            <h1 class="page-title">پروفایل و تنظیمات حساب کاربری</h1>
+            <p class="muted">مشخصات فردی، تصویر پروفایل و وضعیت امتیازات بازی شما در این بخش مدیریت می‌شود.</p>
+        </div>
+        <div class="profile-head-badges">
+            <span class="badge">{{ request.user.get_role_display }}</span>
+            <span class="badge badge-cyan" dir="ltr">@{{ request.user.username }}</span>
+        </div>
+    </div>
+
+    <div class="profile-grid">
+        <!-- ستون کارت هویت و خلاصه -->
+        <aside class="panel profile-hero-card">
+            <div class="profile-avatar-stage">
+                <div class="profile-avatar-ring" id="profile-avatar-ring">
+                    {% if request.user.avatar %}
+                        <img id="profile-avatar-preview" src="{% url 'accounts:avatar' %}" alt="{{ request.user.display_name }}">
+                    {% else %}
+                        <img id="profile-avatar-preview" src="" alt="" hidden>
+                        <span id="profile-avatar-fallback" class="profile-avatar-initial">{{ request.user.display_name|first|default:request.user.username|first }}</span>
+                    {% endif %}
+                </div>
+                <h2 class="profile-display-name">{{ request.user.display_name }}</h2>
+                <div class="profile-username-tag" dir="ltr">@{{ request.user.username }}</div>
+                <span class="profile-role-pill">{% if request.user.is_reviewer %}استاد و داور{% else %}{{ request.user.get_role_display }}{% endif %}</span>
+            </div>
+
+            {% if request.user.institution %}
+                <div class="profile-meta-row">
+                    <span>دانشگاه / مؤسسه</span>
+                    <strong>{{ request.user.institution }}</strong>
+                </div>
+            {% endif %}
+            {% if request.user.email %}
+                <div class="profile-meta-row">
+                    <span>ایمیل</span>
+                    <strong dir="ltr">{{ request.user.email }}</strong>
+                </div>
+            {% endif %}
+            <div class="profile-meta-row">
+                <span>عضویت</span>
+                <strong>{{ request.user.date_joined|jdate:'%Y/%m/%d' }}</strong>
+            </div>
+            {% if request.user.bio %}
+                <div class="profile-bio-box">{{ request.user.bio }}</div>
+            {% endif %}
+
+            <div class="profile-quick-actions">
+                {% if dashboard_url %}
+                    <a class="btn btn-primary" href="{{ dashboard_url }}">ورود به داشبورد نقش</a>
+                {% endif %}
+                {% if password_change_url %}
+                    <a class="btn" href="{{ password_change_url }}">تغییر رمز عبور</a>
+                {% endif %}
+            </div>
+        </aside>
+
+        <!-- ستون فرم ویرایش پروفایل -->
+        <section class="panel profile-edit-card">
+            <div class="profile-card-head">
+                <h2 class="panel-title">ویرایش اطلاعات و تصویر پروفایل</h2>
+                <span class="profile-sec-pill">🛡 بررسی امنیتی فایل آپلود</span>
+            </div>
+
+            {% if form.non_field_errors %}
+                <ul class="errorlist form-errors">
+                    {% for error in form.non_field_errors %}<li>{{ error }}</li>{% endfor %}
+                </ul>
+            {% endif %}
+
+            <form method="post" action="{% url 'accounts:profile' %}" enctype="multipart/form-data" class="form profile-form" novalidate>
+                {% csrf_token %}
+
+                <div class="profile-form-grid">
+                    <div class="field">
+                        <label for="{{ form.first_name.id_for_label }}">{{ form.first_name.label }}</label>
+                        {{ form.first_name }}
+                        {{ form.first_name.errors }}
+                    </div>
+                    <div class="field">
+                        <label for="{{ form.last_name.id_for_label }}">{{ form.last_name.label }}</label>
+                        {{ form.last_name }}
+                        {{ form.last_name.errors }}
+                    </div>
+                    <div class="field">
+                        <label for="{{ form.institution.id_for_label }}">{{ form.institution.label }}</label>
+                        {{ form.institution }}
+                        {{ form.institution.errors }}
+                    </div>
+                    <div class="field">
+                        <label for="{{ form.email.id_for_label }}">{{ form.email.label }}</label>
+                        {{ form.email }}
+                        {{ form.email.errors }}
+                    </div>
+                </div>
+
+                <div class="field">
+                    <label for="{{ form.bio.id_for_label }}">{{ form.bio.label }}</label>
+                    {{ form.bio }}
+                    {{ form.bio.errors }}
+                </div>
+
+                <div class="profile-upload-zone">
+                    <div class="field">
+                        <label for="{{ form.avatar_file.id_for_label }}">{{ form.avatar_file.label }}</label>
+                        <input
+                            type="file"
+                            name="{{ form.avatar_file.html_name }}"
+                            id="{{ form.avatar_file.id_for_label }}"
+                            accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                            data-avatar-input="1"
+                        >
+                        {{ form.avatar_file.errors }}
+                        <small class="help">فایل پس از بررسی امضای باینری و حذف کامل فراداده (EXIF/Metadata)، با نام تصادفی و فرمت امن WebP ذخیره می‌شود.</small>
+                        <small class="help profile-client-warn" id="profile-avatar-client-msg" hidden></small>
+                    </div>
+                    {% if request.user.avatar %}
+                        <label class="profile-remove-row">
+                            {{ form.remove_avatar }}
+                            <span>{{ form.remove_avatar.label }}</span>
+                        </label>
+                    {% endif %}
+                </div>
+
+                <button type="submit" class="btn btn-primary profile-save-btn">ذخیره تغییرات پروفایل</button>
+            </form>
+        </section>
+    </div>
+
+    <!-- کارنامه بازی هزارتوی اپتوژنتیک -->
+    <section class="panel profile-game-card">
+        <div class="profile-card-head">
+            <div>
+                <h2 class="panel-title">🎮 کارنامه هزارتوی اپتوژنتیک (Opto-Mouse Maze Pro 3D)</h2>
+                <p class="muted" style="margin:0;">امتیازات ذخیره‌شده هر مرحله به صورت زنده پس از اتمام مرحله ثبت و در جدول برترین‌ها به‌روزرسانی می‌شوند.</p>
+            </div>
+            <a class="btn btn-primary" href="{% url 'content:yalda_chess' %}">شروع / ادامه بازی ←</a>
+        </div>
+
+        <div class="profile-stats-grid">
+            <div class="profile-stat-box">
+                <span>مجموع امتیاز کل</span>
+                <strong>{{ maze_score.total_score|default:0|fa_digits }}</strong>
+            </div>
+            <div class="profile-stat-box">
+                <span>بالاترین مرحله فتح‌شده</span>
+                <strong>{{ maze_score.max_level|default:0|fa_digits }} / ۱۰</strong>
+            </div>
+            <div class="profile-stat-box">
+                <span>رتبه فعلی شما</span>
+                <strong>{% if maze_rank %}#{{ maze_rank|fa_digits }}{% else %}—{% endif %}</strong>
+            </div>
+            <div class="profile-stat-box">
+                <span>بهترین زمان ثبت‌شده</span>
+                <strong>{% if maze_score and maze_score.best_time_ms %}{{ maze_score.best_time_ms|floatformat:0|fa_digits }} ms{% else %}—{% endif %}</strong>
+            </div>
+        </div>
+
+        <div class="profile-stage-grid">
+            {% for row in stage_rows %}
+                <div class="profile-stage-pill{% if row.score > 0 %} is-cleared{% endif %}">
+                    <span class="stage-num">مرحله {{ row.level|fa_digits }}</span>
+                    <strong class="stage-pts">{% if row.score > 0 %}{{ row.score|fa_digits }} امتیاز{% else %}قفل / بدون امتیاز{% endif %}</strong>
+                </div>
+            {% endfor %}
+        </div>
+    </section>
+</div>
+{% endblock %}

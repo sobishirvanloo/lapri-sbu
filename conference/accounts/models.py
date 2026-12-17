@@ -1,10 +1,21 @@
 """Custom user model with an explicit role."""
+from functools import partial
+from uuid import uuid4
+
 from django.contrib.auth.models import AbstractUser
 from django.contrib.auth.models import UserManager as DjangoUserManager
 from django.core.exceptions import ValidationError
+from django.core.files.storage import FileSystemStorage
 from django.db import models, transaction
+from django.db.models.signals import post_delete
+from django.dispatch import receiver
+from django.urls import reverse
 
 from accounts.phones import normalize_phone
+
+
+def avatar_upload_path(instance, filename):
+    return f"avatars/{uuid4().hex}.webp"
 
 
 class UserManager(DjangoUserManager):
@@ -38,6 +49,14 @@ class User(AbstractUser):
     )
 
     institution = models.CharField("دانشگاه یا مؤسسه", max_length=150, blank=True)
+    bio = models.CharField("درباره من", max_length=300, blank=True)
+    avatar = models.ImageField(
+        "تصویر پروفایل",
+        upload_to=avatar_upload_path,
+        blank=True,
+        editable=False,
+        storage=FileSystemStorage(file_permissions_mode=0o600, directory_permissions_mode=0o700),
+    )
     review_field = models.CharField("شاخه داوری", max_length=150, blank=True, db_index=True)
     is_support_banned = models.BooleanField("مسدود از پشتیبانی و چت", default=False)
     # Existing and staff-provisioned accounts may not have a phone.
@@ -90,6 +109,10 @@ class User(AbstractUser):
         return full or self.get_username()
 
     @property
+    def avatar_url(self):
+        return reverse("accounts:avatar") if self.avatar else ""
+
+    @property
     def is_reviewer(self):
         return self.role == self.Roles.REVIEWER
 
@@ -111,6 +134,12 @@ class User(AbstractUser):
 
     def __str__(self):
         return f"{self.display_name} ({self.get_role_display()})"
+
+
+@receiver(post_delete, sender=User)
+def remove_user_avatar(sender, instance, using, **kwargs):
+    if instance.avatar:
+        transaction.on_commit(partial(instance.avatar.storage.delete, instance.avatar.name), using=using, robust=True)
 
 
 class RegistrationPolicy(models.Model):

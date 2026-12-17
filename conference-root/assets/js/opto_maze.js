@@ -796,12 +796,26 @@
         attenuator: "فیلتر کاهنده"
     };
 
+    var GUEST_STORE_KEY = "quantum_opto_maze_guest_v1";
     var savedState = {};
-    try { savedState = JSON.parse(root.dataset.progress || "{}"); } catch (e) {}
+    try {
+        var progressNode = document.getElementById("opto-maze-progress");
+        if (progressNode && progressNode.textContent) {
+            savedState = JSON.parse(progressNode.textContent);
+        } else if (root.dataset.progress) {
+            savedState = JSON.parse(root.dataset.progress);
+        }
+    } catch (e) {}
+    if (!canSave) {
+        try {
+            var guestSaved = JSON.parse(sessionStorage.getItem(GUEST_STORE_KEY) || "{}");
+            if (guestSaved && guestSaved.level_scores) savedState = guestSaved;
+        } catch (e) {}
+    }
 
     var state = {
         levelIdx: 0,
-        maxUnlocked: Math.max(1, Math.min(10, (savedState.max_level || 0) + 1)),
+        maxUnlocked: Math.max(1, Math.min(LEVELS.length, (savedState.max_level || 0) + 1)),
         totalScore: savedState.total_score || 0,
         cleared: savedState.level_scores || {},
         mouse: { x: 1.5, y: 1.5, vx: 0, vy: 0, angle: 0, stride: 0, bank: 0 },
@@ -1398,14 +1412,15 @@
         if (!levelBarEl) return;
         levelBarEl.innerHTML = "";
         LEVELS.forEach(function (lvl, idx) {
+            var lvlScore = Number(state.cleared[String(lvl.id)] || 0);
             var btn = document.createElement("button");
             btn.type = "button";
             btn.className = "opto-lvl-btn";
             if (idx === state.levelIdx) btn.classList.add("active");
-            if (state.cleared[String(lvl.id)]) btn.classList.add("cleared");
+            if (lvlScore > 0) btn.classList.add("cleared");
             btn.disabled = (idx + 1) > state.maxUnlocked;
-            btn.textContent = "مرحله " + lvl.id;
-            btn.title = lvl.name;
+            btn.textContent = lvlScore > 0 ? ("مرحله " + lvl.id + " (" + lvlScore + ")") : ("مرحله " + lvl.id);
+            btn.title = lvl.name + (lvlScore > 0 ? (" — بهترین امتیاز: " + lvlScore) : "");
             btn.addEventListener("click", function () { loadLevel(idx); });
             levelBarEl.appendChild(btn);
         });
@@ -2018,7 +2033,19 @@
         });
     }
 
-    function submitScore(lvl) {
+    function computeLevelScore(lvl, payload) {
+        var difficulty = 1.0 + (lvl.id - 1) * (2.0 / 9.0);
+        var base = Math.round(1000 * difficulty);
+        var parTimeS = 12 + lvl.id * 6;
+        var timeBonus = Math.max(0, Math.round((parTimeS - (payload.time_ms / 1000.0)) * 18));
+        var parPulses = 10 + lvl.id * 4;
+        var pulseBonus = Math.max(0, (parPulses - payload.pulses) * 12);
+        var opticalBonus = payload.optical_saved ? 300 : 0;
+        var noDeathBonus = payload.deaths === 0 ? 250 : 0;
+        return base + timeBonus + pulseBonus + opticalBonus + noDeathBonus;
+    }
+
+    function submitScore(lvl, onResult) {
         var payload = {
             level: lvl.id,
             time_ms: Math.max(800, Math.round(state.elapsedMs)),
@@ -2026,16 +2053,30 @@
             deaths: state.deaths,
             optical_saved: state.placed.length < Object.values(lvl.inventory || {}).reduce(function (a, b) { return a + b; }, 0)
         };
+        var estScore = computeLevelScore(lvl, payload);
+        var prevScore = Number(state.cleared[String(lvl.id)] || 0);
+        state.cleared[String(lvl.id)] = Math.max(prevScore, estScore);
+        state.totalScore = Object.keys(state.cleared).reduce(function (sum, k) {
+            return sum + Number(state.cleared[k] || 0);
+        }, 0);
+        state.maxUnlocked = Math.min(LEVELS.length, Math.max(state.maxUnlocked, lvl.id + 1));
+        renderLevelButtons();
+        updateHud();
+
         if (!canSave || !scoreUrl) {
-            var localScore = 1000 * lvl.id;
-            state.cleared[String(lvl.id)] = Math.max(state.cleared[String(lvl.id)] || 0, localScore);
-            state.totalScore = Object.values(state.cleared).reduce(function (a, b) { return a + b; }, 0);
-            state.maxUnlocked = Math.min(10, Math.max(state.maxUnlocked, lvl.id + 1));
-            renderLevelButtons();
-            updateHud();
+            try {
+                sessionStorage.setItem(GUEST_STORE_KEY, JSON.stringify({
+                    total_score: state.totalScore,
+                    max_level: Object.keys(state.cleared).reduce(function (m, k) { return Math.max(m, Number(k) || 0); }, 0),
+                    level_scores: state.cleared
+                }));
+            } catch (e) {}
+            if (typeof onResult === "function") onResult({ ok: false, level_score: estScore, total_score: state.totalScore });
             return;
         }
-        var csrf = (document.cookie.match(/csrftoken=([^;]+)/) || [])[1] || "";
+        var csrf = (root.dataset.csrf && root.dataset.csrf !== "NOTPROVIDED" ? root.dataset.csrf : "")
+            || (document.cookie.match(/csrftoken=([^;]+)/) || [])[1]
+            || "";
         fetch(scoreUrl, {
             method: "POST",
             credentials: "same-origin",
@@ -2044,20 +2085,32 @@
         })
             .then(function (r) { return r.ok ? r.json() : null; })
             .then(function (data) {
-                if (!data || !data.ok) return;
+                if (!data || !data.ok) {
+                    if (typeof onResult === "function") onResult({ ok: false, level_score: estScore, total_score: state.totalScore });
+                    return;
+                }
+                if (data.level_scores) state.cleared = data.level_scores;
+                else state.cleared[String(lvl.id)] = Math.max(Number(state.cleared[String(lvl.id)] || 0), data.level_score);
                 state.totalScore = data.total_score;
-                state.cleared[String(lvl.id)] = Math.max(state.cleared[String(lvl.id)] || 0, data.level_score);
-                state.maxUnlocked = Math.min(10, Math.max(state.maxUnlocked, lvl.id + 1));
+                state.maxUnlocked = Math.min(LEVELS.length, Math.max(state.maxUnlocked, lvl.id + 1));
                 renderLevelButtons();
                 updateHud();
                 renderLeaderboard(data);
+                if (typeof onResult === "function") onResult(data);
             })
-            .catch(function () {});
+            .catch(function () {
+                if (typeof onResult === "function") onResult({ ok: false, level_score: estScore, total_score: state.totalScore });
+            });
     }
 
     function renderLeaderboard(data) {
         var top3El = document.getElementById("opto-top3-grid");
         var boardBody = document.getElementById("opto-board-body");
+        var rankBadge = document.getElementById("opto-my-rank-badge");
+        var pageTop3 = document.getElementById("chess-page-top3-grid");
+        if (rankBadge && data.my_rank) {
+            rankBadge.textContent = "رتبه شما: #" + data.my_rank + " · " + data.my_score + " امتیاز";
+        }
         if (top3El && data.top3) {
             var medals = ["🥇", "🥈", "🥉"];
             top3El.innerHTML = [0, 1, 2].map(function (i) {
@@ -2077,6 +2130,23 @@
                     '<td style="color:#38BDF8;font-weight:700;">' + row.max_level + '</td>' +
                     '<td style="color:#10B981;font-weight:800;">' + row.total_score + '</td>' +
                     '</tr>';
+            }).join("");
+        }
+        if (pageTop3 && data.top3 && data.top3.length) {
+            var rankWords = ["نفر اول", "نفر دوم", "نفر سوم"];
+            pageTop3.innerHTML = [1, 2, 3].map(function (rankNum, idx) {
+                var row = data.top3[idx];
+                var firstChar = row && row.name ? escapeHtml(row.name.charAt(0)) : "—";
+                return '<div data-rank="' + rankNum + '" class="p-4 rounded-2xl bg-[#000814] border-2 rank-border flex items-center gap-3.5 shadow-lg">' +
+                    '<div class="relative shrink-0">' +
+                    '<div class="w-14 h-14 rounded-full bg-[#003566] border-2 rank-border flex items-center justify-center text-white font-extrabold text-sm">' + firstChar + '</div>' +
+                    '<span class="absolute -bottom-1 -right-1 w-6 h-6 rounded-full rank-ring text-[11px] font-extrabold flex items-center justify-center shadow">' + rankNum + '</span>' +
+                    '</div>' +
+                    '<div class="min-w-0 flex-1">' +
+                    '<div class="flex items-center justify-between gap-1 mb-0.5"><span class="text-[10px] font-extrabold rank-text">' + rankWords[idx] + '</span></div>' +
+                    '<h4 class="text-xs sm:text-sm font-extrabold text-white truncate">' + (row ? escapeHtml(row.name) : "هنوز اعلام نشده") + '</h4>' +
+                    (row ? '<div class="text-[10px] text-slate-300 truncate mt-0.5">' + row.total_score + ' امتیاز · مرحله ' + row.max_level + '</div>' : '') +
+                    '</div></div>';
             }).join("");
         }
     }
@@ -2240,14 +2310,23 @@
             playTone(523, 0.12, "sine", 0.07);
             setTimeout(function () { playTone(659, 0.12, "sine", 0.07); }, 100);
             setTimeout(function () { playTone(784, 0.22, "sine", 0.08); }, 200);
-            submitScore(lvl);
+            var elapsedSec = (state.elapsedMs / 1000).toFixed(1);
             var hasNext = state.levelIdx + 1 < LEVELS.length;
             showOverlay(
                 "مرحله " + lvl.id + " با موفقیت تکمیل شد!",
-                "زمان: " + (state.elapsedMs / 1000).toFixed(1) + " ثانیه · پالس‌ها: " + state.pulses,
+                "زمان: " + elapsedSec + " ثانیه · پالس‌ها: " + state.pulses + " · در حال ثبت امتیاز...",
                 hasNext ? "مرحله بعدی ←" : "شروع مجدد از مرحله ۱",
                 function () { loadLevel(hasNext ? state.levelIdx + 1 : 0); }
             );
+            submitScore(lvl, function (res) {
+                if (!overlayDesc) return;
+                if (res && res.ok) {
+                    var rankPart = res.my_rank ? (" · رتبه: #" + res.my_rank) : "";
+                    overlayDesc.textContent = "امتیاز مرحله: +" + res.level_score + " | مجموع امتیاز: " + res.total_score + rankPart + " (زمان: " + elapsedSec + "s)";
+                } else {
+                    overlayDesc.textContent = "امتیاز تمرینی: +" + (res ? res.level_score : 0) + " | مجموع: " + state.totalScore + " (برای ثبت رسمی در جدول برترین‌ها وارد شوید)";
+                }
+            });
         }
         updateHud();
     }

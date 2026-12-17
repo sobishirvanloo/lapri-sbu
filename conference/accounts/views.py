@@ -1,6 +1,10 @@
 """Authentication, password and dashboard views for all areas."""
+from functools import partial
 from typing import ClassVar
 
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib.auth.views import (
     LoginView,
     LogoutView,
@@ -8,8 +12,13 @@ from django.contrib.auth.views import (
     PasswordResetConfirmView,
     PasswordResetView,
 )
-from django.http import HttpResponseRedirect
+from django.core.exceptions import PermissionDenied
+from django.db import transaction
+from django.http import FileResponse, Http404, HttpResponseRedirect
+from django.shortcuts import redirect
 from django.urls import Resolver404, resolve, reverse, reverse_lazy
+from django.views.decorators.cache import never_cache
+from django.views.decorators.http import require_http_methods
 from django.views.generic import TemplateView
 
 from accounts.access import RoleRequiredMixin
@@ -24,6 +33,7 @@ from accounts.forms import (
     StudentLoginForm,
     StudentPasswordResetForm,
     StyledPasswordChangeForm,
+    UserProfileForm,
 )
 from accounts.models import User
 from audit.models import AuditLog
@@ -55,15 +65,22 @@ class AreaLoginView(LoginView):
         return super().get(request, *args, **kwargs)
 
     def get_success_url(self):
-        # Django validates the host and scheme. Only allow public Yalda pages outside the portal.
+        # Django validates the host and scheme. Allow public Yalda pages and user profile.
         target = self.get_redirect_url()
         dashboard = reverse(f"{self.request.resolver_match.namespace}:dashboard")
-        if self.request.resolver_match.namespace in ('student', 'professor') and target.startswith('/quantum-yalda/'):
+        if target:
             try:
-                match = resolve(target.partition('?')[0])
+                match = resolve(target.partition("?")[0])
             except Resolver404:
-                return dashboard
-            if match.view_name in {'content:yalda', 'content:yalda_chess', 'content:yalda_gallery', 'content:yalda_work'}:
+                match = None
+            if match and match.view_name == "accounts:profile":
+                return target
+            if (
+                self.request.resolver_match.namespace in ("student", "professor")
+                and target.startswith("/quantum-yalda/")
+                and match
+                and match.view_name in {"content:yalda", "content:yalda_chess", "content:yalda_gallery", "content:yalda_work"}
+            ):
                 return target
         if target.startswith(dashboard) and target.split("?", 1)[0] != self.request.path:
             return target
@@ -155,6 +172,12 @@ class StudentLogoutView(AreaLogoutView):
 
 class CreatorLogoutView(AreaLogoutView):
     next_page = reverse_lazy("creator:login")
+
+
+class PublicLogoutView(LogoutView):
+    """POST-only site-wide logout returning directly to the public homepage."""
+
+    next_page = reverse_lazy("content:home")
 
 
 # ---------------------------------------------------------------------------
@@ -432,3 +455,121 @@ class StudentComingSoonView(RoleRequiredMixin, TemplateView):
         context["area"] = "student"
         context["service_name"] = self.kwargs.get("service_name", "")
         return context
+
+
+def _profile_links(user):
+    if user.is_superuser:
+        return reverse("reviewer:dashboard"), reverse("reviewer:password_change"), AuditLog.Area.SYSTEM
+    mapping = {
+        User.Roles.STUDENT: ("student:dashboard", "student:password_change", AuditLog.Area.STUDENT),
+        User.Roles.STUDENT_ADMIN: ("student:dashboard", "student:password_change", AuditLog.Area.STUDENT),
+        User.Roles.PROFESSOR: ("professor:dashboard", "professor:password_change", AuditLog.Area.PROFESSOR),
+        User.Roles.REVIEWER: ("reviewer:dashboard", "reviewer:password_change", AuditLog.Area.REVIEWER),
+        User.Roles.REVIEWER_ADMIN: ("reviewer:dashboard", "reviewer:password_change", AuditLog.Area.REVIEWER),
+        User.Roles.CREATOR_ADMIN: ("creator:dashboard", "creator:password_change", AuditLog.Area.CREATOR),
+        User.Roles.SUPPORT_AGENT: ("support:panel", "support:password_change", AuditLog.Area.SUPPORT),
+    }
+    dash_name, pw_name, area = mapping.get(user.role, ("content:home", "", AuditLog.Area.SYSTEM))
+    return reverse(dash_name), (reverse(pw_name) if pw_name else ""), area
+
+
+class ProfileView(LoginRequiredMixin, TemplateView):
+    """Beautiful self-service user profile with secure avatar management and game stats."""
+
+    template_name = "accounts/profile.html"
+    login_url = "/student/login/"
+
+    def dispatch(self, request, *args, **kwargs):
+        if request.user.is_authenticated and not request.user.is_active:
+            raise PermissionDenied("حساب کاربری غیرفعال است.")
+        return super().dispatch(request, *args, **kwargs)
+
+    def get_context_data(self, **kwargs):
+        from content.yalda_models import OptoMazeScore
+
+        context = super().get_context_data(**kwargs)
+        user = self.request.user
+        dash_url, pw_url, area = _profile_links(user)
+        score_rec = OptoMazeScore.objects.filter(user=user).first()
+        scores_map = (score_rec.level_scores or {}) if score_rec else {}
+        stage_rows = [
+            {"level": lvl, "score": int(scores_map.get(str(lvl), 0) or 0)}
+            for lvl in range(1, 11)
+        ]
+        my_rank = None
+        if score_rec and score_rec.total_score > 0:
+            my_rank = OptoMazeScore.objects.filter(total_score__gt=score_rec.total_score).count() + 1
+
+        context.update({
+            "public_auth": True,
+            "area": area,
+            "dashboard_url": dash_url,
+            "password_change_url": pw_url,
+            "form": kwargs.get("form") or UserProfileForm(instance=user),
+            "maze_score": score_rec,
+            "maze_rank": my_rank,
+            "stage_rows": stage_rows,
+        })
+        return context
+
+    def post(self, request, *args, **kwargs):
+        form = UserProfileForm(request.POST, request.FILES, instance=request.user)
+        if not form.is_valid():
+            request.user.refresh_from_db()
+            return self.render_to_response(self.get_context_data(form=form), status=400)
+
+        new_avatar = form.cleaned_data.get("avatar_file")
+        remove_avatar = bool(form.cleaned_data.get("remove_avatar"))
+        _, _, audit_area = _profile_links(request.user)
+        changed_fields = list(form.changed_data)
+
+        with transaction.atomic():
+            actor = User.objects.select_for_update().get(pk=request.user.pk)
+            old_avatar_name = actor.avatar.name if actor.avatar else ""
+            old_storage = actor.avatar.storage if actor.avatar else None
+            update_fields = ["first_name", "last_name", "institution", "email", "bio"]
+            for f in update_fields:
+                setattr(actor, f, form.cleaned_data[f])
+            if new_avatar is not None:
+                actor.avatar.save(new_avatar.name, new_avatar, save=False)
+                update_fields.append("avatar")
+            elif remove_avatar and actor.avatar:
+                actor.avatar = ""
+                update_fields.append("avatar")
+            actor.save(update_fields=update_fields)
+            if (new_avatar is not None or remove_avatar) and old_avatar_name and old_storage:
+                transaction.on_commit(partial(old_storage.delete, old_avatar_name), robust=True)
+            request.user.refresh_from_db()
+
+        log_event(
+            event=AuditLog.Event.ADMIN_CHANGE,
+            area=audit_area,
+            user=request.user,
+            request=request,
+            object_repr="ویرایش پروفایل کاربری",
+            details={
+                "fields": [f for f in changed_fields if f in ("first_name", "last_name", "institution", "email", "bio")],
+                "avatar_updated": bool(new_avatar is not None),
+                "avatar_removed": bool(remove_avatar and new_avatar is None),
+            },
+        )
+        messages.success(request, "تغییرات پروفایل شما با موفقیت ذخیره شد.")
+        return redirect("accounts:profile")
+
+
+@never_cache
+@require_http_methods(["GET", "HEAD"])
+@login_required(login_url="/student/login/")
+def profile_avatar_view(request):
+    """Serve strictly the authenticated caller's sanitized WebP avatar (no IDOR)."""
+    if not request.user.is_active or not request.user.avatar:
+        raise Http404
+    try:
+        stream = request.user.avatar.open("rb")
+    except (OSError, ValueError) as exc:
+        raise Http404 from exc
+    response = FileResponse(stream, content_type="image/webp", filename="avatar.webp")
+    response["X-Content-Type-Options"] = "nosniff"
+    response["Content-Security-Policy"] = "default-src 'none'; sandbox"
+    response["Cache-Control"] = "private, no-store"
+    return response

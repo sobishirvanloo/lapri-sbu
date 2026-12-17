@@ -11,6 +11,7 @@ from django.contrib.auth.forms import (
 )
 from django.core.exceptions import PermissionDenied
 
+from accounts.images import clean_avatar_image
 from accounts.models import User
 from accounts.phones import normalize_phone
 
@@ -148,3 +149,56 @@ class StudentPasswordResetForm(AreaPasswordResetForm):
 
 class CreatorPasswordResetForm(AreaPasswordResetForm):
     allowed_roles = (User.Roles.CREATOR_ADMIN,)
+
+
+def _strip_controls(value):
+    return "".join(ch for ch in (value or "").strip() if ch >= " " or ch in "\n\t")
+
+
+class UserProfileForm(forms.ModelForm):
+    """Self-service profile editor exposing only safe personal fields + avatar."""
+
+    avatar_file = forms.FileField(
+        label="تصویر جدید پروفایل (JPG / PNG / WebP — حداکثر ۲ مگابایت)",
+        required=False,
+    )
+    remove_avatar = forms.BooleanField(label="حذف تصویر فعلی پروفایل", required=False)
+
+    class Meta:
+        model = User
+        fields = ("first_name", "last_name", "institution", "email", "bio")
+        labels = {
+            "first_name": "نام",
+            "last_name": "نام خانوادگی",
+            "institution": "دانشگاه یا مؤسسه",
+            "email": "ایمیل",
+            "bio": "درباره من (معرفی کوتاه)",
+        }
+        widgets = {
+            "bio": forms.Textarea(attrs={"rows": 3, "maxlength": 300, "placeholder": "گرایش پژوهشی یا معرفی کوتاه..."}),
+        }
+
+    def clean_first_name(self):
+        return _strip_controls(self.cleaned_data.get("first_name"))[:150]
+
+    def clean_last_name(self):
+        return _strip_controls(self.cleaned_data.get("last_name"))[:150]
+
+    def clean_institution(self):
+        return _strip_controls(self.cleaned_data.get("institution"))[:150]
+
+    def clean_bio(self):
+        return _strip_controls(self.cleaned_data.get("bio"))[:300]
+
+    def clean_email(self):
+        email = (self.cleaned_data.get("email") or "").strip()
+        if email and email.lower() != (self.instance.email or "").lower():
+            if User.objects.exclude(pk=self.instance.pk).filter(email__iexact=email).exists():
+                raise forms.ValidationError("این ایمیل قبلاً برای حساب دیگری ثبت شده است.")
+        return email
+
+    def clean_avatar_file(self):
+        upload = self.cleaned_data.get("avatar_file")
+        if upload:
+            return clean_avatar_image(upload)
+        return None

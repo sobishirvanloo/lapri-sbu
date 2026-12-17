@@ -237,9 +237,10 @@ class YaldaCmsTests(TestCase):
         page = self.client.get('/quantum-yalda/opto-mouse-maze/')
         self.assertContains(page, 'opto-maze-root')
         self.assertContains(page, '/assets/img/game_mous.png')
-        self.assertContains(page, '/assets/img/game_operator_stylized.png')
+        self.assertContains(page, '/assets/img/game_operator.png')
         self.assertContains(page, '/assets/js/vendor/three.min.js')
         self.assertContains(page, 'opto-eye-lid left')
+        self.assertIn('csrftoken', page.cookies)
 
         # Unauthenticated score submission is rejected.
         anon_resp = self.client.post(
@@ -261,6 +262,7 @@ class YaldaCmsTests(TestCase):
         self.assertGreater(payload['total_score'], 1000)
         self.assertEqual(len(payload['top3']), 1)
         self.assertEqual(OptoMazeScore.objects.get(user=student).max_level, 1)
+        self.assertEqual(payload['level_scores'].get('1'), payload['level_score'])
 
         board_resp = self.client.get('/quantum-yalda/opto-mouse-maze/leaderboard/')
         self.assertEqual(board_resp.status_code, 200)
