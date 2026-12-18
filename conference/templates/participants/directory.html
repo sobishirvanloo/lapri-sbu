@@ -12,6 +12,7 @@
         <strong>{{ page.paginator.count|fa_digits }} حساب</strong>
         {% if not faculty %}<a href="{% url 'student_admin:accounts_user_add' %}">افزودن دانشجو</a>{% endif %}
         <a href="{% url 'student_admin:professor_add' %}">افزودن استاد</a>
+        <a href="{% url 'student_admin:competitions' %}">شرکت‌کنندگان مسابقات</a>
         <a href="{% url 'student_admin:support_agents' %}">ادمین‌های پاسخگو</a>
         <a href="{% querystring export='csv' %}">خروجی CSV</a>
         <a href="{% querystring export='pdf' %}">خروجی PDF</a>

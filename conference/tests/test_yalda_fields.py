@@ -115,6 +115,8 @@ class PublicInputsTests(TestCase):
         field.delete()
         entry = YaldaEntry.objects.get()
         self.assertEqual(entry.answers[field.key], {'label': 'Original', 'kind': 'text', 'value': 'private note'})
+        entry.moderation_status = YaldaEntry.Moderation.APPROVED
+        entry.save(update_fields=['moderation_status'])
         for client in (self.client, Client()):
             for path in (url('gallery'), url('work', 'golden', entry.pk), reverse('content:yalda')):
                 self.assertNotContains(client.get(path), 'private note')

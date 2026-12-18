@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}محاسبه هزینه تغذیه | پنل دانشجویان{% endblock %}
+{% block nav %}
+  <a class="nav-link" href="{% url 'student:dashboard' %}">داشبورد</a>
+  <a class="nav-link" href="{% url 'accounts:profile' %}">پروفایل کاربری</a>
+  <a class="nav-link active" aria-current="page" href="{% url 'services:lunch' %}">رزرو غذا</a>
+  <a class="nav-link" href="{% url 'services:dorm' %}">رزرو خوابگاه</a>
+  <a class="nav-link" href="{% url 'student:password_change' %}">تغییر رمز</a>
+  <form method="post" action="{% url 'student:logout' %}" class="inline-form">{% csrf_token %}<button type="submit" class="link-button">خروج</button></form>
+{% endblock %}
+{% block content %}{% include "services/_meal_estimator.html" %}{% endblock %}

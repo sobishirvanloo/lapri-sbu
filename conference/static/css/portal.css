@@ -180,6 +180,11 @@ input[aria-invalid="true"], select[aria-invalid="true"] { border-color: var(--da
 }
 .profile-avatar-ring img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .profile-avatar-initial { font-size: 40px; font-weight: 800; color: #fff; }
+.profile-photo-status {
+    max-width: 100%; margin: 0 0 10px; padding: 7px 12px;
+    border-radius: 10px; background: rgba(255, 214, 10, 0.12);
+    color: #ffe184; font-size: 12px; line-height: 1.7;
+}
 .profile-display-name { margin: 0; font-size: 19px; color: #fff; font-weight: 800; }
 .profile-username-tag { margin-top: 2px; font-size: 13px; color: #7dd3fc; font-weight: 700; }
 .profile-role-pill {

@@ -1,0 +1,33 @@
+{% load static %}
+<link rel="stylesheet" href="{% static 'css/meal_estimator.css' %}">
+<section class="meal-panel panel" id="meal-estimator" dir="rtl">
+  <div class="meal-heading">
+    <div><p class="meal-eyebrow">خدمات رفاهی · تغذیه</p><h1 class="page-title">محاسبه هزینه وعده‌های غذایی</h1></div>
+    <span class="meal-tag">۳۰ آذر و ۱ دی</span>
+  </div>
+  <p class="muted">وعده‌های موردنیاز را در ستون دانشجو یا غیر دانشجو تیک بزنید. می‌توانید برای هر وعده هر دو گزینه را انتخاب کنید.</p>
+  <form id="meal-options" autocomplete="off" aria-label="انتخاب وعده‌های غذایی">
+  <div class="meal-table-wrap">
+    <table class="meal-table">
+      <thead><tr><th scope="col">وعده غذایی</th><th scope="col">دانشجو</th><th scope="col">غیر دانشجو</th></tr></thead>
+      <tbody>
+      <tr><th scope="row">ناهار ۳۰ آذر</th>
+        <td><label for="lunch_30_student"><input type="checkbox" id="lunch_30_student" data-meal-price="100000"> <span>۱۰۰٬۰۰۰ تومان</span></label></td>
+        <td><label for="lunch_30_guest"><input type="checkbox" id="lunch_30_guest" data-meal-price="300000"> <span>۳۰۰٬۰۰۰ تومان</span></label></td></tr>
+      <tr><th scope="row">شام ۳۰ آذر (یلدا)</th>
+        <td><label for="dinner_30_student"><input type="checkbox" id="dinner_30_student" data-meal-price="50000"> <span>۵۰٬۰۰۰ تومان</span></label></td>
+        <td><label for="dinner_30_guest"><input type="checkbox" id="dinner_30_guest" data-meal-price="200000"> <span>۲۰۰٬۰۰۰ تومان</span></label></td></tr>
+      <tr><th scope="row">ناهار ۱ دی</th>
+        <td><label for="lunch_1_student"><input type="checkbox" id="lunch_1_student" data-meal-price="100000"> <span>۱۰۰٬۰۰۰ تومان</span></label></td>
+        <td><label for="lunch_1_guest"><input type="checkbox" id="lunch_1_guest" data-meal-price="300000"> <span>۳۰۰٬۰۰۰ تومان</span></label></td></tr>
+      </tbody>
+    </table>
+  </div>
+  </form>
+  <div class="meal-total" role="status" aria-live="polite"><span>مبلغ کل انتخاب‌شده</span><strong><bdi id="meal-total">۰</bdi> تومان</strong></div>
+  <div class="meal-instruction meal-warning"><strong>پیش از پرداخت، حتماً مشخصات درست و مطابق اطلاعات خود را در فرم لینک زیر وارد کنید.</strong></div>
+  <div class="meal-instruction meal-important"><strong>هنگام پرداخت حتماً «واحد دریافت‌کننده وجه» را «پژوهشکده لیزر و پلاسما» و «موضوع واریز وجه» را «ثبت نام تغذیه» انتخاب کنید.</strong></div>
+  <p class="meal-payment">به لینک <a href="https://payment.sbu.ac.ir/" target="_blank" rel="noopener noreferrer">payment.sbu.ac.ir</a> مراجعه کرده و هزینه محاسبه‌شده را در فرم پرداخت وارد کنید.</p>
+  <p class="muted meal-disclaimer">این صفحه فقط مبلغ را محاسبه می‌کند؛ تیک‌زدن گزینه‌ها رزرو یا پرداخت را ثبت نمی‌کند.</p>
+</section>
+<script defer src="{% static 'js/meal_estimator.js' %}"></script>

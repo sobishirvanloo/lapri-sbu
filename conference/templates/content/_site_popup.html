@@ -1,0 +1,22 @@
+{% load static %}{% if site_popup %}
+<link rel="stylesheet" href="{% static 'css/site_popup.css' %}">
+<dialog id="site-popup" class="site-popup{% if site_popup.width == 'wide' %} site-popup-wide{% endif %}"
+        aria-labelledby="site-popup-title" aria-describedby="site-popup-body"
+        data-popup-key="{{ site_popup.pk }}:{{ site_popup.version }}"
+        style="--popup-bg:{{ site_popup.background_color }};--popup-ink:{{ site_popup.text_color }};--popup-accent:{{ site_popup.accent_color }};--popup-blur:{{ site_popup.blur_pixels }}px">
+  <div class="site-popup-inner" dir="rtl">
+    <button type="button" class="site-popup-x" data-popup-close aria-label="بستن اعلان">×</button>
+    <div class="site-popup-copy">
+      {% if site_popup.eyebrow %}<p class="site-popup-eyebrow">{{ site_popup.eyebrow }}</p>{% endif %}
+      <h2 id="site-popup-title">{{ site_popup.title }}</h2>
+      <div id="site-popup-body" class="site-popup-body">{{ site_popup.body|linebreaksbr }}</div>
+      {% if site_popup.image %}<img class="site-popup-image" src="{{ site_popup.image.url }}" alt="{{ site_popup.image_alt }}" loading="eager">{% endif %}
+      <div class="site-popup-actions">
+        {% if site_popup.button_label and site_popup.button_url %}<a class="site-popup-primary" href="{{ site_popup.button_url }}" data-popup-action>{{ site_popup.button_label }}</a>{% endif %}
+        <button type="button" class="site-popup-secondary" data-popup-close>{{ site_popup.dismiss_label }}</button>
+      </div>
+    </div>
+  </div>
+</dialog>
+<script defer src="{% static 'js/site_popup.js' %}"></script>
+{% endif %}

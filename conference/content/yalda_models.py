@@ -151,6 +151,17 @@ class YaldaEntry(ParticipantAnswers):
     image = WorkImage('تصویر', upload_to=yalda_path, editable=False, storage=FileSystemStorage(
         file_permissions_mode=0o600, directory_permissions_mode=0o700,
     ))
+    class Moderation(models.TextChoices):
+        PENDING = 'pending', 'در انتظار تأیید ادمین'
+        APPROVED = 'approved', 'تأییدشده'
+        REJECTED = 'rejected', 'ردشده'
+
+    moderation_status = models.CharField(
+        'وضعیت بررسی تصویر', max_length=10, choices=Moderation.choices,
+        # Existing published entries stay approved during migration; the upload view
+        # explicitly creates every new user submission as pending.
+        default=Moderation.APPROVED, db_index=True,
+    )
     is_visible = models.BooleanField('نمایش در گالری', default=True)
     created_at = models.DateTimeField('زمان ارسال', auto_now_add=True)
 

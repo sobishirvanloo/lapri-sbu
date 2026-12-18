@@ -1,0 +1,220 @@
+{% extends "admin/base_site.html" %}
+{% load static fa %}
+
+{% block extrastyle %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/participants.css' %}">{% endblock %}
+
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+    <a href="{% url 'student_admin:index' %}">مدیریت شرکت‌کنندگان</a>
+    &rsaquo; شرکت‌کنندگان و رتبه‌بندی مسابقات
+</div>
+{% endblock %}
+
+{% block content %}
+<section class="participants comp-report">
+    <div class="comp-kpis">
+        <div class="comp-kpi">
+            <span>کل مشارکت‌های ۳ مسابقه</span>
+            <strong>{{ report.counts.all|fa_digits }}</strong>
+            <small>{{ report.counts.unique_users|fa_digits }} شرکت‌کنندهٔ یکتا</small>
+        </div>
+        <div class="comp-kpi is-golden">
+            <span>جایزه فوتون طلایی</span>
+            <strong>{{ report.counts.golden|fa_digits }} اثر</strong>
+            <small>{{ report.counts.golden_votes|fa_digits }} رأی ثبت‌شده</small>
+        </div>
+        <div class="comp-kpi is-yalda">
+            <span>جایزه فوتون یلدایی</span>
+            <strong>{{ report.counts.yalda|fa_digits }} اثر</strong>
+            <small>{{ report.counts.yalda_votes|fa_digits }} رأی ثبت‌شده</small>
+        </div>
+        <div class="comp-kpi is-chess">
+            <span>هزارتوی اپتوژنتیک</span>
+            <strong>{{ report.counts.chess|fa_digits }} شرکت‌کننده</strong>
+            <small>{{ report.counts.chess_players|fa_digits }} دارای امتیاز</small>
+        </div>
+    </div>
+
+    <nav class="comp-tabs" aria-label="انتخاب مسابقه">
+        {% for key, label in tabs %}
+            <a
+                href="?competition={{ key }}{% if report.query %}&amp;q={{ report.query|urlencode }}{% endif %}{% if key == 'all' and report.sort_mode %}&amp;sort={{ report.sort_mode|urlencode }}{% endif %}"
+                class="comp-tab{% if report.competition == key %} is-active{% endif %}"
+            >
+                {{ label }}
+                <span class="comp-count">
+                    {% if key == 'all' %}{{ report.counts.all|fa_digits }}
+                    {% elif key == 'golden' %}{{ report.counts.golden|fa_digits }}
+                    {% elif key == 'yalda' %}{{ report.counts.yalda|fa_digits }}
+                    {% else %}{{ report.counts.chess|fa_digits }}{% endif %}
+                </span>
+            </a>
+        {% endfor %}
+    </nav>
+
+    <div class="comp-toolbar">
+        <form method="get" class="comp-filter-form" role="search">
+            <input type="hidden" name="competition" value="{{ report.competition }}">
+            <input
+                name="q"
+                type="search"
+                value="{{ report.query }}"
+                maxlength="150"
+                aria-label="جست‌وجوی نام، نام کاربری، ایمیل، تلفن، دانشگاه یا عنوان اثر"
+                placeholder="جست‌وجو: نام، نام کاربری، ایمیل، تلفن، دانشگاه یا عنوان اثر..."
+            >
+            {% if report.competition == 'all' %}
+                <select name="sort" aria-label="ترتیب نمایش" onchange="this.form.submit()">
+                    {% for mode_key, mode_label in sort_modes %}
+                        <option value="{{ mode_key }}" {% if report.sort_mode == mode_key %}selected{% endif %}>{{ mode_label }}</option>
+                    {% endfor %}
+                </select>
+            {% endif %}
+            <button type="submit">اعمال</button>
+            {% if report.query %}<a class="comp-btn comp-btn-ghost" href="?competition={{ report.competition }}">پاک کردن جست‌وجو</a>{% endif %}
+        </form>
+
+        <div class="comp-export-group">
+            <span class="comp-result-count">{{ report.counts.filtered|fa_digits }} ردیف</span>
+            <a class="comp-btn comp-btn-csv" href="{% querystring export='csv' %}">خروجی CSV همین فهرست</a>
+            <a class="comp-btn comp-btn-pdf" href="{% querystring export='pdf' %}">خروجی PDF همین فهرست</a>
+        </div>
+    </div>
+
+    <div class="comp-quick-exports">
+        <strong>دانلود مستقیم به تفکیک هر مسابقه:</strong>
+        <span>
+            همهٔ ۳ مسابقه:
+            <a href="?competition=all{% if report.query %}&amp;q={{ report.query|urlencode }}{% endif %}&amp;export=csv">CSV</a> /
+            <a href="?competition=all{% if report.query %}&amp;q={{ report.query|urlencode }}{% endif %}&amp;export=pdf">PDF</a>
+        </span>
+        <span>
+            فوتون طلایی:
+            <a href="?competition=golden{% if report.query %}&amp;q={{ report.query|urlencode }}{% endif %}&amp;export=csv">CSV</a> /
+            <a href="?competition=golden{% if report.query %}&amp;q={{ report.query|urlencode }}{% endif %}&amp;export=pdf">PDF</a>
+        </span>
+        <span>
+            فوتون یلدایی:
+            <a href="?competition=yalda{% if report.query %}&amp;q={{ report.query|urlencode }}{% endif %}&amp;export=csv">CSV</a> /
+            <a href="?competition=yalda{% if report.query %}&amp;q={{ report.query|urlencode }}{% endif %}&amp;export=pdf">PDF</a>
+        </span>
+        <span>
+            هزارتوی اپتوژنتیک:
+            <a href="?competition=chess{% if report.query %}&amp;q={{ report.query|urlencode }}{% endif %}&amp;export=csv">CSV</a> /
+            <a href="?competition=chess{% if report.query %}&amp;q={{ report.query|urlencode }}{% endif %}&amp;export=pdf">PDF</a>
+        </span>
+    </div>
+
+    {% if page.object_list %}
+        <div class="comp-table-wrap">
+            <table class="comp-table">
+                <thead>
+                    <tr>
+                        <th>ردیف / رتبه</th>
+                        <th>مسابقه</th>
+                        <th>اطلاعات کامل شخص</th>
+                        <th>تعداد آرا</th>
+                        <th>امتیاز</th>
+                        <th>جزئیات اثر، بازی و فرم</th>
+                        <th>وضعیت و زمان</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in page %}
+                        <tr>
+                            <td class="comp-col-rank">
+                                <strong>#{{ forloop.counter0|add:page.start_index|fa_digits }}</strong>
+                                <div class="comp-muted">رتبه {{ row.section_rank|fa_digits }} در مسابقه</div>
+                            </td>
+                            <td>
+                                <span class="comp-pill comp-pill-{{ row.competition_key }}">{{ row.competition_label }}</span>
+                            </td>
+                            <td class="comp-col-person">
+                                <div class="comp-person-name">
+                                    <strong><bdi>{{ row.full_name }}</bdi></strong>
+                                    <span class="comp-badge">{{ row.role_label }}</span>
+                                    {% if not row.is_active %}<span class="comp-badge comp-badge-warn">مسدود / غیرفعال</span>{% endif %}
+                                </div>
+                                <div class="comp-person-meta">
+                                    <span>نام کاربری: <bdi dir="ltr">{{ row.username }}</bdi></span>
+                                    {% if row.email %}<span>ایمیل: <bdi dir="ltr">{{ row.email }}</bdi></span>{% endif %}
+                                    {% if row.phone %}<span>تلفن: <bdi dir="ltr">{{ row.phone }}</bdi></span>{% endif %}
+                                    {% if row.institution %}<span>دانشگاه/مؤسسه: <bdi>{{ row.institution }}</bdi></span>{% endif %}
+                                    <span>عضویت: {{ row.date_joined_fa }}</span>
+                                </div>
+                                {% if row.bio %}
+                                    <div class="comp-bio">درباره کاربر: <bdi>{{ row.bio }}</bdi></div>
+                                {% endif %}
+                                {% if row.user_edit_url %}
+                                    <div class="comp-person-actions"><a href="{{ row.user_edit_url }}">مشاهده / ویرایش حساب</a></div>
+                                {% endif %}
+                            </td>
+                            <td class="comp-col-num">
+                                {% if row.kind == 'photo' %}
+                                    <span class="comp-metric comp-metric-votes">{{ row.votes|fa_digits }} رأی</span>
+                                {% else %}
+                                    <span class="comp-muted">—</span>
+                                {% endif %}
+                            </td>
+                            <td class="comp-col-num">
+                                {% if row.kind == 'game' %}
+                                    <span class="comp-metric comp-metric-score">{{ row.score|fa_digits }} امتیاز</span>
+                                    <div class="comp-muted">
+                                        مرحله {{ row.max_level|fa_digits }}/۱۰
+                                        {% if row.best_time_display %} · {{ row.best_time_display|fa_digits }}{% endif %}
+                                    </div>
+                                    <div class="comp-muted">{{ row.official_attempts|fa_digits }} تلاش رسمی · {{ row.total_errors|fa_digits }} خطا</div>
+                                {% else %}
+                                    <span class="comp-muted">—</span>
+                                {% endif %}
+                            </td>
+                            <td class="comp-col-detail">
+                                {% if row.kind == 'photo' %}
+                                    <div class="comp-work-title">
+                                        {% if row.gallery_url %}
+                                            <a href="{{ row.gallery_url }}" target="_blank" rel="noopener">{{ row.work_title }}</a>
+                                        {% else %}
+                                            {{ row.work_title }}
+                                        {% endif %}
+                                    </div>
+                                    {% if row.work_organization %}<div class="comp-muted">تیم / دانشگاه اثر: {{ row.work_organization }}</div>{% endif %}
+                                    {% if row.work_description %}<div class="comp-note">{{ row.work_description }}</div>{% endif %}
+                                {% else %}
+                                    {% if row.badges_text %}<div class="comp-work-title">نشان‌ها: {{ row.badges_text }}</div>{% endif %}
+                                    {% if row.level_scores_text %}<div class="comp-muted">امتیاز مراحل: {{ row.level_scores_text|fa_digits }}</div>{% endif %}
+                                    {% if row.signup_name or row.signup_level or row.signup_contact or row.signup_university %}
+                                        <div class="comp-note">
+                                            فرم ثبت‌نام:
+                                            {% if row.signup_name %}{{ row.signup_name }}{% endif %}
+                                            {% if row.signup_university %} ({{ row.signup_university }}){% endif %}
+                                            {% if row.signup_level %} · سطح {{ row.signup_level }}{% endif %}
+                                            {% if row.signup_contact %} · تماس: <bdi dir="ltr">{{ row.signup_contact }}</bdi>{% endif %}
+                                        </div>
+                                    {% endif %}
+                                {% endif %}
+                                {% if row.answers_text %}
+                                    <pre class="comp-answers">{{ row.answers_text }}</pre>
+                                {% endif %}
+                            </td>
+                            <td class="comp-col-status">
+                                <div>{{ row.status_label }}</div>
+                                <div class="comp-muted">{{ row.submitted_at_fa|fa_digits }}</div>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <div class="person-row"><p>شرکت‌کننده‌ای با این مشخصات پیدا نشد.</p></div>
+    {% endif %}
+
+    {% if page.has_other_pages %}
+        <nav class="person-row" aria-label="صفحه‌بندی">
+            {% if page.has_previous %}<a href="{% querystring page=page.previous_page_number %}">صفحهٔ قبلی</a>{% endif %}
+            <span>صفحهٔ {{ page.number|fa_digits }} از {{ page.paginator.num_pages|fa_digits }}</span>
+            {% if page.has_next %}<a href="{% querystring page=page.next_page_number %}">صفحهٔ بعدی</a>{% endif %}
+        </nav>
+    {% endif %}
+</section>
+{% endblock %}

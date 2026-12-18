@@ -36,7 +36,8 @@ from accounts.forms import (
     StyledPasswordChangeForm,
     UserProfileForm,
 )
-from accounts.models import User
+from accounts.models import PhotoReviewNotification, User
+from accounts.photo_notifications import notify_photo_upload
 from audit.models import AuditLog
 from audit.utils import log_event
 
@@ -445,6 +446,13 @@ class CreatorDashboardView(RoleRequiredMixin, TemplateView):
         return context
 
 
+class StudentMealView(RoleRequiredMixin, TemplateView):
+    template_name = "student/meal.html"
+    allowed_roles = (User.Roles.STUDENT, User.Roles.STUDENT_ADMIN)
+    allow_superuser = True
+    login_url = "/student/login/"
+
+
 class StudentComingSoonView(RoleRequiredMixin, TemplateView):
     template_name = "student/coming_soon.html"
     allowed_roles = (User.Roles.STUDENT, User.Roles.STUDENT_ADMIN)
@@ -537,8 +545,10 @@ class ProfileView(LoginRequiredMixin, TemplateView):
             thumb_url = ""
             work_url = ""
             if entry:
-                if sec and entry.is_visible:
-                    visible_works = YaldaEntry.objects.filter(section=sec, is_visible=True).annotate(score=Count("votes"))
+                if sec and entry.is_visible and entry.moderation_status == YaldaEntry.Moderation.APPROVED:
+                    visible_works = YaldaEntry.objects.filter(
+                        section=sec, is_visible=True, moderation_status=YaldaEntry.Moderation.APPROVED
+                    ).annotate(score=Count("votes"))
                     total_entries = visible_works.count()
                     ahead = visible_works.filter(
                         Q(score__gt=entry.vote_count)
@@ -554,7 +564,7 @@ class ProfileView(LoginRequiredMixin, TemplateView):
 
             cast_items = []
             for vote in sec_votes:
-                if vote.entry and vote.entry.is_visible:
+                if vote.entry and vote.entry.is_visible and vote.entry.moderation_status == YaldaEntry.Moderation.APPROVED:
                     cast_items.append({
                         "title": vote.entry.title,
                         "url": reverse("content:yalda_work", args=[key, vote.entry_id]) if is_published else "",
@@ -620,19 +630,30 @@ class ProfileView(LoginRequiredMixin, TemplateView):
 
         with transaction.atomic():
             actor = User.objects.select_for_update().get(pk=request.user.pk)
+            old_pending_name = actor.pending_avatar.name if actor.pending_avatar else ""
+            pending_storage = actor.pending_avatar.storage
             old_avatar_name = actor.avatar.name if actor.avatar else ""
             old_storage = actor.avatar.storage if actor.avatar else None
             update_fields = ["first_name", "last_name", "institution", "email", "bio"]
             for f in update_fields:
                 setattr(actor, f, form.cleaned_data[f])
             if new_avatar is not None:
-                actor.avatar.save(new_avatar.name, new_avatar, save=False)
-                update_fields.append("avatar")
-            elif remove_avatar and actor.avatar:
-                actor.avatar = ""
-                update_fields.append("avatar")
+                actor.pending_avatar.save(new_avatar.name, new_avatar, save=False)
+                update_fields.append("pending_avatar")
+            elif remove_avatar:
+                if actor.avatar:
+                    actor.avatar = ""
+                    update_fields.append("avatar")
+                if actor.pending_avatar:
+                    actor.pending_avatar = ""
+                    update_fields.append("pending_avatar")
             actor.save(update_fields=update_fields)
-            if (new_avatar is not None or remove_avatar) and old_avatar_name and old_storage:
+            if new_avatar is not None:
+                notify_photo_upload(uploader=actor, kind=PhotoReviewNotification.Kind.AVATAR,
+                                    object_key=actor.pk)
+            if (new_avatar is not None or remove_avatar) and old_pending_name:
+                transaction.on_commit(partial(pending_storage.delete, old_pending_name), robust=True)
+            if remove_avatar and new_avatar is None and old_avatar_name and old_storage:
                 transaction.on_commit(partial(old_storage.delete, old_avatar_name), robust=True)
             request.user.refresh_from_db()
 
@@ -648,8 +669,29 @@ class ProfileView(LoginRequiredMixin, TemplateView):
                 "avatar_removed": bool(remove_avatar and new_avatar is None),
             },
         )
-        messages.success(request, "تغییرات پروفایل شما با موفقیت ذخیره شد.")
+        messages.success(request, (
+            "عکس شما در انتظار تأیید ادمین است؛ سایر تغییرات ذخیره شدند."
+            if new_avatar is not None else "تغییرات پروفایل شما با موفقیت ذخیره شد."
+        ))
         return redirect("accounts:profile")
+
+
+@never_cache
+@require_http_methods(["GET", "HEAD"])
+@login_required(login_url="/student/login/")
+def pending_avatar_view(request):
+    """Only the uploader may view an unapproved avatar."""
+    if not request.user.is_active or not request.user.pending_avatar:
+        raise Http404
+    try:
+        stream = request.user.pending_avatar.open("rb")
+    except (OSError, ValueError) as exc:
+        raise Http404 from exc
+    response = FileResponse(stream, content_type="image/webp", filename="pending-avatar.webp")
+    response["X-Content-Type-Options"] = "nosniff"
+    response["Content-Security-Policy"] = "default-src 'none'; sandbox"
+    response["Cache-Control"] = "private, no-store"
+    return response
 
 
 @never_cache

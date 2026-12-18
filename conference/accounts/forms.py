@@ -162,7 +162,7 @@ class UserProfileForm(forms.ModelForm):
         label="تصویر جدید پروفایل (JPG / PNG / WebP — حداکثر ۲ مگابایت)",
         required=False,
     )
-    remove_avatar = forms.BooleanField(label="حذف تصویر فعلی پروفایل", required=False)
+    remove_avatar = forms.BooleanField(label="حذف تصاویر فعلی و در انتظار پروفایل", required=False)
 
     class Meta:
         model = User

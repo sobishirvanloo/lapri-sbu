@@ -57,6 +57,13 @@ class User(AbstractUser):
         editable=False,
         storage=FileSystemStorage(file_permissions_mode=0o600, directory_permissions_mode=0o700),
     )
+    pending_avatar = models.ImageField(
+        "تصویر پروفایل در انتظار تأیید",
+        upload_to=avatar_upload_path,
+        blank=True,
+        editable=False,
+        storage=FileSystemStorage(file_permissions_mode=0o600, directory_permissions_mode=0o700),
+    )
     review_field = models.CharField("شاخه داوری", max_length=150, blank=True, db_index=True)
     is_support_banned = models.BooleanField("مسدود از پشتیبانی و چت", default=False)
     # Existing and staff-provisioned accounts may not have a phone.
@@ -138,8 +145,40 @@ class User(AbstractUser):
 
 @receiver(post_delete, sender=User)
 def remove_user_avatar(sender, instance, using, **kwargs):
-    if instance.avatar:
-        transaction.on_commit(partial(instance.avatar.storage.delete, instance.avatar.name), using=using, robust=True)
+    for field in (instance.avatar, instance.pending_avatar):
+        if field:
+            transaction.on_commit(partial(field.storage.delete, field.name), using=using, robust=True)
+
+
+class AvatarReview(User):
+    """Dedicated moderation queue, separate from role-scoped user administration."""
+
+    class Meta(User.Meta):
+        proxy = True
+        verbose_name = "بررسی تصویر پروفایل"
+        verbose_name_plural = "بررسی تصاویر پروفایل"
+
+
+class PhotoReviewNotification(models.Model):
+    """A private alert for one reviewer about one submitted photo."""
+
+    class Kind(models.TextChoices):
+        AVATAR = 'avatar', 'تصویر پروفایل'
+        COMPETITION = 'competition', 'مسابقه عکاسی'
+
+    recipient = models.ForeignKey(User, on_delete=models.CASCADE, related_name='photo_review_notices')
+    uploader = models.ForeignKey(User, on_delete=models.SET_NULL, null=True,
+                                 related_name='uploaded_photo_notices')
+    kind = models.CharField('نوع عکس', max_length=16, choices=Kind.choices)
+    object_key = models.CharField('شناسه اثر/کاربر', max_length=40)
+    created_at = models.DateTimeField('زمان دریافت', auto_now_add=True)
+    read_at = models.DateTimeField('زمان مشاهده', null=True, blank=True)
+
+    class Meta:
+        verbose_name = 'اعلان بررسی تصویر'
+        verbose_name_plural = 'اعلان‌های بررسی تصاویر'
+        ordering = ('-created_at', '-pk')
+        indexes = [models.Index(fields=('recipient', 'read_at', '-created_at'))]
 
 
 class RegistrationPolicy(models.Model):

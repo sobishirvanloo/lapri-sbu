@@ -5,8 +5,10 @@ models, so the ``creator_admin`` role can change the site without touching
 files on disk.
 """
 from uuid import uuid4
+from urllib.parse import urlsplit
 
 from django.core.exceptions import ValidationError
+from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
 from django.db import models
 from django.urls import reverse
 from PIL import Image
@@ -569,3 +571,81 @@ class ChatWidgetSettings(models.Model):
     @property
     def launcher_px(self):
         return {"sm": 88, "md": 120, "lg": 144}.get(self.launcher_size, 120)
+
+
+POPUP_COLOR = RegexValidator(r'^#[0-9a-fA-F]{6}$', 'رنگ باید به‌شکل ‎#RRGGBB باشد.')
+
+
+class SitePopup(models.Model):
+    """A curated, session-once site announcement; inactive by default."""
+
+    class Audience(models.TextChoices):
+        ALL = 'all', 'همه بازدیدکنندگان'
+        GUEST = 'guest', 'فقط مهمانان'
+        AUTHENTICATED = 'authenticated', 'فقط کاربران واردشده'
+
+    class Width(models.TextChoices):
+        NORMAL = 'normal', 'معمولی'
+        WIDE = 'wide', 'عریض'
+
+    is_active = models.BooleanField('انتشار روی سایت', default=False)
+    title = models.CharField('عنوان', max_length=160)
+    eyebrow = models.CharField('برچسب بالای عنوان', max_length=70, blank=True, default='اطلاعیه سایت')
+    body = models.TextField('متن اطلاعیه', max_length=4000, help_text='متن ساده؛ هر خط جداگانه نمایش داده می‌شود.')
+    image = models.ImageField('تصویر اختیاری', blank=True, upload_to=background_path,
+                              validators=[validate_background])
+    image_alt = models.CharField('شرح تصویر برای دسترس‌پذیری', max_length=180, blank=True)
+    button_label = models.CharField('متن دکمه لینک', max_length=60, blank=True)
+    button_url = models.CharField('لینک دکمه (آدرس امن یا مسیر سایت)', max_length=500, blank=True)
+    dismiss_label = models.CharField('متن دکمه بستن', max_length=60, default='متوجه شدم')
+    audience = models.CharField('نمایش به', choices=Audience.choices, max_length=16, default=Audience.ALL)
+    starts_at = models.DateTimeField('شروع نمایش', null=True, blank=True)
+    ends_at = models.DateTimeField('پایان نمایش', null=True, blank=True)
+    priority = models.IntegerField('اولویت', default=0, help_text='اگر چند اعلان فعال باشد، اعلان با اولویت بالاتر نشان داده می‌شود.')
+    width = models.CharField('اندازه پنجره', choices=Width.choices, max_length=8, default=Width.NORMAL)
+    background_color = models.CharField('رنگ زمینه', max_length=7, default='#001D3D', validators=[POPUP_COLOR])
+    text_color = models.CharField('رنگ متن', max_length=7, default='#F4F7FF', validators=[POPUP_COLOR])
+    accent_color = models.CharField('رنگ دکمه و حاشیه', max_length=7, default='#FFD60A', validators=[POPUP_COLOR])
+    blur_pixels = models.PositiveSmallIntegerField('شدت محوشدگی پشت پنجره', default=8,
+                                                    validators=[MinValueValidator(0), MaxValueValidator(20)])
+    version = models.UUIDField(default=uuid4, editable=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = 'اعلان پاپ‌آپ'
+        verbose_name_plural = 'اعلان‌های پاپ‌آپ سایت'
+        ordering = ('-priority', '-created_at', '-pk')
+
+    def __str__(self):
+        return self.title
+
+    def clean(self):
+        super().clean()
+        errors = {}
+        if self.starts_at and self.ends_at and self.ends_at <= self.starts_at:
+            errors['ends_at'] = 'زمان پایان باید پس از شروع باشد.'
+        if bool(self.button_label) != bool(self.button_url):
+            errors['button_url'] = 'متن و آدرس دکمه باید هر دو تکمیل شوند.'
+        if self.button_url:
+            url = self.button_url.strip()
+            try:
+                parsed = urlsplit(url)
+                is_https = parsed.scheme == 'https' and parsed.netloc and not parsed.username and not parsed.password
+            except ValueError:
+                is_https = False
+            if not ((url.startswith('/') and not url.startswith('//') and '\\' not in url and
+                     not any(ord(ch) < 32 for ch in url)) or
+                    (is_https and '\\' not in url and not any(ord(ch) < 32 for ch in url))):
+                errors['button_url'] = 'فقط مسیر داخلی /... یا لینک امن https:// پذیرفته می‌شود.'
+        if self.image and not self.image_alt:
+            errors['image_alt'] = 'برای تصویر شرح کوتاه وارد کنید.'
+        if errors:
+            raise ValidationError(errors)
+
+    def save(self, *args, **kwargs):
+        self.version = uuid4()
+        update_fields = kwargs.get('update_fields')
+        if update_fields is not None:
+            kwargs['update_fields'] = set(update_fields) | {'version'}
+        super().save(*args, **kwargs)

@@ -9,7 +9,7 @@
     <link rel="stylesheet" href="{% static 'css/app.css' %}">
     {% if public_auth or request.resolver_match.url_name == 'login' or request.resolver_match.url_name == 'profile' or not user.is_staff and not user.is_superuser %}
         <meta name="theme-color" content="#001d3d">
-        <link rel="stylesheet" href="{% static 'css/portal.css' %}?v=3" media="screen">
+        <link rel="stylesheet" href="{% static 'css/portal.css' %}?v=4" media="screen">
     {% endif %}
     {% block extra_head %}{% endblock %}
 </head>
@@ -49,5 +49,6 @@
 </footer>
 <script src="{% static 'js/app.js' %}" defer></script>
 {% block scripts %}{% endblock %}
+{% include 'content/_site_popup.html' %}
 </body>
 </html>

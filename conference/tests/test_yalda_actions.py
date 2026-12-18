@@ -73,6 +73,7 @@ class YaldaActions(TestCase):
             'organization': 'گروه اپتیک', 'description': '<نور قرمز>',
         })
         self.upload(self.photo(), 'yalda')
+        YaldaEntry.objects.update(moderation_status=YaldaEntry.Moderation.APPROVED)
         first = self.section.entries.get()
         self.client.post(url('vote', 'golden', first.pk))
         gallery = self.client.get('/quantum-yalda/gallery/')
@@ -106,6 +107,9 @@ class YaldaActions(TestCase):
             with self.subTest(fmt=fmt):
                 self.assertEqual(self.upload(self.photo(fmt)).status_code, 302)
                 entry = self.section.entries.get(user=self.user)
+                self.assertEqual(Client().get(url('image', entry.pk)).status_code, 404)
+                entry.moderation_status = YaldaEntry.Moderation.APPROVED
+                entry.save(update_fields=['moderation_status'])
                 path = Path(entry.image.path)
                 self.assertRegex(entry.image.name, r'^yalda/[a-f0-9]{32}\.webp$')
                 self.assertEqual(path.stat().st_mode & 0o777, 0o600)

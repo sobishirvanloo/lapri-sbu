@@ -30,7 +30,8 @@ from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 from PIL import Image, ImageOps
 
-from accounts.models import User
+from accounts.models import PhotoReviewNotification, User
+from accounts.photo_notifications import notify_photo_upload
 from accounts.phones import normalize_phone
 from content.models import ProgramBlock, TextGroup, YaldaSection, YaldaWinner
 from content.views import (
@@ -111,7 +112,8 @@ def _published_entries():
 
 
 def _works(sections):
-    return (_published_entries().filter(section__in=sections, is_visible=True)
+    return (_published_entries().filter(section__in=sections, is_visible=True,
+                                        moderation_status=YaldaEntry.Moderation.APPROVED)
             .select_related('user')
             .annotate(score=Count('votes')).order_by('-score', '-created_at', 'pk'))
 
@@ -168,7 +170,8 @@ def _decorate(section, user, copy):
     leaders = {winner.rank: winner for winner in section.published_winners}
     if section.key in PHOTO_KEYS:
         votes = section.votes.filter(section__in=published_yalda_sections())
-        section.total_votes = votes.filter(entry__is_visible=True).count()
+        section.total_votes = votes.filter(entry__is_visible=True,
+                                           entry__moderation_status=YaldaEntry.Moderation.APPROVED).count()
         if _participant(user):
             section.mine = _published_entries().filter(section=section, user=user).first()
             slots = list(votes.filter(user=user).values_list('entry_id', flat=True))
@@ -283,7 +286,9 @@ def gallery(request, key=None, pk=None):
 @require_http_methods(['GET', 'HEAD'])
 def image(request, pk):
     work = get_object_or_404(_published_entries(), pk=pk, section__key__in=PHOTO_KEYS)
-    if not work.is_visible and not (request.user.is_staff and request.user.has_perm('content.change_yaldaentry')):
+    if (work.moderation_status != YaldaEntry.Moderation.APPROVED or not work.is_visible) and not (
+        request.user.is_staff and request.user.has_perm('content.change_yaldaentry')
+    ):
         raise Http404
     try:
         stream = work.image.open('rb')
@@ -503,7 +508,8 @@ def upload(request, key):
         messages.error(request, _form_error_message(form))
         return redirect('content:yalda')
     builtin, answers = _extract_submission(fields, form.cleaned_data)
-    entry = YaldaEntry(section=section, user=request.user, answers=answers, **builtin)
+    entry = YaldaEntry(section=section, user=request.user, answers=answers,
+                       moderation_status=YaldaEntry.Moderation.PENDING, **builtin)
     try:
         with transaction.atomic():
             section = _lock(request.user, section)
@@ -516,7 +522,9 @@ def upload(request, key):
                 messages.error(request, 'ابتدا اثر قبلی را حذف کنید.')
             else:
                 entry.save(force_insert=True)
-                messages.success(request, 'اثر شما ثبت شد.')
+                notify_photo_upload(uploader=request.user, kind=PhotoReviewNotification.Kind.COMPETITION,
+                                    object_key=entry.pk)
+                messages.success(request, 'اثر شما ثبت شد و در انتظار تأیید ادمین است.')
     except Exception as exc:
         # Storage isn't transactional. Undo a completed write on INSERT/commit failure.
         if entry.image._committed:
@@ -553,7 +561,8 @@ def vote(request, key, pk):
     try:
         with transaction.atomic():
             section = _lock(request.user, section)
-            work = get_object_or_404(section.entries.select_for_update(), pk=pk, is_visible=True)
+            work = get_object_or_404(section.entries.select_for_update(), pk=pk, is_visible=True,
+                                     moderation_status=YaldaEntry.Moderation.APPROVED)
             spent = dict(section.votes.select_for_update().filter(user=request.user)
                          .values_list('slot', 'entry_id'))
             if not section.voting_open:
@@ -922,24 +931,27 @@ def chess_start(request):
     if level not in MAZE_LEVEL_SPECS:
         return JsonResponse({'ok': False, 'error': 'invalid_level'}, status=400)
 
-    max_unlocked = _user_max_unlocked_level(request.user)
-    if level > max_unlocked:
-        return JsonResponse({'ok': False, 'error': 'level_locked', 'max_unlocked': max_unlocked}, status=403)
-
-    official_used = OptoMazeAttempt.objects.filter(
-        user=request.user, level=level, is_official=True
-    ).count()
-    variant_index, variant_data = _pick_level_variant(level)
-    run_jti = uuid4().hex
-    started_at = time.time()
-    OptoMazeRunSession.objects.create(
-        user=request.user,
-        level=level,
-        run_jti=run_jti,
-        variant_index=variant_index,
-        variant_payload=variant_data,
-        started_at=started_at,
-    )
+    # The same user-row lock is used by reset and score submission, so a run
+    # cannot be created halfway through a reset and keep a stale token alive.
+    with transaction.atomic():
+        get_object_or_404(User.objects.select_for_update(), pk=request.user.pk, is_active=True)
+        max_unlocked = _user_max_unlocked_level(request.user)
+        if level > max_unlocked:
+            return JsonResponse({'ok': False, 'error': 'level_locked', 'max_unlocked': max_unlocked}, status=403)
+        official_used = OptoMazeAttempt.objects.filter(
+            user=request.user, level=level, is_official=True
+        ).count()
+        variant_index, variant_data = _pick_level_variant(level)
+        run_jti = uuid4().hex
+        started_at = time.time()
+        OptoMazeRunSession.objects.create(
+            user=request.user,
+            level=level,
+            run_jti=run_jti,
+            variant_index=variant_index,
+            variant_payload=variant_data,
+            started_at=started_at,
+        )
     token_payload = {
         'u': request.user.pk,
         'l': level,

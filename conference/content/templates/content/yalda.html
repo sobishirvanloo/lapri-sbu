@@ -1,9 +1,12 @@
 {% extends 'content/base_public.html' %}
+{% load static %}
 {% block title %}{% if yalda_event.title or copy.festival.page_title %}{{ yalda_event.title|default:copy.festival.page_title }} | {% endif %}{{ site_settings.short_title }}{% endblock %}
 {% block extra_head %}
 <link rel="stylesheet" href="/assets/css/yalda-utilities.css">
 <link rel="stylesheet" href="/assets/css/yalda.css?v=7">
+<link rel="stylesheet" href="{% static 'css/image_editor.css' %}?v=1">
 <script defer src="/assets/js/yalda.js?v=7"></script>
+<script defer src="{% static 'js/image_editor.js' %}?v=1"></script>
 {% endblock %}
 {% block content %}
 <div id="yalda" dir="rtl">

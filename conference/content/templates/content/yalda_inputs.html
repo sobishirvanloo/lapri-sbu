@@ -12,7 +12,7 @@
           {% if field.placeholder %}<span class="text-xs font-bold text-slate-200">{{ field.placeholder }}</span>{% endif %}
           {% if field.help_text %}<span class="text-[11px] text-slate-400 mt-1">{{ field.help_text }}</span>{% endif %}
         </div>
-        <input id="{{ field.input_id }}" name="{{ field.input_name }}" type="file" accept="image/jpeg,image/png,image/webp"{% if field.required %} required{% endif %} class="sr-only" />
+        <input id="{{ field.input_id }}" name="{{ field.input_name }}" type="file" accept="image/jpeg,image/png,image/webp" data-image-editor="free" data-image-max-bytes="4194304"{% if field.required %} required{% endif %} class="sr-only" />
       </label>
     {% elif field.kind == 'checkbox' %}
       <label for="{{ field.input_id }}" class="flex items-center gap-2.5 text-xs font-bold text-slate-200 cursor-pointer">

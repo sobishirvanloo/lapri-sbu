@@ -4,6 +4,13 @@
     <section>
         <h2><a href="{% url 'student_admin:participants' %}">مدیریت حساب‌ها</a></h2>
         <a href="{% url 'student_admin:registration' %}">تنظیمات ثبت‌نام دانشجویان و اساتید</a>
+        <div class="person-row">
+            <a href="{% url 'student_admin:competitions' %}"><strong>شرکت‌کنندگان هر سه مسابقه (آرا و امتیاز)</strong></a>
+            <span style="display:flex;gap:10px;flex-wrap:wrap;">
+                <a href="{% url 'student_admin:competitions' %}?export=csv">خروجی CSV</a>
+                <a href="{% url 'student_admin:competitions' %}?export=pdf">خروجی PDF</a>
+            </span>
+        </div>
         <p><a href="{% url 'student_admin:content_yaldasignup_changelist' %}">ثبت‌نام‌های شطرنج نوری یلدا</a></p>
         <form class="lookup" action="{% url 'student_admin:participants' %}" method="get" role="search">
             <input name="q" type="search" maxlength="150" aria-label="نام یا نام کاربری" placeholder="نام یا نام کاربری">
@@ -25,6 +32,10 @@
         <div class="person-row">حساب‌های فعال <strong>{{ stats.active|fa_digits }}</strong></div>
         <div class="person-row">دانشجویان <strong>{{ stats.students|fa_digits }}</strong></div>
         <div class="person-row">اساتید، شامل {{ stats.reviewers|fa_digits }} داور <strong>{{ stats.faculty|fa_digits }}</strong></div>
+        <div class="person-row">آثار فوتون طلایی <strong>{{ stats.golden_entries|default:0|fa_digits }}</strong></div>
+        <div class="person-row">آثار فوتون یلدایی <strong>{{ stats.yalda_entries|default:0|fa_digits }}</strong></div>
+        <div class="person-row">هزارتوی اپتوژنتیک <strong>{{ stats.chess_participants|default:0|fa_digits }}</strong></div>
+        <a href="{% url 'student_admin:competitions' %}">پنل جامع شرکت‌کنندگان مسابقات (CSV / PDF)</a>
         <a href="{% url 'student_admin:audit_auditlog_changelist' %}">گزارش فعالیت‌ها و خروجی</a>
     </section>
     <section class="welfare">

@@ -10,7 +10,7 @@ urlpatterns = [
     path("", views.ProfessorDashboardView.as_view(), name="dashboard"),
     path("login/", views.ProfessorLoginView.as_view(), name="login"),
     path("logout/", views.ProfessorLogoutView.as_view(), name="logout"),
-    path("lunch/", service_page, {"service_name": "ناهار"}, name="lunch"),
+    path("lunch/", views.ProfessorPageView.as_view(template_name="professor/meal.html"), name="lunch"),
     path("dorm/", service_page, {"service_name": "اسکان"}, name="dorm"),
     path(
         "password/change/",

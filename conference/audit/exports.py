@@ -64,14 +64,26 @@ def xlsx_response(filename, headers, rows, sheet_title="results"):
     return response
 
 
-def _load_pdf_fonts():
-    fonts_dir = Path(settings.BASE_DIR).parent / "conference-root" / "assets" / "fonts"
+def _pdf_fonts_dir():
+    candidates = (
+        Path(__file__).resolve().with_name("fonts"),
+        Path(settings.BASE_DIR).parent / "conference-root" / "assets" / "fonts",
+    )
+    for directory in candidates:
+        if (directory / "Vazirmatn-Regular.woff2").exists():
+            return directory
+    return candidates[-1]
+
+
+def _load_pdf_fonts(regular_size=18, bold_size=19, title_size=24):
+    fonts_dir = _pdf_fonts_dir()
     regular_path = fonts_dir / "Vazirmatn-Regular.woff2"
     bold_path = fonts_dir / "Vazirmatn-Bold.woff2"
     try:
-        regular = ImageFont.truetype(str(regular_path), 18)
-        bold = ImageFont.truetype(str(bold_path if bold_path.exists() else regular_path), 19)
-        title_font = ImageFont.truetype(str(bold_path if bold_path.exists() else regular_path), 24)
+        regular = ImageFont.truetype(str(regular_path), regular_size)
+        bold_file = str(bold_path if bold_path.exists() else regular_path)
+        bold = ImageFont.truetype(bold_file, bold_size)
+        title_font = ImageFont.truetype(bold_file, title_size)
         return regular, bold, title_font
     except OSError:
         default = ImageFont.load_default()
@@ -95,7 +107,7 @@ def _fit_text(draw, text, font, max_width, rtl_kwargs):
     return (clean[:lo] + ellipsis) if lo > 0 else ellipsis
 
 
-def pdf_response(filename, headers, rows, title=""):
+def pdf_response(filename, headers, rows, title="", col_weights=None):
     """Render a multi-page RTL-aware PDF table using Pillow and Vazirmatn."""
     page_w, page_h = 1654, 1170  # A4 landscape @ 150 DPI
     margin = 44
@@ -105,17 +117,27 @@ def pdf_response(filename, headers, rows, title=""):
     top_y = margin + (48 if title else 0)
     rows_per_page = max(1, (page_h - margin - top_y - header_h) // row_h)
 
-    regular_font, bold_font, title_font = _load_pdf_fonts()
-    rtl_kwargs = {"direction": "rtl"} if features.check("raqm") else {}
-
     headers = list(headers)
     col_count = max(1, len(headers))
-    col_w = table_w / col_count
+    dense = col_count >= 10
+    regular_font, bold_font, title_font = _load_pdf_fonts(
+        regular_size=15 if dense else 18,
+        bold_size=16 if dense else 19,
+        title_size=24,
+    )
+    rtl_kwargs = {"direction": "rtl"} if features.check("raqm") else {}
+
+    if col_weights and len(col_weights) == col_count and sum(col_weights) > 0:
+        total_w = float(sum(col_weights))
+        col_widths = [table_w * (float(w) / total_w) for w in col_weights]
+    else:
+        col_widths = [table_w / col_count] * col_count
     # Right-to-left column order: first header is on the right side.
-    col_boxes = [
-        (page_w - margin - (idx + 1) * col_w, page_w - margin - idx * col_w)
-        for idx in range(col_count)
-    ]
+    col_boxes = []
+    cursor = float(page_w - margin)
+    for w in col_widths:
+        col_boxes.append((cursor - w, cursor))
+        cursor -= w
 
     all_rows = [list(row) for row in rows]
     chunks = [
@@ -144,9 +166,9 @@ def pdf_response(filename, headers, rows, title=""):
         draw.rectangle((margin, y, page_w - margin, y + header_h), fill="#001D3D")
         for idx, header in enumerate(headers):
             x0, x1 = col_boxes[idx]
-            label = _fit_text(draw, header, bold_font, col_w - 16, rtl_kwargs)
+            label = _fit_text(draw, header, bold_font, max(24.0, (x1 - x0) - 14), rtl_kwargs)
             draw.text(
-                (x1 - 8, y + header_h / 2),
+                (x1 - 7, y + header_h / 2),
                 label,
                 fill="#FFD60A",
                 font=bold_font,
@@ -164,9 +186,9 @@ def pdf_response(filename, headers, rows, title=""):
             for idx in range(col_count):
                 x0, x1 = col_boxes[idx]
                 val = row[idx] if idx < len(row) else ""
-                text = _fit_text(draw, val, regular_font, col_w - 16, rtl_kwargs)
+                text = _fit_text(draw, val, regular_font, max(24.0, (x1 - x0) - 14), rtl_kwargs)
                 draw.text(
-                    (x1 - 8, y + row_h / 2),
+                    (x1 - 7, y + row_h / 2),
                     text,
                     fill="#0F172A",
                     font=regular_font,

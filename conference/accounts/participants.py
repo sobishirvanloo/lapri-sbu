@@ -47,12 +47,26 @@ def participants():
 def participant_stats(request):
     if not student_admin_site.has_permission(request) or not request.user.has_perm('accounts.view_user'):
         raise PermissionDenied
-    return participants().aggregate(
+    from content.yalda_models import OptoMazeScore, YaldaEntry, YaldaSignup
+
+    base = participants().aggregate(
         total=Count('pk'), active=Count('pk', filter=Q(is_active=True)),
         students=Count('pk', filter=Q(role=User.Roles.STUDENT)),
         faculty=Count('pk', filter=Q(role__in=User.PROFESSOR_ROLES)),
         reviewers=Count('pk', filter=Q(role=User.Roles.REVIEWER)),
     )
+    golden_count = YaldaEntry.objects.filter(section__key='golden').count()
+    yalda_count = YaldaEntry.objects.filter(section__key='yalda').count()
+    chess_uids = set(OptoMazeScore.objects.values_list('user_id', flat=True)) | set(
+        YaldaSignup.objects.values_list('user_id', flat=True)
+    )
+    base.update({
+        'golden_entries': golden_count,
+        'yalda_entries': yalda_count,
+        'chess_participants': len(chess_uids),
+        'competition_participations': golden_count + yalda_count + len(chess_uids),
+    })
+    return base
 
 
 def admin_page(request, template, **context):
@@ -134,6 +148,55 @@ def directory(request, faculty=False):
     page = Paginator(ordered, 40).get_page(request.GET.get('page'))
     return admin_page(request, 'participants/directory.html', page=page, query=query,
                       faculty=faculty, title='مدیریت اساتید' if faculty else 'مدیریت حساب‌ها')
+
+
+@require_GET
+def competitions(request):
+    """Unified directory of all 3 competition participants, sorted by votes & score."""
+    if not student_admin_site.has_permission(request) or not request.user.has_perm('accounts.view_user'):
+        raise PermissionDenied
+    from accounts.competitions_report import (
+        COMPETITION_TABS,
+        SORT_MODES,
+        build_competition_export,
+        build_competitions_report,
+    )
+
+    report = build_competitions_report(
+        competition=request.GET.get('competition', 'all'),
+        query=request.GET.get('q', ''),
+        sort_mode=request.GET.get('sort', 'votes_first'),
+    )
+    export_fmt = request.GET.get('export')
+    if export_fmt in ('csv', 'pdf'):
+        filename, headers, rows, title, col_weights = build_competition_export(report, export_fmt)
+        log_event(
+            event=AuditLog.Event.EXPORT,
+            area='student',
+            user=request.user,
+            request=request,
+            object_repr=title,
+            details={
+                'format': export_fmt,
+                'competition': report['competition'],
+                'rows': len(rows),
+                'query': report['query'],
+            },
+        )
+        if export_fmt == 'pdf':
+            return pdf_response(filename, headers, rows, title=title, col_weights=col_weights)
+        return csv_response(filename, headers, rows)
+
+    page = Paginator(report['rows'], 40).get_page(request.GET.get('page'))
+    return admin_page(
+        request,
+        'participants/competitions.html',
+        page=page,
+        report=report,
+        tabs=COMPETITION_TABS,
+        sort_modes=SORT_MODES,
+        title='شرکت‌کنندگان و رتبه‌بندی مسابقات',
+    )
 
 
 @sensitive_post_parameters('password1', 'password2')

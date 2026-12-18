@@ -9,14 +9,16 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PIP_NO_CACHE_DIR=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1
 
-# Build dependencies for mysqlclient; libmariadb3 is kept at runtime.
+# Build dependencies for mysqlclient; libmariadb3 and libfribidi0 are kept at runtime
+# (libfribidi0 enables Pillow RTL Persian PDF shaping).
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         build-essential \
         pkg-config \
         default-libmysqlclient-dev \
         libmariadb3 \
-    && apt-mark manual libmariadb3 \
+        libfribidi0 \
+    && apt-mark manual libmariadb3 libfribidi0 \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app

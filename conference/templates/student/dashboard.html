@@ -4,7 +4,7 @@
 {% block nav %}
     <a class="nav-link active" href="{% url 'student:dashboard' %}">داشبورد</a>
     <a class="nav-link" href="{% url 'accounts:profile' %}">پروفایل کاربری</a>
-    <a class="nav-link" href="{% url 'services:lunch' %}">رزرو ناهار</a>
+    <a class="nav-link" href="{% url 'services:lunch' %}">رزرو غذا</a>
     <a class="nav-link" href="{% url 'services:dorm' %}">رزرو خوابگاه</a>
 
     <a class="nav-link" href="{% url 'student:password_change' %}">تغییر رمز</a>
@@ -20,8 +20,8 @@
 
 <div class="cards">
     <a class="card" href="{% url 'services:lunch' %}">
-        <h2>رزرو ناهار</h2>
-        <p>به‌زودی فعال می‌شود.</p>
+        <h2>رزرو غذا</h2>
+        <p>انتخاب وعده‌ها و محاسبه هزینه تغذیه</p>
     </a>
     <a class="card" href="{% url 'services:dorm' %}">
         <h2>رزرو خوابگاه</h2>

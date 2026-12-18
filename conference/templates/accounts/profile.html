@@ -1,6 +1,8 @@
 {% extends "base.html" %}
-{% load fa %}
+{% load fa static %}
 {% block title %}پروفایل و پنل کاربری | {{ CONFERENCE_SHORT_TITLE }}{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/image_editor.css' %}?v=1">{% endblock %}
+{% block scripts %}<script src="{% static 'js/image_editor.js' %}?v=1" defer></script>{% endblock %}
 
 {% block nav %}
     <a class="nav-link active" aria-current="page" href="{% url 'accounts:profile' %}">پروفایل من</a>
@@ -36,13 +38,16 @@
         <aside class="panel profile-hero-card">
             <div class="profile-avatar-stage">
                 <div class="profile-avatar-ring" id="profile-avatar-ring">
-                    {% if request.user.avatar %}
+                    {% if request.user.pending_avatar %}
+                        <img id="profile-avatar-preview" src="{% url 'accounts:pending_avatar' %}" alt="پیش‌نمایش تصویر در انتظار تأیید">
+                    {% elif request.user.avatar %}
                         <img id="profile-avatar-preview" src="{% url 'accounts:avatar' %}" alt="{{ request.user.display_name }}">
                     {% else %}
                         <img id="profile-avatar-preview" src="" alt="" hidden>
                         <span id="profile-avatar-fallback" class="profile-avatar-initial">{{ request.user.display_name|first|default:request.user.username|first }}</span>
                     {% endif %}
                 </div>
+                {% if request.user.pending_avatar %}<p class="profile-photo-status" role="status">در انتظار تأیید ادمین — این عکس هنوز در سایت منتشر نشده است.</p>{% endif %}
                 <h2 class="profile-display-name">{{ request.user.display_name }}</h2>
                 <div class="profile-username-tag" dir="ltr">@{{ request.user.username }}</div>
                 <span class="profile-role-pill">{% if request.user.is_reviewer %}استاد و داور{% else %}{{ request.user.get_role_display }}{% endif %}</span>
@@ -132,12 +137,14 @@
                             id="{{ form.avatar_file.id_for_label }}"
                             accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
                             data-avatar-input="1"
+                            data-image-editor="square"
+                            data-image-max-bytes="2097152"
                         >
                         {{ form.avatar_file.errors }}
                         <small class="help">فایل پس از بررسی امضای باینری و حذف کامل فراداده (EXIF/Metadata)، با نام تصادفی و فرمت امن WebP ذخیره می‌شود.</small>
                         <small class="help profile-client-warn" id="profile-avatar-client-msg" hidden></small>
                     </div>
-                    {% if request.user.avatar %}
+                    {% if request.user.avatar or request.user.pending_avatar %}
                         <label class="profile-remove-row">
                             {{ form.remove_avatar }}
                             <span>{{ form.remove_avatar.label }}</span>
@@ -230,8 +237,8 @@
                             <div class="profile-entry-name">{{ comp.entry.title }}</div>
                             <div class="profile-mini-pills">
                                 <span class="profile-mini-pill">آرا: <strong>{{ comp.entry.vote_count|fa_digits }}</strong></span>
-                                <span class="profile-mini-pill">رتبه: <strong>{% if comp.rank %}#{{ comp.rank|fa_digits }} از {{ comp.total_entries|fa_digits }}{% else %}مخفی{% endif %}</strong></span>
-                                <span class="profile-mini-pill">{% if comp.entry.is_visible %}در حال نمایش{% else %}عدم نمایش{% endif %}</span>
+                                <span class="profile-mini-pill">رتبه: <strong>{% if comp.rank %}#{{ comp.rank|fa_digits }} از {{ comp.total_entries|fa_digits }}{% elif comp.entry.moderation_status == 'pending' %}در انتظار تأیید{% else %}مخفی{% endif %}</strong></span>
+                                <span class="profile-mini-pill">{% if comp.entry.moderation_status == 'pending' %}در انتظار تأیید ادمین{% elif comp.entry.moderation_status == 'rejected' %}تأیید نشد{% elif comp.entry.is_visible %}در حال نمایش{% else %}عدم نمایش{% endif %}</span>
                             </div>
                         </div>
                     </div>

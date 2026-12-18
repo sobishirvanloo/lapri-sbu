@@ -1,0 +1,81 @@
+.photo-editor {
+  box-sizing: border-box;
+  width: min(94vw, 520px);
+  max-width: 520px;
+  max-height: 94dvh;
+  margin: auto;
+  padding: 0;
+  border: 1px solid #3b82a1;
+  border-radius: 18px;
+  background: #081a31;
+  color: #f8fafc;
+  font-family: inherit;
+  box-shadow: 0 24px 60px #000b;
+}
+.photo-editor::backdrop { background: #000a; }
+.photo-editor *, .photo-editor *::before { box-sizing: border-box; }
+.photo-editor-body { padding: 18px; overflow: auto; max-height: 94dvh; }
+.photo-editor h2 { margin: 0 0 6px; font-size: 1.2rem; color: #fff; }
+.photo-editor p { margin: 0 0 14px; font-size: .85rem; color: #d1dce8; line-height: 1.7; }
+.photo-editor-frame {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  max-height: 42dvh;
+  margin-bottom: 14px;
+}
+.photo-editor-frame::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: min(100%, 360px);
+  margin: auto;
+  border: 2px dashed #fff9;
+  border-radius: 3px;
+  pointer-events: none;
+}
+.photo-editor canvas {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  max-height: 42dvh;
+  height: auto;
+  object-fit: contain;
+  background: #000;
+  cursor: grab;
+  touch-action: none;
+}
+.photo-editor canvas:active { cursor: grabbing; }
+.photo-editor-controls { display: grid; gap: 12px; }
+.photo-editor-controls label { display: grid; gap: 5px; font-size: .85rem; }
+.photo-editor select, .photo-editor input[type="range"] { width: 100%; }
+.photo-editor select {
+  min-height: 40px;
+  border: 1px solid #548eae;
+  border-radius: 8px;
+  padding: 5px 10px;
+  background: #122e4a;
+  color: #fff;
+  font: inherit;
+}
+.photo-editor-actions, .photo-editor-footer { display: flex; flex-wrap: wrap; gap: 8px; }
+.photo-editor button {
+  min-height: 42px;
+  flex: 1 1 auto;
+  padding: 7px 12px;
+  border: 1px solid #548eae;
+  border-radius: 9px;
+  background: #163a5a;
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+.photo-editor button:hover, .photo-editor button:focus-visible { background: #235b83; }
+.photo-editor [data-edit="apply"] { background: #087f63; border-color: #24bf99; }
+.photo-editor [data-edit="apply"]:hover { background: #0c9a76; }
+.photo-editor .photo-editor-error { color: #ff9c9c; margin: 10px 0; }
+.photo-editor-footer { margin-top: 16px; }
+@media (max-width: 400px) {
+  .photo-editor-body { padding: 12px; }
+  .photo-editor button { font-size: .8rem; padding-inline: 6px; }
+}

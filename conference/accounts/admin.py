@@ -6,16 +6,18 @@ from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import Q
-from django.http import HttpResponseBadRequest, HttpResponseRedirect
+from django.http import FileResponse, Http404, HttpResponseBadRequest, HttpResponseRedirect
 from django.shortcuts import get_object_or_404
 from django.template.response import TemplateResponse
-from django.urls import path
+from django.urls import path, reverse
+from django.utils.html import format_html
 from django.utils.decorators import method_decorator
 from django.views.decorators.http import require_http_methods
 
 from accounts.emails import send_password_setup_email
 from accounts.forms import AccountAdminPasswordForm
-from accounts.models import User
+from accounts.models import AvatarReview, User
+from accounts.photo_moderation import approve_avatar, reject_avatar
 from admin_sites import creator_admin_site, reviewer_admin_site, student_admin_site
 from audit.admin_mixins import AuditAdminMixin, CsvExportMixin
 from audit.models import AuditLog
@@ -474,3 +476,68 @@ class CreatorSiteUserAdmin(BaseSiteUserAdmin):
         return request.user.is_superuser and super().has_delete_permission(
             request, obj
         )
+
+
+@admin.register(AvatarReview, site=creator_admin_site)
+class AvatarReviewAdmin(admin.ModelAdmin):
+    """A content-only queue: creator admins cannot edit the user account."""
+    list_display = ('username', 'display_name', 'role', 'email', 'phone', 'institution', 'photo_preview')
+    readonly_fields = ('username', 'display_name', 'role', 'email', 'phone', 'institution', 'photo_preview')
+    fields = readonly_fields
+    search_fields = ('username', 'first_name', 'last_name', 'email', 'phone')
+    actions = ('approve_selected', 'reject_selected')
+
+    def has_module_permission(self, request):
+        return creator_admin_site.has_permission(request)
+
+    def has_view_permission(self, request, obj=None):
+        return creator_admin_site.has_permission(request)
+
+    def has_change_permission(self, request, obj=None):
+        return creator_admin_site.has_permission(request)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).exclude(pending_avatar='')
+
+    def get_urls(self):
+        return [path('preview/<int:user_id>/', self.admin_site.admin_view(self.preview),
+                     name='accounts_avatarreview_preview')] + super().get_urls()
+
+    @admin.display(description='عکس در انتظار تأیید')
+    def photo_preview(self, obj):
+        url = reverse('creator_admin:accounts_avatarreview_preview', args=[obj.pk])
+        return format_html('<a href="{}" target="_blank" rel="noopener"><img src="{}" width="100" height="100" style="object-fit:cover" alt="پیش‌نمایش عکس"></a>', url, url)
+
+    def preview(self, request, user_id):
+        if not self.has_view_permission(request):
+            raise PermissionDenied
+        user = get_object_or_404(self.get_queryset(request), pk=user_id)
+        try:
+            stream = user.pending_avatar.open('rb')
+        except (OSError, ValueError) as exc:
+            raise Http404 from exc
+        response = FileResponse(stream, content_type='image/webp')
+        response['X-Content-Type-Options'] = 'nosniff'
+        response['Content-Security-Policy'] = "default-src 'none'; sandbox"
+        response['Cache-Control'] = 'private, no-store'
+        return response
+
+    @admin.action(description='تأیید و انتشار تصاویر انتخاب‌شده')
+    def approve_selected(self, request, queryset):
+        count = sum(approve_avatar(pk) for pk in list(queryset.values_list('pk', flat=True)))
+        log_event(event=AuditLog.Event.ADMIN_CHANGE, area='creator', user=request.user, request=request,
+                  object_repr='تأیید تصاویر پروفایل', details={'count': count})
+        self.message_user(request, f'{count} تصویر تأیید شد.', messages.SUCCESS)
+
+    @admin.action(description='رد تصاویر انتخاب‌شده')
+    def reject_selected(self, request, queryset):
+        count = sum(reject_avatar(pk) for pk in list(queryset.values_list('pk', flat=True)))
+        log_event(event=AuditLog.Event.ADMIN_CHANGE, area='creator', user=request.user, request=request,
+                  object_repr='رد تصاویر پروفایل', details={'count': count})
+        self.message_user(request, f'{count} تصویر رد شد.', messages.SUCCESS)

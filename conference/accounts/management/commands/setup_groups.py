@@ -26,6 +26,7 @@ CREATOR_ADMIN_PERMISSIONS = [
     ('content', 'yaldaentry', ('change', 'view')),
     ('content', 'yaldafield', ('add', 'change', 'delete', 'view')),
     ('content', 'textgroup', ('add', 'change', 'delete', 'view')),
+    ('content', 'sitepopup', ('add', 'change', 'delete', 'view')),
     ("content", "sitesettings", ("change", "view")),
     ("content", "chatwidgetsettings", ("change", "view")),
     ("content", "programblock", ("change", "view")),

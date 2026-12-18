@@ -3,6 +3,8 @@
 {% block nav %}
     <a class="nav-link{% if request.resolver_match.url_name == 'dashboard' %} active{% endif %}" href="{% url 'professor:dashboard' %}">پنل اساتید</a>
     <a class="nav-link" href="{% url 'accounts:profile' %}">پروفایل کاربری</a>
+    <a class="nav-link{% if request.resolver_match.url_name == 'lunch' %} active{% endif %}" {% if request.resolver_match.url_name == 'lunch' %}aria-current="page"{% endif %} href="{% url 'professor:lunch' %}">رزرو غذا</a>
+    <a class="nav-link" href="{% url 'professor:dorm' %}">رزرو خوابگاه</a>
     <a class="nav-link" href="{% url 'professor:password_change' %}">تغییر رمز</a>
     <form method="post" action="{% url 'professor:logout' %}" class="inline-form">
         {% csrf_token %}

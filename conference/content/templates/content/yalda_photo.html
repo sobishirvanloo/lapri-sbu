@@ -79,7 +79,11 @@
           {% with entry=section.mine %}
           <div class="space-y-4 mt-5">
             <h4 class="font-bold">{{ section.words.mine }} {{ entry.title }}</h4>
-            {% if entry.is_visible %}
+            {% if entry.moderation_status == 'pending' %}
+            <p role="status" class="text-amber-300 font-bold">در انتظار تأیید ادمین — عکس هنوز در گالری منتشر نشده است.</p>
+            {% elif entry.moderation_status == 'rejected' %}
+            <p role="status" class="text-red-300 font-bold">عکس شما تأیید نشد و در گالری منتشر نشده است. می‌توانید آن را حذف و عکس دیگری ارسال کنید.</p>
+            {% elif entry.is_visible %}
             <button type="button" data-zoom class="w-full cursor-zoom-in">
               <img class="w-full max-h-80 object-contain rounded-2xl" src="{% url 'content:yalda_image' entry.pk %}" alt="{{ entry.title }}">
             </button>

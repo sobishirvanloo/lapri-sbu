@@ -11,6 +11,8 @@ from django.utils.html import format_html
 
 from admin_sites import creator_admin_site, student_admin_site
 from audit.admin_mixins import AuditAdminMixin, CsvExportMixin
+from audit.models import AuditLog
+from audit.utils import log_event
 from content.models import (
     ChatWidgetSettings,
     DayProgramItem,
@@ -19,6 +21,7 @@ from content.models import (
     ProgramBlock,
     SiteFile,
     SiteSettings,
+    SitePopup,
     TextGroup,
     Topic,
     YaldaEntry,
@@ -29,6 +32,23 @@ from content.models import (
 )
 from content.yalda_copy import ALL_COPY, AREA_CHOICES, REQUIRED_COPY
 from content.yalda_models import FORM_SECTIONS
+
+
+@admin.register(SitePopup, site=creator_admin_site)
+class SitePopupAdmin(AuditAdminMixin, admin.ModelAdmin):
+    """Content administrators and the superadmin own the announcement channel."""
+    list_display = ('title', 'is_active', 'audience', 'priority', 'starts_at', 'ends_at', 'updated_at')
+    list_filter = ('is_active', 'audience')
+    search_fields = ('title', 'body')
+    list_editable = ('is_active',)
+    readonly_fields = ('created_at', 'updated_at')
+    fieldsets = (
+        ('متن و تصویر', {'fields': ('title', 'eyebrow', 'body', 'image', 'image_alt')}),
+        ('دکمه‌ها', {'fields': ('button_label', 'button_url', 'dismiss_label')}),
+        ('زمان‌بندی و مخاطبان', {'fields': ('is_active', 'audience', 'starts_at', 'ends_at', 'priority')}),
+        ('طراحی پاپ‌آپ', {'fields': ('width', 'background_color', 'text_color', 'accent_color', 'blur_pixels')}),
+        ('تاریخچه', {'fields': ('created_at', 'updated_at'), 'classes': ('collapse',)}),
+    )
 
 
 @admin.register(ProgramBlock, site=creator_admin_site)
@@ -63,11 +83,22 @@ class DayProgramItemAdmin(AuditAdminMixin, CsvExportMixin, admin.ModelAdmin):
 
 @admin.register(YaldaEntry, site=creator_admin_site)
 class YaldaEntryAdmin(AuditAdminMixin, CsvExportMixin, admin.ModelAdmin):
-    list_display = ('title', 'section', 'created_at', 'is_visible')
-    list_filter = ('section', 'is_visible')
-    readonly_fields = ('title', 'section', 'organization', 'description', 'preview')
-    fields = (*readonly_fields, 'is_visible')
-    actions = ('export_csv', 'export_pdf')
+    list_display = ('photo_thumbnail', 'title', 'uploader_contact', 'section', 'created_at', 'moderation_status', 'is_visible')
+    list_filter = ('moderation_status', 'section', 'is_visible')
+    readonly_fields = ('title', 'section', 'organization', 'description', 'uploader_contact', 'preview')
+    fields = (*readonly_fields, 'moderation_status', 'is_visible')
+    search_fields = ('title', 'user__username', 'user__email', 'user__phone')
+
+    @admin.display(description='اطلاعات ارسال‌کننده')
+    def uploader_contact(self, obj):
+        user = obj.user
+        return format_html('نام: {} {} | نام کاربری: {} | ایمیل: {} | تلفن: {} | مؤسسه: {}',
+                           user.first_name, user.last_name, user.username,
+                           user.email or '—', user.phone or '—', user.institution or '—')
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).select_related('user')
+    actions = ('approve_photos', 'reject_photos', 'export_csv', 'export_pdf')
     csv_filename = 'yalda-entries.csv'
     pdf_title = 'آثار ارسالی یلدای کوانتومی'
 
@@ -80,13 +111,33 @@ class YaldaEntryAdmin(AuditAdminMixin, CsvExportMixin, admin.ModelAdmin):
             ('نام نمایشی', 'display_name'),
             ('سازمان یا رشته', 'organization'),
             ('توضیح', 'description'),
-            ('نمایش در گالری', lambda o: 'بله' if o.is_visible else 'خیر'),
+            ('نمایش در گالری', lambda o: 'بله' if o.is_visible and o.moderation_status == YaldaEntry.Moderation.APPROVED else 'خیر'),
+            ('وضعیت بررسی', 'get_moderation_status_display'),
             ('زمان ارسال', lambda o: jdate(o.created_at, '%Y/%m/%d')),
         ]
         if request.user.is_superuser:
             base.insert(0, ('نام کاربری', lambda o: o.user.username))
             base.append(('پاسخ‌های سفارشی', 'answer_summary'))
         return tuple(base)
+
+    @admin.display(description='عکس')
+    def photo_thumbnail(self, obj):
+        change_url = reverse('creator_admin:content_yaldaentry_change', args=[obj.pk])
+        return format_html('<a href="{}"><img src="{}" width="86" height="86" style="object-fit:cover" alt="پیش‌نمایش اثر"></a>', change_url, obj.image.url)
+
+    @admin.action(description='تأیید و انتشار عکس‌های انتخاب‌شده')
+    def approve_photos(self, request, queryset):
+        count = queryset.update(moderation_status=YaldaEntry.Moderation.APPROVED)
+        log_event(event=AuditLog.Event.ADMIN_CHANGE, area='creator', user=request.user, request=request,
+                  object_repr='تأیید آثار عکاسی', details={'count': count})
+        self.message_user(request, f'{count} عکس تأیید شد.', messages.SUCCESS)
+
+    @admin.action(description='رد عکس‌های انتخاب‌شده')
+    def reject_photos(self, request, queryset):
+        count = queryset.update(moderation_status=YaldaEntry.Moderation.REJECTED)
+        log_event(event=AuditLog.Event.ADMIN_CHANGE, area='creator', user=request.user, request=request,
+                  object_repr='رد آثار عکاسی', details={'count': count})
+        self.message_user(request, f'{count} عکس رد شد.', messages.SUCCESS)
 
     @admin.display(description='تصویر')
     def preview(self, obj):

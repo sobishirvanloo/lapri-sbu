@@ -136,6 +136,12 @@ class HeaderProfileAvatarSecurityTests(TestCase):
             ok_resp = self.client.post("/profile/", {"avatar_file": good}, follow=True)
         self.assertEqual(ok_resp.status_code, 200)
         student.refresh_from_db()
+        self.assertFalse(student.avatar)
+        self.assertTrue(student.pending_avatar.name.startswith("avatars/"))
+        from accounts.photo_moderation import approve_avatar
+        with self.captureOnCommitCallbacks(execute=True):
+            approve_avatar(student.pk)
+        student.refresh_from_db()
         self.assertTrue(student.avatar.name.startswith("avatars/"))
         self.assertTrue(student.avatar.name.endswith(".webp"))
         saved_path = self.media_root / student.avatar.name
@@ -274,6 +280,8 @@ class HeaderProfileAvatarSecurityTests(TestCase):
             self.client.force_login(user)
             with self.captureOnCommitCallbacks(execute=True):
                 self.client.post("/profile/", {"avatar_file": _make_image("PNG", size=(96, 96))})
+                from accounts.photo_moderation import approve_avatar
+                approve_avatar(user.pk)
             user.refresh_from_db()
             OptoMazeScore.objects.create(user=user, total_score=score_val, max_level=3, best_time_ms=1000 * idx)
             players.append(user)

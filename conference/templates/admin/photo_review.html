@@ -1,0 +1,38 @@
+{% extends 'admin/base_site.html' %}
+{% load fa %}
+{% block content %}
+<div id="content-main" dir="rtl">
+  <h1>بررسی تصاویر پیش از انتشار</h1>
+  <p>تصاویر تازه تا زمان تأیید مدیر محتوا برای دیگر کاربران نمایش داده نمی‌شوند.</p>
+  <div style="display:flex;flex-wrap:wrap;gap:18px;margin-top:24px">
+    <section class="module" style="flex:1 1 250px;padding:18px">
+      <h2>تصاویر پروفایل</h2>
+      <p>{{ avatar_pending_count|fa_digits }} تصویر در انتظار تأیید ادمین</p>
+      <a class="button" href="{% url 'creator_admin:accounts_avatarreview_changelist' %}">بررسی تصاویر پروفایل</a>
+    </section>
+    <section class="module" style="flex:1 1 250px;padding:18px">
+      <h2>مسابقات عکاسی</h2>
+      <p>{{ contest_pending_count|fa_digits }} عکس در انتظار تأیید ادمین</p>
+      <a class="button" href="{% url 'creator_admin:content_yaldaentry_changelist' %}?moderation_status__exact=pending">بررسی عکس‌های مسابقه</a>
+    </section>
+  </div>
+  <section class="module" style="padding:18px;margin-top:20px">
+    <h2>اعلان‌های عکس‌های تازه</h2>
+    <p>هر ارسال تازه جداگانه ثبت می‌شود؛ اطلاعات تماس فقط برای مدیران محتوا نمایش داده می‌شود.</p>
+    <div style="overflow-x:auto">
+      <table style="width:100%"><thead><tr><th>زمان</th><th>نوع</th><th>نام و نام کاربری</th><th>راه تماس</th><th>مؤسسه</th><th>بررسی</th></tr></thead><tbody>
+      {% for notice in notices %}
+        <tr{% if not notice.read_at %} style="background:#e5f4ff"{% endif %}>
+          <td>{{ notice.created_at|date:'Y/m/d H:i' }}</td>
+          <td>{{ notice.get_kind_display }}</td>
+          <td>{% if notice.uploader %}{{ notice.uploader.get_full_name|default:'—' }} ({{ notice.uploader.username }}){% else %}حساب حذف‌شده{% endif %}</td>
+          <td>{% if notice.uploader %}ایمیل: {{ notice.uploader.email|default:'—' }}<br>تلفن: {{ notice.uploader.phone|default:'—' }}{% else %}—{% endif %}</td>
+          <td>{% if notice.uploader %}{{ notice.uploader.institution|default:'—' }}{% else %}—{% endif %}</td>
+          <td><form method="post" action="{% url 'creator_admin:photo_notification_read' notice.pk %}">{% csrf_token %}<button type="submit">مشاهده صف و علامت‌گذاری خوانده‌شده</button></form></td>
+        </tr>
+      {% empty %}<tr><td colspan="6">هنوز عکسی دریافت نشده است.</td></tr>{% endfor %}
+      </tbody></table>
+    </div>
+  </section>
+</div>
+{% endblock %}

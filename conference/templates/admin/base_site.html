@@ -1,5 +1,5 @@
 {% extends "admin/base.html" %}
-{% load i18n %}
+{% load i18n static %}
 
 {% block title %}{% if subtitle %}{{ subtitle }} | {% endif %}{{ title }} | {{ site_title|default:_('مدیریت') }}{% endblock %}
 
@@ -8,6 +8,15 @@
 {% if has_permission %}<a href="{% url 'content:home' %}">بازگشت به صفحه اصلی</a>{% endif %}
 {% if request.resolver_match.namespace == 'reviewer_admin' and has_permission %}
     <a href="{% url 'reviewer_admin:professor_access' %}">دسترسی داوری اساتید</a>
+{% endif %}
+{% if request.resolver_match.namespace == 'student_admin' and has_permission %}
+    <a href="{% url 'student_admin:competitions' %}">شرکت‌کنندگان مسابقات (CSV/PDF)</a>
+{% endif %}
+{% if request.resolver_match.namespace == 'creator_admin' and has_permission %}
+    <a href="{% url 'creator_admin:content_sitepopup_changelist' %}">اعلان‌های پاپ‌آپ سایت</a>
+    <a href="{% url 'creator_admin:photo_review' %}" id="photo-notification-link" data-feed="{% url 'creator_admin:photo_notification_feed' %}">بررسی تصاویر <span id="photo-notification-count" aria-live="polite"></span></a>
+    <script defer src="{% static 'js/photo_review_alerts.js' %}"></script>
+    <a href="{% url 'creator_admin:opto_maze_reset' %}">بازنشانی امتیاز بازی</a>
 {% endif %}
 {% if user.is_superuser %}
     <div style="margin-top:6px;font-size:13px;font-weight:normal;opacity:.9">

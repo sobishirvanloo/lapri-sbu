@@ -1,0 +1,28 @@
+/* Shared RTL meal estimator in student and professor portals. */
+.meal-panel { max-width: 940px; margin-inline: auto; }
+.meal-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
+.meal-heading .page-title { margin: 0; }
+.meal-eyebrow { color: #98d8f6; font-weight: 700; margin: 0 0 5px; }
+.meal-tag { border: 1px solid #806323; color: #ffe393; padding: 5px 12px; border-radius: 999px; }
+.meal-table-wrap { overflow-x: auto; margin-block: 22px 12px; border: 1px solid #386489; border-radius: 14px; }
+.meal-table { border-collapse: collapse; width: 100%; min-width: 525px; text-align: right; }
+.meal-table th, .meal-table td { border-bottom: 1px solid #16456e; padding: 14px 16px; }
+.meal-table thead { background: #003566; color: #fff; }
+.meal-table tbody tr:last-child > * { border-bottom: 0; }
+.meal-table tbody tr:nth-child(even) { background: #00142b; }
+.meal-table th:first-child { width: 40%; }
+.meal-table label { display: flex; align-items: center; gap: 8px; cursor: pointer; min-height: 44px; }
+.meal-table input { width: 21px; height: 21px; flex: none; cursor: pointer; }
+.meal-total { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px; padding: 17px 20px; border-radius: 12px; background: #073938; border: 1px solid #2c846c; color: #f0fff9; }
+.meal-total strong { font-size: clamp(20px, 3vw, 27px); color: #96f2cf; }
+.meal-instruction { margin-top: 18px; padding: 15px 18px; line-height: 1.9; border: 1px solid; border-radius: 12px; font-size: 16px; }
+.meal-warning { background: #42320f; color: #ffe4a0; border-color: #b88924; }
+.meal-important { background: #103a52; color: #e0f6ff; border-color: #37a3cf; font-size: 17px; }
+.meal-payment { font-size: 17px; line-height: 1.9; }
+.meal-payment a { color: #ffe166; font-weight: 700; direction: ltr; display: inline-block; }
+.meal-disclaimer { font-size: 13px; }
+@media (max-width: 600px) {
+  .meal-table { min-width: 440px; font-size: 13px; }
+  .meal-table th, .meal-table td { padding: 10px 8px; }
+  .meal-panel { padding: 14px; }
+}

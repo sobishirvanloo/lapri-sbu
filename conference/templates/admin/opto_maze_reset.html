@@ -1,0 +1,35 @@
+{% extends 'admin/base_site.html' %}
+{% load fa %}
+{% block content %}
+<div id="content-main" dir="rtl" style="max-width:900px">
+  <h1>بازنشانی امتیاز هزارتوی اپتوژنتیک</h1>
+  <p>بازنشانی فقط برای بازیکن انتخاب‌شده انجام می‌شود: تمام امتیازها، رکورد مراحل، نشان‌ها، تاریخچهٔ تلاش‌های رسمی و تمرینی و نشست‌های بازی پاک می‌شوند. دو فرصت ثبت امتیاز رسمی هر مرحله دوباره از ابتدا در دسترس خواهد بود. حساب کاربری، مشخصات فردی، عکس‌ها و ثبت‌نام مسابقه حفظ می‌شوند.</p>
+  <form method="get" style="display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:22px 0">
+    <label for="player-search">جست‌وجوی بازیکن (نام یا نام کاربری)
+      <input id="player-search" name="q" type="search" value="{{ query }}" maxlength="60" style="display:block;min-width:240px;max-width:100%">
+    </label>
+    <button type="submit" class="button">جست‌وجو</button>
+  </form>
+  {% if query %}
+    <div class="module" style="padding:14px;margin-bottom:20px">
+      <h2>نتایج جست‌وجو (حداکثر ۳۰ نفر)</h2>
+      {% for person in users %}
+        <p><a href="{% url 'creator_admin:opto_maze_reset' %}?user_id={{ person.pk }}">{{ person.display_name }} — <bdi>{{ person.username }}</bdi></a></p>
+      {% empty %}<p>بازیکنی یافت نشد.</p>{% endfor %}
+    </div>
+  {% endif %}
+  {% if selected %}
+    <div class="module" style="padding:18px;border:2px solid var(--error-fg, #ba2121)">
+      <h2>بازیکن انتخاب‌شده: {{ selected.display_name }} (<bdi>{{ selected.username }}</bdi>)</h2>
+      <p>شناسه: {{ selected.pk|fa_digits }} · امتیاز فعلی: {{ score.total_score|default:0|fa_digits }} · مرحلهٔ ثبت‌شده: {{ score.max_level|default:0|fa_digits }}</p>
+      <p>تلاش رسمی: {{ official_count|fa_digits }} · مجموع تلاش‌ها: {{ attempt_count|fa_digits }} · نشست‌های بازی: {{ session_count|fa_digits }}</p>
+      <form method="post" action="{% url 'creator_admin:opto_maze_reset' %}">
+        {% csrf_token %}
+        <input type="hidden" name="user_id" value="{{ selected.pk }}">
+        <label style="display:block;margin:16px 0"><input type="checkbox" name="confirm" value="1" required> مطمئن هستم که فقط پیشرفت بازی این بازیکن از ابتدا بازنشانی شود.</label>
+        <button type="submit" class="button" style="background:#ba2121;color:#fff">بازنشانی امتیاز و فرصت‌های بازی این بازیکن</button>
+      </form>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}
