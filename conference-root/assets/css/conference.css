@@ -31,6 +31,7 @@ nav > a, header summary, .gold { white-space:nowrap; flex-shrink:0; }
 .gold:hover { background:var(--gold); color:var(--ink); }
 .gold::after { color:inherit; }
 header details { position:relative; }
+.navigation .mobile-back { display:none; }
 .dropdown { position:absolute; inset-inline-end:0; top:calc(100% + 6px); width:min(340px,94vw); max-height:calc(100dvh - var(--bar) - 16px); overflow:auto; overscroll-behavior:contain; padding:12px; background:var(--navy); box-shadow:0 16px 44px #0007; border:1px solid var(--line); border-radius:14px; }
 .dropdown a,.dropdown button,.dropdown strong,.dropdown > small { display:flex; align-items:center; gap:10px; width:100%; padding:4px 12px; border-radius:8px; text-align:start; }
 .dropdown strong { font-size:13px; background:var(--ink); }
@@ -226,6 +227,19 @@ article { flex:0 0 calc((100% - 36px)/3); min-width:0; scroll-snap-align:start; 
     article { flex-basis:72%; }
 }
 @media (max-width:700px) {
+    /* On phones the portals/details dropdown sits mid-bar and would overflow
+       sideways; dock it below the sticky header across the viewport instead. */
+    #portals .dropdown {
+        position:fixed;
+        top:calc(var(--bar) + 8px);
+        left:8px;
+        right:8px;
+        width:auto;
+        max-width:460px;
+        margin-inline:auto;
+        max-height:calc(100dvh - var(--bar) - 24px);
+        z-index:30;
+    }
     .days { grid-template-columns:1fr; }
     .split { display:block; }
     .intro > :last-child { border:none; padding:12px 0 0; }
@@ -246,4 +260,6 @@ article { flex:0 0 calc((100% - 36px)/3); min-width:0; scroll-snap-align:start; 
     .header-username { max-width:62px; font-size:11px; }
     .header-user-chip { padding:3px 6px; gap:4px; min-height:34px; }
     .nav-logout, .nav-back { padding:4px 7px; font-size:11.5px; min-height:34px; }
+    .bar > .nav-back { display:none; }
+    .navigation .mobile-back { display:flex; font-size:12px; }
 }

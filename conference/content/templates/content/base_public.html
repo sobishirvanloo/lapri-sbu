@@ -7,7 +7,7 @@
     <meta name="theme-color" content="#001d3d">
     <title>{% block title %}{{ site_settings.site_title }}{% endblock %}</title>
     <link rel="icon" type="image/png" href="/assets/img/favicon.png">
-    <link rel="stylesheet" href="/assets/css/conference.css?v=14">
+    <link rel="stylesheet" href="/assets/css/conference.css?v=16">
     <script defer src="/assets/js/conference.js?v=4"></script>
     {% block extra_head %}{% endblock %}
 </head>
@@ -23,6 +23,8 @@
             <details class="navigation">
                 <summary><span class="wide">{{ site_copy.public_chrome.nav_more }}</span><span class="compact">{{ site_copy.public_chrome.nav_menu }}</span></summary>
                 <div class="dropdown">
+                    <a href="{% url 'content:home' %}">بازگشت به صفحه اصلی</a>
+                    <button type="button" class="mobile-back" onclick="if (window.history.length > 1) { window.history.back(); } else { window.location.href = '{% url "content:home" %}'; }">بازگشت به صفحه قبل</button>
                     <div class="compact mobile-program">{% include 'content/_menu.html' %}</div>
                     {% if site_copy.public_chrome.nav_dates %}<a href="{{ prefix }}#dates">{{ site_copy.public_chrome.nav_dates }}</a>{% endif %}
                     {% if people_pages and site_copy.public_chrome.nav_people %}<a href="{{ prefix }}#people">{{ site_copy.public_chrome.nav_people }}</a>{% endif %}
@@ -48,7 +50,7 @@
             </form>
         </div>
         {% endif %}
-        <button type="button" class="nav-back" onclick="if (window.history.length > 1) { window.history.back(); } else { window.location.href = '{% url "content:home" %}'; }" aria-label="بازگشت به صفحه قبل">→ بازگشت</button>
+        <button type="button" class="nav-back" onclick="if (window.history.length > 1) { window.history.back(); } else { window.location.href = '{% url "content:home" %}'; }" aria-label="بازگشت به صفحه قبل">بازگشت به صفحه قبل</button>
     </div>
 </header>
 {% block banner %}{% endblock %}

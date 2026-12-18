@@ -26,6 +26,29 @@ class LandingTests(TestCase):
         self.assertContains(page, 'class="nav-back"')
         self.assertNotContains(page, 'بازگشت به بالا')
 
+    def test_shared_headers_offer_home_and_back_without_arrow(self):
+        for path in ('/', '/contact/', '/student/login/', '/professor/login/'):
+            with self.subTest(path=path):
+                page = self.client.get(path)
+                self.assertContains(page, 'href="/">بازگشت به صفحه اصلی</a>')
+                self.assertContains(page, 'aria-label="بازگشت به صفحه قبل">بازگشت به صفحه قبل</button>')
+                self.assertNotContains(page, 'aria-label="بازگشت به صفحه قبل">→')
+
+        for role, path in (('student', '/student/'), ('professor', '/professor/')):
+            with self.subTest(role=role):
+                self.client.force_login(make_user('home_' + role, role))
+                page = self.client.get(path)
+                self.assertEqual(page.status_code, 200)
+                self.assertContains(page, 'href="/">بازگشت به صفحه اصلی</a>')
+                self.assertContains(page, 'aria-label="بازگشت به صفحه قبل">بازگشت به صفحه قبل</button>')
+                self.client.logout()
+
+    def test_admin_header_has_home_link(self):
+        admin = make_user('home_admin', 'superadmin', is_staff=True, is_superuser=True)
+        self.client.force_login(admin)
+        page = self.client.get('/student/admin/')
+        self.assertContains(page, 'href="/">بازگشت به صفحه اصلی</a>')
+
     def test_only_public_people_pages(self):
         person = Page.objects.create(title='گروه علمی', slug='committee', is_published=False, show_in_nav=True)
         self.assertNotContains(self.client.get('/'), '/p/committee/')

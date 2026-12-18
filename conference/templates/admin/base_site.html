@@ -5,6 +5,7 @@
 
 {% block branding %}
 <div id="site-name"><a href="{% url 'admin:index' %}">{{ site_header|default:_('مدیریت') }}</a></div>
+{% if has_permission %}<a href="{% url 'content:home' %}">بازگشت به صفحه اصلی</a>{% endif %}
 {% if request.resolver_match.namespace == 'reviewer_admin' and has_permission %}
     <a href="{% url 'reviewer_admin:professor_access' %}">دسترسی داوری اساتید</a>
 {% endif %}
