@@ -1,11 +1,9 @@
 """Super-admin-only verified schematic walkthroughs for Opto-Mouse Maze Pro."""
 import json
 import math
-import re
 from functools import lru_cache
 from pathlib import Path
 
-from django.conf import settings
 from django.core.exceptions import PermissionDenied
 from django.http import HttpResponseRedirect
 from django.template.response import TemplateResponse
@@ -304,10 +302,8 @@ STAGE_SOLUTIONS = {
 
 @lru_cache(maxsize=1)
 def _load_opto_levels():
-    js_path = Path(settings.BASE_DIR).parent / 'conference-root' / 'assets' / 'js' / 'opto_maze.js'
-    src = js_path.read_text(encoding='utf-8')
-    match = re.search(r'var LEVELS = (\[[\s\S]*?\n\]);', src)
-    return json.loads(match.group(1)) if match else []
+    levels_path = Path(__file__).resolve().with_name('opto_levels.json')
+    return json.loads(levels_path.read_text(encoding='utf-8'))
 
 
 def _refract_snell(dx, dy, nx, ny, n1, n2):
@@ -693,6 +689,7 @@ def superadmin_opto_solutions(request):
         'col_labels': [{'x': x * CELL_PX + CELL_PX / 2, 'label': str(x)} for x in range(COLS)],
         'row_labels': [{'y': y * CELL_PX + CELL_PX / 2 + 4, 'label': str(y)} for y in range(ROWS)],
     }
+    request.current_app = creator_admin_site.name
     response = TemplateResponse(request, 'admin/opto_maze_solutions.html', context)
     response['Cache-Control'] = 'no-store, private'
     return response

@@ -881,3 +881,16 @@ class HeaderProfileAvatarSecurityTests(TestCase):
         self.assertContains(r_admin, "/creator/admin/opto-maze-solutions/")
         r_game_su = self.client.get("/quantum-yalda/opto-mouse-maze/")
         self.assertContains(r_game_su, "/creator/admin/opto-maze-solutions/")
+
+        # Bundled opto_levels.json MUST match opto_maze.js LEVELS and work with DEBUG=False without conference-root
+        import re
+        from content.opto_solutions import _load_opto_levels
+
+        js_src = (Path(__file__).resolve().parents[2] / "conference-root" / "assets" / "js" / "opto_maze.js").read_text(encoding="utf-8")
+        js_levels = json.loads(re.search(r"var LEVELS = (\[[\s\S]*?\n\]);", js_src).group(1))
+        self.assertEqual(_load_opto_levels(), js_levels)
+
+        _load_opto_levels.cache_clear()
+        with override_settings(DEBUG=False, BASE_DIR=Path("/tmp/nonexistent-conference-dir")):
+            r_prod = self.client.get("/creator/admin/opto-maze-solutions/")
+            self.assertEqual(r_prod.status_code, 200)
