@@ -7,6 +7,7 @@ urlpatterns = [
     path('', yalda.landing, name='yalda'),
     path('opto-mouse-maze/', yalda.chess, name='yalda_chess'),
     path('opto-mouse-maze/start/', yalda.chess_start, name='yalda_chess_start'),
+    path('opto-mouse-maze/pause/', yalda.chess_pause, name='yalda_chess_pause'),
     path('opto-mouse-maze/score/', yalda.chess_score, name='yalda_chess_score'),
     path('opto-mouse-maze/leaderboard/', yalda.chess_leaderboard, name='yalda_chess_leaderboard'),
     path('opto-mouse-maze/replay/<int:level>/', yalda.chess_replay, name='yalda_chess_replay'),

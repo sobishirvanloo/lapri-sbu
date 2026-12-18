@@ -80,6 +80,13 @@ class CreatorAdminSite(RoleAdminSite):
     site_title = "مدیریت محتوای سایت"
     index_title = "مدیریت محتوای سایت"
 
+    def get_urls(self):
+        from content.opto_solutions import superadmin_opto_solutions
+
+        return [
+            path("opto-maze-solutions/", superadmin_opto_solutions, name="opto_maze_solutions"),
+        ] + super().get_urls()
+
 
 reviewer_admin_site = ReviewerAdminSite(name="reviewer_admin")
 student_admin_site = StudentAdminSite(name="student_admin")

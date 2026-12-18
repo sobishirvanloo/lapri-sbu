@@ -22,7 +22,7 @@ class YaldaCopyTests(TestCase):
         self.assertContains(page, 'data-image-error="تصویر باید JPG، PNG یا WebP و حداکثر ۴ مگابایت باشد."', count=2)
         self.assertContains(self.client.get('/quantum-yalda/gallery/'), 'اثری برای نمایش وجود ندارد.')
         chess = self.client.get('/quantum-yalda/opto-mouse-maze/')
-        self.assertContains(chess, '╱╲ آینه چرخان')
+        self.assertNotContains(chess, '╱╲ آینه چرخان')
         self.assertContains(chess, 'data-mirror-label="تغییر زاویه آینه"')
 
     def test_banner_removal_and_editor_precedence(self):

@@ -1,6 +1,6 @@
 /* Opto-Mouse Maze Pro — Full-Width Studio White & Light Frosted Glass 3D Lab UI */
 #view-chess {
-    padding: 94px 0 60px !important;
+    padding: 60px 0 36px !important;
     border-bottom: 0 !important;
 }
 
@@ -9,7 +9,7 @@
     margin-inline: auto;
     display: flex;
     flex-direction: column;
-    gap: 18px;
+    gap: 8px;
 }
 
 .opto-topbar {
@@ -17,37 +17,37 @@
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 14px;
+    gap: 8px;
     background: #001d3d;
     border: 1px solid #16456e;
-    border-radius: 22px;
-    padding: 18px 22px;
+    border-radius: 16px;
+    padding: 8px 16px;
     box-shadow: 0 14px 36px rgba(0, 8, 20, 0.45);
 }
 
 .opto-topbar-badge {
     display: inline-flex;
     align-items: center;
-    padding: 4px 12px;
+    padding: 2px 9px;
     border-radius: 999px;
     background: rgba(16, 185, 129, 0.16);
     border: 1px solid rgba(16, 185, 129, 0.5);
     color: #10b981;
-    font-size: 11px;
+    font-size: 10px;
     font-weight: 800;
-    margin-bottom: 6px;
+    margin-bottom: 2px;
 }
 
 .opto-topbar h1 {
     margin: 0;
-    font-size: clamp(20px, 2.4vw, 30px);
+    font-size: clamp(16px, 1.8vw, 21px);
     font-weight: 800;
     color: #ffffff;
 }
 
 .opto-topbar p {
-    margin: 4px 0 0;
-    font-size: 13px;
+    margin: 1px 0 0;
+    font-size: 11px;
     color: #cbd5e1;
 }
 
@@ -70,15 +70,15 @@
     color: #ffffff;
 }
 
-/* Full-width Game Stage */
+/* Full-width Game Stage (compact desktop fit without scroll in non-fullframe) */
 .opto-stage {
     width: 100%;
     background: linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%);
     color: #0f172a;
-    border-radius: 26px;
+    border-radius: 22px;
     border: 2px solid #cbd5e1;
     box-shadow: 0 24px 64px rgba(0, 8, 20, 0.42);
-    padding: 18px;
+    padding: 11px 14px;
     font-family: 'Vazirmatn', sans-serif;
 }
 
@@ -99,10 +99,10 @@
 .opto-hud {
     display: flex;
     flex-wrap: wrap;
-    gap: 14px;
+    gap: 10px;
     align-items: center;
     justify-content: space-between;
-    margin-bottom: 14px;
+    margin-bottom: 8px;
 }
 
 .opto-hud-left {
@@ -110,7 +110,7 @@
     min-width: 0;
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 7px;
 }
 
 .opto-hud-title-row {
@@ -118,12 +118,12 @@
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 10px;
+    gap: 8px;
 }
 
 .opto-hud-title {
     margin: 0;
-    font-size: clamp(16px, 2vw, 22px);
+    font-size: clamp(15px, 1.7vw, 20px);
     font-weight: 800;
     color: #001d3d;
 }
@@ -131,33 +131,33 @@
 .opto-hud-actions {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px;
+    gap: 5px;
     align-items: center;
 }
 
 .opto-stats {
     display: flex;
     flex-wrap: wrap;
-    gap: 8px;
+    gap: 6px;
     align-items: center;
 }
 
 .opto-pill {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    padding: 7px 12px;
-    border-radius: 12px;
+    gap: 5px;
+    padding: 5px 10px;
+    border-radius: 10px;
     background: rgba(255, 255, 255, 0.94);
     border: 1px solid #cbd5e1;
-    font-size: 12px;
+    font-size: 11px;
     font-weight: 800;
     color: #0f172a;
 }
 
 .opto-pill strong {
     color: #0284c7;
-    font-size: 13.5px;
+    font-size: 12.5px;
 }
 
 #view-chess .opto-pill.is-warning {
@@ -253,14 +253,34 @@
     display: none;
 }
 
+#view-chess .opto-btn.opto-pause-btn {
+    background: #fef3c7;
+    border-color: #f59e0b;
+    color: #92400e;
+}
+#view-chess .opto-btn.opto-pause-btn.is-paused {
+    background: #b45309;
+    border-color: #f59e0b;
+    color: #ffffff;
+}
+#view-chess .opto-btn.opto-exit-btn {
+    background: #fee2e2;
+    border-color: #f87171;
+    color: #991b1b;
+}
+#view-chess .opto-btn.opto-exit-btn:hover {
+    background: #dc2626;
+    border-color: #ef4444;
+    color: #ffffff;
+}
 #view-chess .opto-level-hint {
-    margin-top: 10px;
-    padding: 8px 12px;
-    border-radius: 12px;
+    margin-top: 6px;
+    padding: 6px 11px;
+    border-radius: 10px;
     background: #f0f9ff;
     border: 1px solid #bae6fd;
     color: #0c4a6e;
-    font-size: 12px;
+    font-size: 11.5px;
     font-weight: 700;
 }
 
@@ -349,13 +369,13 @@ body.opto-fullframe-open #chatbot-launcher {
 
 .opto-live-cam {
     position: relative;
-    width: 244px;
-    height: 184px;
-    border-radius: 18px;
+    width: 146px;
+    height: 102px;
+    border-radius: 14px;
     overflow: hidden;
     background: #001d3d;
     border: 2px solid #38bdf8;
-    box-shadow: 0 12px 28px rgba(0, 29, 61, 0.28), 0 0 0 3px rgba(56, 189, 248, 0.22);
+    box-shadow: 0 10px 22px rgba(0, 29, 61, 0.28), 0 0 0 3px rgba(56, 189, 248, 0.22);
     transition: border-color 0.15s ease, box-shadow 0.15s ease;
     flex-shrink: 0;
 }
@@ -846,17 +866,17 @@ body.opto-fullframe-open #chatbot-launcher {
 }
 
 .opto-mouse-card {
-    width: 116px;
-    height: 184px;
-    border-radius: 18px;
+    width: 82px;
+    height: 102px;
+    border-radius: 14px;
     background: linear-gradient(180deg, #ffffff 0%, #e0f2fe 100%);
     border: 2px solid #38bdf8;
-    box-shadow: 0 10px 24px rgba(2, 132, 199, 0.16);
+    box-shadow: 0 8px 20px rgba(2, 132, 199, 0.16);
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: space-between;
-    padding: 10px 6px 8px;
+    padding: 5px 4px;
     overflow: hidden;
     flex-shrink: 0;
     transition: border-color 0.15s ease, box-shadow 0.15s ease;
@@ -883,8 +903,8 @@ body.opto-fullframe-open #chatbot-launcher {
 }
 
 .opto-mouse-mascot {
-    width: 96px;
-    height: 96px;
+    width: 48px;
+    height: 48px;
     object-fit: contain;
     animation: mouseFloatIdle 2.4s ease-in-out infinite;
     filter: drop-shadow(0 6px 8px rgba(0, 29, 61, 0.22));
@@ -917,12 +937,17 @@ body.opto-fullframe-open #chatbot-launcher {
 .opto-tools-dock {
     background: linear-gradient(180deg, #f8fafc 0%, #eff6ff 100%);
     border: 1.5px solid #bae6fd;
-    border-radius: 20px;
-    padding: 12px;
+    border-radius: 18px;
+    padding: 9px;
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 6px;
+    max-height: clamp(240px, calc(100dvh - 515px), 440px);
+    overflow-y: auto;
     box-shadow: 0 8px 24px rgba(2, 132, 199, 0.08);
+}
+#view-chess .opto-stage.is-fullframe .opto-tools-dock {
+    max-height: 100%;
 }
 
 .opto-tools-dock-head {
@@ -1078,17 +1103,30 @@ body.opto-fullframe-open #chatbot-launcher {
     padding: 7px 10px;
 }
 
-/* Large, Full-Frame 3D WebGL Viewport */
+/* Compact Desktop Single-Viewport 3D WebGL Viewport + Blur When Paused */
 .opto-canvas-wrap {
     position: relative;
     width: 100%;
-    height: clamp(500px, 68vh, 800px);
+    height: clamp(240px, calc(100dvh - 515px), 440px);
     background: #ffffff;
-    border-radius: 20px;
+    border-radius: 18px;
     border: 1px solid #cbd5e1;
     overflow: hidden;
     box-shadow: inset 0 0 32px rgba(15, 23, 42, 0.04);
     transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+#opto-maze-canvas.is-paused {
+    filter: blur(22px) brightness(0.75);
+    pointer-events: none;
+    transition: filter 0.18s ease;
+}
+.opto-pause-overlay {
+    z-index: 7;
+    background: rgba(0, 8, 20, 0.56);
+    backdrop-filter: blur(14px);
+}
+.opto-pause-card {
+    max-width: 440px;
 }
 
 #view-chess .opto-canvas-fs-btn {
@@ -1199,8 +1237,8 @@ body.opto-fullframe-open #chatbot-launcher {
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
-    margin-top: 12px;
+    gap: 8px;
+    margin-top: 8px;
 }
 
 .opto-quick-rules {
@@ -1230,9 +1268,9 @@ body.opto-fullframe-open #chatbot-launcher {
 
 .opto-dpad {
     display: grid;
-    grid-template-columns: repeat(3, 44px);
-    grid-template-rows: repeat(2, 44px);
-    gap: 5px;
+    grid-template-columns: repeat(3, 36px);
+    grid-template-rows: repeat(2, 32px);
+    gap: 4px;
     direction: ltr;
 }
 
@@ -1264,17 +1302,17 @@ body.opto-fullframe-open #chatbot-launcher {
 .opto-levels {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px;
-    margin-top: 12px;
+    gap: 5px;
+    margin-top: 6px;
 }
 
 #view-chess .opto-lvl-btn {
-    padding: 6px 12px;
-    border-radius: 10px;
+    padding: 4px 10px;
+    border-radius: 9px;
     border: 1px solid #cbd5e1;
     background: #ffffff;
     font-family: inherit;
-    font-size: 11.5px;
+    font-size: 11px;
     font-weight: 800;
     color: #334155;
     cursor: pointer;

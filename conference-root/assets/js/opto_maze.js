@@ -63,6 +63,12 @@
     var fullScreenBtn = document.getElementById("opto-fullscreen-btn");
     var canvasFsBtn = document.getElementById("opto-canvas-fullscreen");
     var fullFrameBtns = root.querySelectorAll("[data-fullframe-toggle]");
+    var pauseBtn = document.getElementById("opto-pause-btn");
+    var exitBtn = document.getElementById("opto-exit-btn");
+    var pauseOverlayEl = document.getElementById("opto-pause-overlay");
+    var resumeBtn = document.getElementById("opto-resume-btn");
+    var pauseRestartBtn = document.getElementById("opto-pause-restart-btn");
+    var pauseExitBtn = document.getElementById("opto-pause-exit-btn");
     var restartBtn = document.getElementById("opto-restart-btn");
     var soundBtn = document.getElementById("opto-sound-btn");
     var camResetBtn = document.getElementById("opto-cam-reset");
@@ -70,9 +76,11 @@
     var zoomOutBtn = document.getElementById("opto-zoom-out");
 
     var startUrl = root.dataset.startUrl || "";
+    var pauseUrl = root.dataset.pauseUrl || "";
     var scoreUrl = root.dataset.scoreUrl || "";
     var leaderboardUrl = root.dataset.leaderboardUrl || "";
     var replayUrlTpl = root.dataset.replayUrlTpl || "";
+    var exitUrl = root.dataset.exitUrl || "/quantum-yalda/#optical-chess-section";
     var wsPath = root.dataset.wsUrl || "/ws/opto-maze/";
     var wsConnected = false;
     var canSave = root.dataset.authenticated === "1";
@@ -213,7 +221,7 @@
     "id": 2,
     "mult": 1.2,
     "name": "ریتم فوتون‌ها",
-    "hint": "پالس‌های متناوب و مدیریت دمای فیبر نوری",
+    "hint": "پالس‌های متناوب و مدیریت دمای منبع لیزر",
     "map": [
       "################",
       "#S..#..........#",
@@ -875,6 +883,14 @@
         10: { parTime: 105, parPulses: 60 }
     };
 
+    function deepFreeze(obj) {
+        if (!obj || typeof obj !== "object") return obj;
+        Object.keys(obj).forEach(function (k) { deepFreeze(obj[k]); });
+        return Object.freeze(obj);
+    }
+    deepFreeze(LEVELS);
+    deepFreeze(LEVEL_PARS);
+
     function getInventoryTotal(lvl) {
         return Object.values(lvl.inventory || {}).reduce(function (a, b) { return a + (Number(b) || 0); }, 0);
     }
@@ -939,7 +955,8 @@
     var state = {
         levelIdx: 0,
         activeLvl: null,
-        maxUnlocked: Math.max(1, Math.min(LEVELS.length, (savedState.max_level || 0) + 1)),
+        maxUnlocked: Math.max(1, Math.min(LEVELS.length, Number(savedState.max_unlocked || ((savedState.max_level || 0) + 1)))),
+        paused: false,
         totalScore: savedState.total_score || 0,
         totalErrors: savedState.total_errors || 0,
         cleared: savedState.level_scores || {},
@@ -1340,27 +1357,38 @@
         tailSegments.push(seg);
     }
 
+    // Desktop Optogenetic Laser Diode Pump Source + Thermal Ring + Coherent 473nm Beam Link
     var postGroup = new THREE.Group();
     scene.add(postGroup);
-    var postBase = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 0.45, 16), rimMat);
-    postBase.position.y = 0.225;
+    var postBase = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.24, 0.42), rimMat);
+    postBase.position.y = 0.12;
     postBase.castShadow = true;
     postGroup.add(postBase);
-    var postTip = new THREE.Mesh(
-        new THREE.SphereGeometry(0.09, 14, 14),
-        new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x38bdf8, emissiveIntensity: 1.4 })
-    );
-    postTip.position.y = 0.48;
+    [-0.12, 0, 0.12].forEach(function (fz) {
+        var fin = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.04, 0.05), metalMat);
+        fin.position.set(0, 0.25, fz);
+        postGroup.add(fin);
+    });
+    var emitterHead = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 0.22, 14), metalMat);
+    emitterHead.rotation.z = -Math.PI / 2;
+    emitterHead.position.set(0.16, 0.34, 0);
+    postGroup.add(emitterHead);
+    var postTipMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x38bdf8, emissiveIntensity: 1.5 });
+    var postTip = new THREE.Mesh(new THREE.SphereGeometry(0.075, 14, 14), postTipMat);
+    postTip.position.set(0.24, 0.34, 0);
     postGroup.add(postTip);
 
-    var fiberMat = new THREE.MeshStandardMaterial({
+    var laserLinkMat = new THREE.MeshStandardMaterial({
         color: 0x38bdf8,
         emissive: 0x38bdf8,
-        emissiveIntensity: 1.1,
-        roughness: 0.2
+        emissiveIntensity: 1.25,
+        transparent: true,
+        opacity: 0.9,
+        roughness: 0.1
     });
-    var fiberMesh = null;
-    var currentFiberCurve = null;
+    var laserLinkMesh = null;
+    var laserLineStart = new THREE.Vector3();
+    var laserLineEnd = new THREE.Vector3();
 
     var pulseSpheres = [];
     var pulseGeo = new THREE.SphereGeometry(0.062, 12, 12);
@@ -2206,11 +2234,75 @@
         });
     }
 
+    function sendPauseAction(action) {
+        if (!pauseUrl || !state.runToken) return;
+        fetch(pauseUrl, {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json", "X-CSRFToken": getCsrfToken() },
+            body: JSON.stringify({ run_token: state.runToken, action: action })
+        }).catch(function () {});
+    }
+
+    function setPaused(on, skipApi) {
+        var next = !!on;
+        if (next && (!state.running || state.completed || state.replayMode)) next = false;
+        state.paused = next;
+        if (next) {
+            state.keys = {};
+            state.mouse.vx = 0;
+            state.mouse.vy = 0;
+            canvas.classList.add("is-paused");
+            if (pauseBtn) {
+                pauseBtn.classList.add("is-paused");
+                pauseBtn.textContent = "▶ ادامه";
+            }
+            if (pauseOverlayEl) pauseOverlayEl.removeAttribute("hidden");
+            setMouseTelemetry("بازی متوقف شد", false, null);
+            if (!skipApi) sendPauseAction("pause");
+        } else {
+            canvas.classList.remove("is-paused");
+            if (pauseBtn) {
+                pauseBtn.classList.remove("is-paused");
+                pauseBtn.textContent = "⏸ توقف";
+            }
+            if (pauseOverlayEl) pauseOverlayEl.setAttribute("hidden", "");
+            state.lastTs = performance.now();
+            if (!skipApi) sendPauseAction("resume");
+        }
+    }
+
+    function exitGame() {
+        setFullFrame(false);
+        if (document.fullscreenElement && document.exitFullscreen) {
+            try { Promise.resolve(document.exitFullscreen()).catch(function () {}); } catch (e) {}
+        }
+        window.location.assign(exitUrl);
+    }
+
+    if (pauseBtn) pauseBtn.addEventListener("click", function () { setPaused(!state.paused); });
+    if (resumeBtn) resumeBtn.addEventListener("click", function () { setPaused(false); });
+    if (pauseRestartBtn) pauseRestartBtn.addEventListener("click", function () {
+        setPaused(false, true);
+        loadLevel(state.levelIdx, true);
+    });
+    if (exitBtn) exitBtn.addEventListener("click", exitGame);
+    if (pauseExitBtn) pauseExitBtn.addEventListener("click", exitGame);
+
     function beginRun(lvl) {
         hideBriefing();
         hideOverlay();
+        setPaused(false, true);
         state.runToken = "";
         state.running = true;
+        state.replayFrames = [{
+            t: 0,
+            x: Number(state.mouse.x.toFixed(2)),
+            y: Number(state.mouse.y.toFixed(2)),
+            a: Number(state.mouse.angle.toFixed(2))
+        }];
+        state.replayOptics = [{ t: 0, placed: [] }];
+        state.replaySampleAcc = 0;
         if (!startUrl) return;
         fetch(startUrl, {
             method: "POST",
@@ -2223,6 +2315,7 @@
                 if (data && data.ok && data.run_token && LEVELS[state.levelIdx].id === lvl.id) {
                     state.runToken = data.run_token;
                     state.attemptsByLevel[String(lvl.id)] = data.official_used;
+                    if (data.max_unlocked) state.maxUnlocked = Math.max(state.maxUnlocked, Number(data.max_unlocked));
                     state.variantIndex = Number(data.variant_index || 0);
                     state.variantData = data.variant || {};
                     applyVariantToActiveLevel(state.activeLvl, state.variantData);
@@ -2231,6 +2324,8 @@
                         levelHintEl.textContent = "🔬 مرحله " + state.activeLvl.id + " (" + state.activeLvl.name + ") — " + state.activeLvl.hint + " | ضریب سختی ×" + state.activeLvl.mult.toFixed(1);
                     }
                     updateHud();
+                } else {
+                    loadLevel(Math.max(0, Math.min(LEVELS.length - 1, state.maxUnlocked - 1)), false);
                 }
             })
             .catch(function () {});
@@ -2243,6 +2338,7 @@
     }
 
     function loadLevel(idx, skipBriefing, opts) {
+        setPaused(false, true);
         state.levelIdx = idx;
         state.activeLvl = JSON.parse(JSON.stringify(LEVELS[idx]));
         var lvl = state.activeLvl;
@@ -2330,8 +2426,8 @@
             if (idx === state.levelIdx) btn.classList.add("active");
             if (lvlScore > 0) btn.classList.add("cleared");
             btn.disabled = (idx + 1) > state.maxUnlocked;
-            btn.textContent = lvlScore > 0 ? ("مرحله " + lvl.id + " (" + lvlScore + ")") : ("مرحله " + lvl.id);
-            btn.title = lvl.name + (lvlScore > 0 ? (" — بهترین امتیاز رسمی: " + lvlScore) : "");
+            btn.textContent = lvlScore > 0 ? ("✔ مرحله " + lvl.id + " (" + lvlScore + ")") : ("مرحله " + lvl.id);
+            btn.title = lvl.name + (lvlScore > 0 ? (" — تکمیل‌شده (بهترین امتیاز: " + lvlScore + " — برای تکرار کلیک کنید)") : "");
             btn.addEventListener("click", function () { loadLevel(idx, false); });
             levelBarEl.appendChild(btn);
         });
@@ -2343,6 +2439,7 @@
     var activeDragTool = null;
 
     function rotateActiveOptic(deltaDeg) {
+        if (state.paused) return;
         var stepDeg = typeof deltaDeg === "number" ? deltaDeg : 15;
         var target = null;
         if (state.hoverCell) {
@@ -2375,7 +2472,7 @@
 
         if (economyBadgeEl) {
             if (invTotal === 0) {
-                economyBadgeEl.textContent = "تست رفلکس و کنترل فیبر نوری";
+                economyBadgeEl.textContent = "تست رفلکس و مدیریت دمای منبع لیزر";
                 economyBadgeEl.className = "opto-economy-badge is-empty";
             } else {
                 economyBadgeEl.textContent = "درگ روی حفره M6 · گام ۱۵° · باقیمانده: " + (invTotal - usedCount) + " از " + invTotal;
@@ -2504,6 +2601,7 @@
             updateGhostPreview(activeDragTool);
         });
         canvasWrap.addEventListener("drop", function (ev) {
+            if (state.paused) return;
             var kind = activeDragTool || (ev.dataTransfer && ev.dataTransfer.getData("text/plain"));
             activeDragTool = null;
             if (!kind || !TOOL_NAMES[kind]) return;
@@ -2518,6 +2616,7 @@
     }
 
     function placeOpticAt(cx, cy, kind) {
+        if (state.paused) return false;
         var lvl = LEVELS[state.levelIdx];
         var maxCount = (lvl.inventory && lvl.inventory[kind]) || 0;
         if (countPlaced(kind) >= maxCount || !canPlaceCell(cx, cy)) return false;
@@ -2660,7 +2759,7 @@
     })();
 
     function firePulse(heatDelta) {
-        if (!state.running || state.overheatLock > 0) return;
+        if (!state.running || state.paused || state.overheatLock > 0) return;
         state.pulses += 1;
         state.pulseAnims.push({ t: 0 });
         var delta = typeof heatDelta === "number" ? heatDelta : (state.levelIdx >= 1 ? 13 : 9);
@@ -2670,13 +2769,15 @@
             state.overheats += 1;
             state.overheatLock = 1.5;
             state.keys = {};
+            state.mouse.vx = 0;
+            state.mouse.vy = 0;
             sfx.overheatTrip();
-            triggerOperatorReaction("alert", "داغ شدن فیبر نوری! (-۱۰۰)");
-            setMouseTelemetry("فیبر داغ شد! توقف ۱.۵s", false, "alert");
+            triggerOperatorReaction("alert", "داغ شدن منبع لیزر! (-۱۰۰)");
+            setMouseTelemetry("منبع لیزر داغ شد! توقف موش ۱.۵s", false, "alert");
             return;
         }
         triggerOperatorReaction("pulse");
-        setMouseTelemetry("دریافت پالس طلایی", true, "pulse");
+        setMouseTelemetry("دریافت پالس لیزری", true, "pulse");
         sfx.pulse();
     }
 
@@ -2735,13 +2836,25 @@
     window.addEventListener("keydown", function (e) {
         var tag = e.target && e.target.tagName;
         if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
-        if (e.code === "Escape" && root.classList.contains("is-fullframe")) {
-            setFullFrame(false);
-            if (document.fullscreenElement && document.exitFullscreen) {
-                try { Promise.resolve(document.exitFullscreen()).catch(function () {}); } catch (err) {}
+        if (e.code === "Escape") {
+            if (root.classList.contains("is-fullframe")) {
+                setFullFrame(false);
+                if (document.fullscreenElement && document.exitFullscreen) {
+                    try { Promise.resolve(document.exitFullscreen()).catch(function () {}); } catch (err) {}
+                }
+                return;
             }
+            if (state.running && !state.completed && !state.replayMode) {
+                setPaused(!state.paused);
+                return;
+            }
+        }
+        if ((e.code === "KeyP" || e.key === "ح") && state.running && !state.completed && !state.replayMode) {
+            e.preventDefault();
+            setPaused(!state.paused);
             return;
         }
+        if (state.paused) return;
         if (e.code === "KeyQ" || e.key === "ض" || e.key === "q" || e.key === "Q") {
             e.preventDefault();
             rotateActiveOptic(-15);
@@ -2772,7 +2885,7 @@
         var dir = btn.dataset.dir;
         var down = function (ev) {
             ev.preventDefault();
-            if (!state.running || state.overheatLock > 0) return;
+            if (!state.running || state.paused || state.overheatLock > 0) return;
             if (!state.keys[dir]) firePulse();
             state.keys[dir] = true;
         };
@@ -2856,6 +2969,7 @@
     }
 
     canvas.addEventListener("mousedown", function (e) {
+        if (state.paused) return;
         if (e.button === 0 && !state.removeMode && state.running) {
             var cell = pickBoardCell(e.clientX, e.clientY);
             if (cell) {
@@ -2967,6 +3081,7 @@
 
     canvas.addEventListener("wheel", function (e) {
         e.preventDefault();
+        if (state.paused) return;
         var cell = pickBoardCell(e.clientX, e.clientY);
         var hoveredOpt = cell && state.placed.find(function (p) { return p.cx === cell.cx && p.cy === cell.cy; });
         if (hoveredOpt && ROTATABLE_KINDS[hoveredOpt.kind]) {
@@ -2982,7 +3097,7 @@
 
     canvas.addEventListener("contextmenu", function (e) {
         e.preventDefault();
-        if (!state.running) return;
+        if (!state.running || state.paused) return;
         var cell = pickBoardCell(e.clientX, e.clientY);
         if (!cell) return;
         var idx = state.placed.findIndex(function (p) { return p.cx === cell.cx && p.cy === cell.cy; });
@@ -3005,7 +3120,7 @@
     });
 
     canvas.addEventListener("click", function (e) {
-        if (dragState.moved || opticDrag.moved || !state.running) {
+        if (dragState.moved || opticDrag.moved || !state.running || state.paused) {
             opticDrag.moved = false;
             return;
         }
@@ -3066,10 +3181,12 @@
         if (state.overheatLock > 0) {
             state.overheatLock = Math.max(0, state.overheatLock - dt);
             state.heat = Math.max(25, state.heat - dt * 50);
+            state.mouse.vx = 0;
+            state.mouse.vy = 0;
             if (state.overheatLock === 0) {
-                setMouseTelemetry("فیبر خنک شد • ادامه دهید", false, null);
+                setMouseTelemetry("منبع لیزر خنک شد • ادامه دهید", false, null);
             }
-        } else if (state.running) {
+        } else if (state.running && !state.paused) {
             rawX = (state.keys.right ? 1 : 0) - (state.keys.left ? 1 : 0);
             rawZ = (state.keys.down ? 1 : 0) - (state.keys.up ? 1 : 0);
         }
@@ -3114,16 +3231,19 @@
             state.mouse.vy *= Math.max(0, 1 - dt * 14);
             state.mouse.bank *= Math.max(0, 1 - dt * 10);
             if (mouseCard && mouseCard.classList.contains("is-moving")) {
-                setMouseTelemetry(state.overheatLock > 0 ? "قفل حرارتی فیبر" : "آماده به حرکت", false, null);
+                setMouseTelemetry(state.overheatLock > 0 ? "توقف موش: داغی منبع لیزر" : "آماده به حرکت", false, null);
             }
         }
 
-        // Independent X/Z collision with radius = 0.19 (diameter 0.38 <= 1.0 / 2.4 = 0.416)
-        var r = 0.19;
-        var nx = state.mouse.x + state.mouse.vx * dt;
-        if (!collidesWall(nx, state.mouse.y, r)) state.mouse.x = nx;
-        var ny = state.mouse.y + state.mouse.vy * dt;
-        if (!collidesWall(state.mouse.x, ny, r)) state.mouse.y = ny;
+        // Strict stop while Laser Source is overheated (mouse stays immobilized until cooled)
+        if (state.overheatLock <= 0) {
+            // Independent X/Z collision with radius = 0.19 (diameter 0.38 <= 1.0 / 2.4 = 0.416)
+            var r = 0.19;
+            var nx = state.mouse.x + state.mouse.vx * dt;
+            if (!collidesWall(nx, state.mouse.y, r)) state.mouse.x = nx;
+            var ny = state.mouse.y + state.mouse.vy * dt;
+            if (!collidesWall(state.mouse.x, ny, r)) state.mouse.y = ny;
+        }
 
         mouseGroup.position.set(toWorldX(state.mouse.x), 0, toWorldZ(state.mouse.y));
         mouseGroup.rotation.y = -state.mouse.angle;
@@ -3140,32 +3260,42 @@
             seg.position.set(-0.22 - idx * 0.055, 0.12 - idx * 0.008, wave);
         });
 
-        // Fiber color shifts toward fiery orange-red as temperature approaches 100%
+        // Coherent 473nm optogenetic pump laser beam connecting bench source to mouse head implant
         if (state.overheatLock > 0 || state.heat >= 75) {
-            fiberMat.color.setHex(0xff5400);
-            fiberMat.emissive.setHex(0xff5400);
-            fiberMat.emissiveIntensity = 1.4;
+            laserLinkMat.color.setHex(0xff5400);
+            laserLinkMat.emissive.setHex(0xff5400);
+            laserLinkMat.emissiveIntensity = 1.6;
+            postTipMat.color.setHex(0xff5400);
+            postTipMat.emissive.setHex(0xff5400);
         } else {
-            fiberMat.color.setHex(0x38bdf8);
-            fiberMat.emissive.setHex(0x38bdf8);
-            fiberMat.emissiveIntensity = 1.1;
+            laserLinkMat.color.setHex(0x38bdf8);
+            laserLinkMat.emissive.setHex(0x38bdf8);
+            laserLinkMat.emissiveIntensity = 1.25;
+            postTipMat.color.setHex(0x38bdf8);
+            postTipMat.emissive.setHex(0x38bdf8);
         }
 
-        var p0 = new THREE.Vector3(toWorldX(state.post.x), 0.48, toWorldZ(state.post.y));
-        var p3 = new THREE.Vector3(
+        laserLineStart.set(toWorldX(state.post.x) + 0.24, 0.34, toWorldZ(state.post.y));
+        laserLineEnd.set(
             toWorldX(state.mouse.x) + Math.cos(state.mouse.angle) * 0.18,
             0.34,
             toWorldZ(state.mouse.y) + Math.sin(state.mouse.angle) * 0.18
         );
-        var p1 = new THREE.Vector3(p0.x * 0.65 + p3.x * 0.35, 1.55, p0.z * 0.65 + p3.z * 0.35);
-        var p2 = new THREE.Vector3(p0.x * 0.3 + p3.x * 0.7, 1.35, p0.z * 0.3 + p3.z * 0.7);
-        currentFiberCurve = new THREE.CatmullRomCurve3([p0, p1, p2, p3]);
-        if (fiberMesh) {
-            scene.remove(fiberMesh);
-            fiberMesh.geometry.dispose();
+        var beamDist = Math.max(0.05, laserLineStart.distanceTo(laserLineEnd));
+        if (laserLinkMesh) {
+            scene.remove(laserLinkMesh);
+            laserLinkMesh.geometry.dispose();
         }
-        fiberMesh = new THREE.Mesh(new THREE.TubeGeometry(currentFiberCurve, 22, 0.022, 6, false), fiberMat);
-        scene.add(fiberMesh);
+        laserLinkMesh = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.016, 0.020, beamDist, 8),
+            laserLinkMat
+        );
+        laserLinkMesh.position.copy(laserLineStart).add(laserLineEnd).multiplyScalar(0.5);
+        laserLinkMesh.quaternion.setFromUnitVectors(
+            new THREE.Vector3(0, 1, 0),
+            laserLineEnd.clone().sub(laserLineStart).normalize()
+        );
+        scene.add(laserLinkMesh);
     }
 
     function updateOperatorMotion(dt) {
@@ -3431,7 +3561,9 @@
                 state.attemptsByLevel[String(lvl.id)] = data.official_used;
                 if (Array.isArray(data.my_badges)) state.badges = data.my_badges;
                 if (Array.isArray(data.my_badge_items)) state.badgeItems = data.my_badge_items;
-                if (data.is_official) {
+                if (typeof data.max_unlocked === "number") {
+                    state.maxUnlocked = Math.max(state.maxUnlocked, Math.min(LEVELS.length, data.max_unlocked));
+                } else if (data.is_official) {
                     state.maxUnlocked = Math.min(LEVELS.length, Math.max(state.maxUnlocked, lvl.id + 1));
                 } else if (!state.cleared[String(lvl.id)] && lvl.id >= state.maxUnlocked) {
                     state.maxUnlocked = Math.min(LEVELS.length, lvl.id + 1);
@@ -3638,6 +3770,14 @@
         state.platesState = {};
         state.keys = {};
         state.detBadTimer = {};
+        if (state.running && !state.replayMode && state.replayFrames.length < 620) {
+            state.replayFrames.push({
+                t: Number((state.elapsedMs / 1000).toFixed(2)),
+                x: Number(state.start.x.toFixed(2)),
+                y: Number(state.start.y.toFixed(2)),
+                a: 0
+            });
+        }
         if (canvas.parentElement) {
             canvas.parentElement.classList.remove("is-hit");
             void canvas.parentElement.offsetWidth;
@@ -3796,7 +3936,7 @@
             updateReplayPlayback(dt, lvl);
             return;
         }
-        if (!state.running || state.completed) return;
+        if (!state.running || state.completed || state.paused) return;
 
         // Live ascending timer — NO timeout loss!
         state.elapsedMs += dt * 1000;
@@ -3844,7 +3984,7 @@
             }
         }
 
-        // Pulse spheres along fiber
+        // Pulse photons travel linearly along the 473nm optogenetic laser beam
         while (pulseSpheres.length < state.pulseAnims.length) {
             var sp = new THREE.Mesh(pulseGeo, pulseMat);
             scene.add(sp);
@@ -3854,12 +3994,12 @@
             scene.remove(pulseSpheres.pop());
         }
         for (var p = state.pulseAnims.length - 1; p >= 0; p--) {
-            state.pulseAnims[p].t += dt * 3.4;
+            state.pulseAnims[p].t += dt * 3.8;
             if (state.pulseAnims[p].t > 1) {
                 state.pulseAnims.splice(p, 1);
                 state.shockwave = 1.0;
-            } else if (currentFiberCurve && pulseSpheres[p]) {
-                pulseSpheres[p].position.copy(currentFiberCurve.getPointAt(state.pulseAnims[p].t));
+            } else if (pulseSpheres[p]) {
+                pulseSpheres[p].position.lerpVectors(laserLineStart, laserLineEnd, state.pulseAnims[p].t);
             }
         }
         if (state.shockwave > 0) {
@@ -3945,7 +4085,7 @@
                     if (b.sniper_bonus) detailParts.push("تک‌تیرانداز: +" + b.sniper_bonus);
                     if (b.laser_penalty) detailParts.push("لیزر: -" + b.laser_penalty);
                     if (b.burn_penalty) detailParts.push("سوختن دتکتور: -" + b.burn_penalty);
-                    if (b.overheat_penalty) detailParts.push("داغی فیبر: -" + b.overheat_penalty);
+                    if (b.overheat_penalty) detailParts.push("داغی منبع لیزر: -" + b.overheat_penalty);
                     if (overlayBadgesEl && Array.isArray(res.badge_items) && res.badge_items.length) {
                         overlayBadgesEl.innerHTML = res.badge_items.map(function (bg) {
                             return '<span class="opto-lab-badge opto-badge-' + escapeHtml(bg.slug) + '">' + escapeHtml(bg.label) + '</span>';
@@ -3989,21 +4129,44 @@
         }
     }
 
+    function enforceClientIntegrity() {
+        if (state.paused) {
+            if (!pauseOverlayEl || !pauseOverlayEl.isConnected) {
+                state.running = false;
+                loadLevel(state.levelIdx, false);
+                return false;
+            }
+            if (!canvas.classList.contains("is-paused")) canvas.classList.add("is-paused");
+            if (pauseOverlayEl.hasAttribute("hidden")) pauseOverlayEl.removeAttribute("hidden");
+        }
+        return true;
+    }
+
+    if (typeof window.MutationObserver === "function" && pauseOverlayEl) {
+        new MutationObserver(function () { enforceClientIntegrity(); }).observe(pauseOverlayEl, {
+            attributes: true,
+            attributeFilter: ["hidden", "style", "class"]
+        });
+    }
+
     function loop(ts) {
         if (!state.lastTs) state.lastTs = ts;
         var dt = Math.min(0.05, (ts - state.lastTs) / 1000);
         state.lastTs = ts;
-        resizeRenderer();
-        update(dt);
-        updateOperatorMotion(dt);
-        renderer.render(scene, camera);
+        if (enforceClientIntegrity()) {
+            resizeRenderer();
+            update(dt);
+            updateOperatorMotion(dt);
+            renderer.render(scene, camera);
+        }
         requestAnimationFrame(loop);
     }
 
     window.addEventListener("resize", resizeRenderer);
     resizeRenderer();
     updateCamera();
-    loadLevel(0, false);
+    var initialIdx = Math.max(0, Math.min(LEVELS.length - 1, Number(savedState.max_level || 0)));
+    loadLevel(initialIdx, false);
     refreshLeaderboard();
     connectLeaderboardWs();
     setInterval(function () { if (!wsConnected) refreshLeaderboard(); }, 18000);

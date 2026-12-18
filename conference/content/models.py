@@ -415,7 +415,7 @@ class SiteFile(Illustrated):
 
 
 from .yalda_copy import AREA_CHOICES
-from .yalda_models import OptoMazeScore, YaldaEntry, YaldaField, YaldaSignup, YaldaVote  # noqa: F401
+from .yalda_models import OptoMazeAttempt, OptoMazeRunSession, OptoMazeScore, YaldaEntry, YaldaField, YaldaSignup, YaldaVote  # noqa: F401
 
 
 class TextGroup(models.Model):

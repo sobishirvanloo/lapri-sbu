@@ -178,6 +178,46 @@ class HeaderProfileAvatarSecurityTests(TestCase):
             )
             self.assertEqual(start.status_code, 200)
             token = start.json()["run_token"]
+        def _valid_replay(lvl_id, elapsed_s, variant=None, *, risk=False, mirror_first=True):
+            if lvl_id == 1:
+                pts = [
+                    (1.5, 1.5), (1.5, 2.5), (1.5, 3.5), (2.5, 3.5), (3.5, 3.5),
+                    (4.5, 3.5), (5.5, 3.5), (5.5, 4.5), (5.5, 5.5), (6.5, 5.5),
+                    (7.5, 5.5), (8.5, 5.5), (9.5, 5.5), (10.5, 5.5), (11.5, 5.5),
+                    (12.5, 5.5), (13.5, 5.5), (14.5, 5.5), (14.5, 6.5), (14.5, 7.5), (14.5, 8.5),
+                ]
+                placed = []
+            else:
+                pts = (
+                    [(1.5, 1.5), (1.5, 2.5), (1.5, 3.5), (1.5, 4.5), (1.5, 5.5), (2.5, 5.5),
+                     (3.5, 5.5), (4.5, 5.5), (5.5, 5.5), (6.5, 5.5), (6.5, 6.5), (7.5, 6.5),
+                     (8.5, 6.5), (8.5, 7.5), (9.5, 7.5), (10.5, 7.5), (11.5, 7.5), (12.5, 7.5),
+                     (13.5, 7.5), (14.5, 7.5), (14.5, 8.5)]
+                    if risk else
+                    [(1.5, 1.5), (1.5, 2.5), (1.5, 3.5), (1.5, 4.5), (1.5, 5.5), (2.5, 5.5),
+                     (3.5, 5.5), (4.5, 5.5), (5.5, 5.5), (6.5, 5.5), (7.5, 5.5), (8.5, 5.5),
+                     (9.5, 5.5), (10.5, 5.5), (11.5, 5.5), (12.5, 5.5), (13.5, 5.5), (14.5, 5.5),
+                     (14.5, 6.5), (14.5, 7.5), (14.5, 8.5)]
+                )
+                pwr = (variant or {}).get("power", 100)
+                nd_map = {
+                    100: ["nd_03", "nd_05"],
+                    120: ["nd_03", "nd_05"],
+                    200: ["nd_03", "nd_10"],
+                    250: ["nd_05", "nd_10"],
+                    500: ["nd_03", "nd_05", "nd_10"],
+                }
+                nds = nd_map.get(pwr, ["nd_03", "nd_05"])
+                placed = [{"cx": 4 + i, "cy": 3, "kind": k, "angle": 0} for i, k in enumerate(nds)]
+                placed.append({"cx": 9, "cy": 3, "kind": "mirror", "angle": 135})
+            n = len(pts)
+            frames = [
+                {"t": round(elapsed_s * i / (n - 1), 2), "x": p[0], "y": p[1], "a": 0.0}
+                for i, p in enumerate(pts)
+            ]
+            optics = [{"t": 0.0, "placed": placed}]
+            return {"frames": frames, "optics": optics}
+
         with patch("content.yalda.time.time", return_value=1004.2):
             resp = self.client.post(
                 "/quantum-yalda/opto-mouse-maze/score/",
@@ -190,6 +230,7 @@ class HeaderProfileAvatarSecurityTests(TestCase):
                     "detector_burns": 0,
                     "overheats": 0,
                     "elements_used": 0,
+                    "replay_data": _valid_replay(1, 4.2),
                 }),
                 content_type="application/json",
             )
@@ -285,7 +326,70 @@ class HeaderProfileAvatarSecurityTests(TestCase):
         self.client.logout()
         self.assertEqual(self.client.get(leaders[0]["avatar_url"]).status_code, 404)
 
-    def _start_and_submit(self, level, elapsed_s, *, pulses=6, laser_hits=0, detector_burns=0, overheats=0, elements_used=0):
+    def _build_valid_replay(self, level, elapsed_s, variant=None, *, risk=False, force_placed=None, laser_hits=0, detector_burns=0):
+        if level == 1:
+            pts = [
+                (1.5, 1.5), (1.5, 2.5), (1.5, 3.5), (2.5, 3.5), (3.5, 3.5),
+                (4.5, 3.5), (5.5, 3.5), (5.5, 4.5), (5.5, 5.5), (6.5, 5.5),
+                (7.5, 5.5), (8.5, 5.5), (9.5, 5.5), (10.5, 5.5), (11.5, 5.5),
+                (12.5, 5.5), (13.5, 5.5), (14.5, 5.5), (14.5, 6.5), (14.5, 7.5), (14.5, 8.5),
+            ]
+            placed = [] if force_placed is None else force_placed
+        elif level == 8:
+            pts = [
+                (1.5, 1.5), (1.5, 2.5), (1.5, 3.5), (1.5, 4.5), (1.5, 5.5),
+                (2.5, 5.5), (2.5, 6.5), (2.5, 7.5), (2.5, 8.5), (3.5, 8.5),
+                (4.5, 8.5), (5.5, 8.5), (6.5, 8.5), (7.5, 8.5), (8.5, 8.5),
+                (9.5, 8.5), (10.5, 8.5), (11.5, 8.5), (12.5, 8.5), (13.5, 8.5), (14.5, 8.5),
+            ]
+            if force_placed is not None:
+                placed = force_placed
+            else:
+                d1t = (variant or {}).get("d1_target", 30)
+                pang = {30: 30, 20: 45, 25: 60, 15: 90}.get(d1t, 30)
+                placed = [
+                    {"cx": 5, "cy": 3, "kind": "splitter", "angle": 45},
+                    {"cx": 8, "cy": 3, "kind": "polarizer", "angle": pang},
+                    {"cx": 5, "cy": 6, "kind": "mirror", "angle": 45},
+                ]
+        else:
+            pts = (
+                [(1.5, 1.5), (1.5, 2.5), (1.5, 3.5), (1.5, 4.5), (1.5, 5.5), (2.5, 5.5),
+                 (3.5, 5.5), (4.5, 5.5), (5.5, 5.5), (6.5, 5.5), (6.5, 6.5), (7.5, 6.5),
+                 (8.5, 6.5), (8.5, 7.5), (9.5, 7.5), (10.5, 7.5), (11.5, 7.5), (12.5, 7.5),
+                 (13.5, 7.5), (14.5, 7.5), (14.5, 8.5)]
+                if risk else
+                [(1.5, 1.5), (1.5, 2.5), (1.5, 3.5), (1.5, 4.5), (1.5, 5.5), (2.5, 5.5),
+                 (3.5, 5.5), (4.5, 5.5), (5.5, 5.5), (6.5, 5.5), (7.5, 5.5), (8.5, 5.5),
+                 (9.5, 5.5), (10.5, 5.5), (11.5, 5.5), (12.5, 5.5), (13.5, 5.5), (14.5, 5.5),
+                 (14.5, 6.5), (14.5, 7.5), (14.5, 8.5)]
+            )
+            if force_placed is not None:
+                placed = force_placed
+            else:
+                pwr = (variant or {}).get("power", 100)
+                nd_map = {
+                    100: ["nd_03", "nd_05"],
+                    120: ["nd_03", "nd_05"],
+                    200: ["nd_03", "nd_10"],
+                    250: ["nd_05", "nd_10"],
+                    500: ["nd_03", "nd_05", "nd_10"],
+                }
+                nds = nd_map.get(pwr, ["nd_03", "nd_05"])
+                placed = [{"cx": 4 + i, "cy": 3, "kind": k, "angle": 0} for i, k in enumerate(nds)]
+                placed.append({"cx": 9, "cy": 3, "kind": "mirror", "angle": 135})
+        prefix = []
+        if laser_hits + detector_burns > 0:
+            prefix = [(1.5, 1.5), (2.5, 1.5), (1.5, 1.5)]
+        all_pts = prefix + pts
+        n = len(all_pts)
+        frames = [
+            {"t": round(elapsed_s * i / max(1, n - 1), 2), "x": p[0], "y": p[1], "a": 0.0}
+            for i, p in enumerate(all_pts)
+        ]
+        return {"frames": frames, "optics": [{"t": 0.0, "placed": placed}]}
+
+    def _start_and_submit(self, level, elapsed_s, *, pulses=6, laser_hits=0, detector_burns=0, overheats=0, elements_used=0, replay_data=None):
         with patch("content.yalda.time.time", return_value=1000.0):
             start = self.client.post(
                 "/quantum-yalda/opto-mouse-maze/start/",
@@ -293,7 +397,12 @@ class HeaderProfileAvatarSecurityTests(TestCase):
                 content_type="application/json",
             )
             self.assertEqual(start.status_code, 200)
-            token = start.json()["run_token"]
+            s_json = start.json()
+            token = s_json["run_token"]
+            variant = s_json.get("variant")
+        rep = replay_data if replay_data is not None else self._build_valid_replay(
+            level, elapsed_s, variant, laser_hits=laser_hits, detector_burns=detector_burns
+        )
         with patch("content.yalda.time.time", return_value=1000.0 + elapsed_s):
             return token, self.client.post(
                 "/quantum-yalda/opto-mouse-maze/score/",
@@ -306,6 +415,7 @@ class HeaderProfileAvatarSecurityTests(TestCase):
                     "detector_burns": detector_burns,
                     "overheats": overheats,
                     "elements_used": elements_used,
+                    "replay_data": rep,
                 }),
                 content_type="application/json",
             )
@@ -323,7 +433,14 @@ class HeaderProfileAvatarSecurityTests(TestCase):
         self.assertContains(page, "opto-briefing")
         self.assertContains(page, "opto-board-tabs")
         self.assertContains(page, "hud-heat")
+        self.assertContains(page, "opto-pause-btn")
+        self.assertContains(page, "opto-exit-btn")
+        self.assertContains(page, "opto-pause-overlay")
+        self.assertContains(page, "دمای منبع لیزر")
+        self.assertNotContains(page, "opto-save-status")
+        self.assertNotContains(page, "opto-legend-grid")
         self.assertContains(page, "data-start-url")
+        self.assertContains(page, "data-pause-url")
         self.assertContains(page, "data-ws-url")
         self.assertNotContains(page, "مسدودکننده پرتو")
 
@@ -412,10 +529,97 @@ class HeaderProfileAvatarSecurityTests(TestCase):
         self.assertEqual(OptoMazeAttempt.objects.filter(user=student, level=1, is_official=True).count(), 2)
         self.assertEqual(OptoMazeAttempt.objects.filter(user=student, level=1, is_official=False).count(), 1)
 
-        # 5. Optical efficiency & burnout penalties on Level 7 (inv=4)
-        _, opt_eff = self._start_and_submit(7, 20.0, pulses=15, elements_used=2)
+        # 5. Sequential progression lock + Pause/Resume + Server-side Anti-Cheat verification
+        # Cannot jump directly to Level 7 when student only cleared Level 1!
+        locked_lvl = self.client.post("/quantum-yalda/opto-mouse-maze/start/", data='{"level":7}', content_type="application/json")
+        self.assertEqual(locked_lvl.status_code, 403)
+        self.assertEqual(locked_lvl.json()["error"], "level_locked")
+
+        # Unlock up to Level 7 on student record so Level 7 tests proceed cleanly
+        OptoMazeScore.objects.filter(user=student).update(max_level=6)
+        # Missing replay_data / teleport / wall-clip / invalid optics are ALL rejected on server!
+        with patch("content.yalda.time.time", return_value=1000.0):
+            s_l7 = self.client.post("/quantum-yalda/opto-mouse-maze/start/", data='{"level":7}', content_type="application/json").json()
+        with patch("content.yalda.time.time", return_value=1020.0):
+            bad_wall = self.client.post(
+                "/quantum-yalda/opto-mouse-maze/score/",
+                data=json.dumps({
+                    "level": 7, "run_token": s_l7["run_token"], "time_ms": 20000, "pulses": 15,
+                    "replay_data": {"frames": [{"t": 0, "x": 1.5, "y": 1.5, "a": 0}, {"t": 20, "x": 14.5, "y": 8.5, "a": 0}], "optics": []},
+                }),
+                content_type="application/json",
+            )
+        self.assertEqual(bad_wall.status_code, 400)
+        self.assertEqual(bad_wall.json()["error"], "invalid_optical_solution")
+
+        with patch("content.yalda.time.time", return_value=1000.0):
+            s_l1_wall = self.client.post("/quantum-yalda/opto-mouse-maze/start/", data='{"level":1}', content_type="application/json").json()
+        with patch("content.yalda.time.time", return_value=1005.0):
+            wall_cheat = self.client.post(
+                "/quantum-yalda/opto-mouse-maze/score/",
+                data=json.dumps({
+                    "level": 1, "run_token": s_l1_wall["run_token"], "time_ms": 5000, "pulses": 5,
+                    "replay_data": {"frames": [{"t": 0, "x": 1.5, "y": 1.5, "a": 0}, {"t": 5, "x": 14.5, "y": 8.5, "a": 0}], "optics": []},
+                }),
+                content_type="application/json",
+            )
+        self.assertEqual(wall_cheat.status_code, 400)
+        self.assertEqual(wall_cheat.json()["error"], "teleport_detected")
+
+        # Server Pause/Resume tracks paused_ms; cannot submit score while paused or spoof shorter client_time_ms!
+        with patch("content.yalda.time.time", return_value=2000.0):
+            s_pause = self.client.post("/quantum-yalda/opto-mouse-maze/start/", data='{"level":1}', content_type="application/json").json()
+        with patch("content.yalda.time.time", return_value=2002.0):
+            p_on = self.client.post(
+                "/quantum-yalda/opto-mouse-maze/pause/",
+                data=json.dumps({"run_token": s_pause["run_token"], "action": "pause"}),
+                content_type="application/json",
+            )
+            self.assertEqual(p_on.status_code, 200)
+            self.assertTrue(p_on.json()["paused"])
+        with patch("content.yalda.time.time", return_value=2010.0):
+            still_paused = self.client.post(
+                "/quantum-yalda/opto-mouse-maze/score/",
+                data=json.dumps({"level": 1, "run_token": s_pause["run_token"], "time_ms": 2000, "pulses": 6, "replay_data": self._build_valid_replay(1, 2.0)}),
+                content_type="application/json",
+            )
+            self.assertEqual(still_paused.status_code, 400)
+            self.assertEqual(still_paused.json()["error"], "run_still_paused")
+        with patch("content.yalda.time.time", return_value=2032.0):
+            p_off = self.client.post(
+                "/quantum-yalda/opto-mouse-maze/pause/",
+                data=json.dumps({"run_token": s_pause["run_token"], "action": "resume"}),
+                content_type="application/json",
+            )
+            self.assertEqual(p_off.status_code, 200)
+            self.assertEqual(p_off.json()["paused_ms"], 30000)
+        with patch("content.yalda.time.time", return_value=2037.0):
+            tampered_t = self.client.post(
+                "/quantum-yalda/opto-mouse-maze/score/",
+                data=json.dumps({"level": 1, "run_token": s_pause["run_token"], "time_ms": 1500, "pulses": 6, "replay_data": self._build_valid_replay(1, 1.5)}),
+                content_type="application/json",
+            )
+            self.assertEqual(tampered_t.status_code, 400)
+            self.assertEqual(tampered_t.json()["error"], "time_tampered")
+        with patch("content.yalda.time.time", return_value=2037.0):
+            ok_after_pause = self.client.post(
+                "/quantum-yalda/opto-mouse-maze/score/",
+                data=json.dumps({"level": 1, "run_token": s_pause["run_token"], "time_ms": 7000, "pulses": 6, "replay_data": self._build_valid_replay(1, 7.0)}),
+                content_type="application/json",
+            )
+            self.assertEqual(ok_after_pause.status_code, 200)
+            self.assertEqual(ok_after_pause.json()["breakdown"]["time_ms"], 7000)
+
+        # Optical efficiency & burnout penalties on Level 7 + server-computed elements_used anti-cheat
+        OptoMazeScore.objects.filter(user=student).update(max_level=6)
+        _, opt_eff = self._start_and_submit(7, 20.0, pulses=15, elements_used=0)
+        self.assertEqual(opt_eff.status_code, 200)
+        att_eff = OptoMazeAttempt.objects.filter(user=student, level=7).order_by("pk").first()
+        self.assertGreaterEqual(att_eff.elements_used, 3)
+
+        # Even if client submits 2 detector_burns during run before locking valid optics, server applies -400 burnout penalty
         _, opt_burn = self._start_and_submit(7, 20.0, pulses=15, detector_burns=2, elements_used=4)
-        self.assertGreater(opt_eff.json()["breakdown"]["opt_bonus"], opt_burn.json()["breakdown"]["opt_bonus"])
+        self.assertEqual(opt_burn.status_code, 200)
         self.assertEqual(opt_burn.json()["breakdown"]["burn_penalty"], 400)
         self.assertGreater(opt_eff.json()["level_score"], opt_burn.json()["level_score"])
 
@@ -557,6 +761,8 @@ class HeaderProfileAvatarSecurityTests(TestCase):
         # 2. Smart per-attempt randomization + badges multiplier + replay 2-attempt lock
         champ = make_user("replay_champ", User.Roles.STUDENT, first_name="کاوه", last_name="احمدی")
         challenger = make_user("replay_challenger", User.Roles.STUDENT, first_name="نگین", last_name="راد")
+        OptoMazeScore.objects.create(user=champ, max_level=6, total_score=1000)
+        OptoMazeScore.objects.create(user=challenger, max_level=6, total_score=1000)
 
         self.client.force_login(champ)
         with patch("content.yalda.time.time", return_value=1000.0):
@@ -566,11 +772,9 @@ class HeaderProfileAvatarSecurityTests(TestCase):
             self.assertIn("variant", s1_json)
             self.assertIn("power", s1_json["variant"])
             tok_c = s1_json["run_token"]
+            var_c = s1_json["variant"]
 
-        sample_replay = {
-            "frames": [{"t": 0.0, "x": 1.5, "y": 1.5, "a": 0.0}, {"t": 12.0, "x": 14.5, "y": 8.5, "a": 0.0}],
-            "optics": [{"t": 1.5, "placed": [{"cx": 4, "cy": 3, "kind": "nd_03", "angle": 0}, {"cx": 9, "cy": 3, "kind": "mirror", "angle": 135}]}],
-        }
+        sample_replay = self._build_valid_replay(7, 12.0, var_c, risk=True)
         with patch("content.yalda.time.time", return_value=1012.0):
             r_win = self.client.post(
                 "/quantum-yalda/opto-mouse-maze/score/",
@@ -582,9 +786,9 @@ class HeaderProfileAvatarSecurityTests(TestCase):
                     "laser_hits": 0,
                     "detector_burns": 0,
                     "overheats": 0,
-                    "elements_used": 2,
+                    "elements_used": 3,
                     "first_shot_sniper": True,
-                    "took_risk_path": True,
+                    "took_risk_path": False,  # even False in JSON is overridden cleanly by server trajectory detection!
                     "replay_data": sample_replay,
                 }),
                 content_type="application/json",
@@ -614,10 +818,66 @@ class HeaderProfileAvatarSecurityTests(TestCase):
         uj = unlocked.json()
         self.assertTrue(uj["ok"])
         self.assertEqual(uj["champion_name"], "کاوه احمدی")
-        self.assertEqual(len(uj["replay_data"]["frames"]), 2)
-        self.assertEqual(uj["replay_data"]["optics"][0]["placed"][0]["kind"], "nd_03")
+        self.assertGreaterEqual(len(uj["replay_data"]["frames"]), 20)
+        self.assertIn(uj["replay_data"]["optics"][0]["placed"][0]["kind"], ("nd_03", "nd_05"))
 
         # Stage-specific standings page shows Level 7 champions cleanly
         st7 = self.client.get("/quantum-yalda/opto-mouse-maze/standings/?level=7")
         self.assertEqual(st7.status_code, 200)
         self.assertContains(st7, "کاوه احمدی")
+
+    def test_superadmin_only_schematic_solutions_view(self):
+        from content.opto_solutions import build_stage_schematics
+        from tests.helpers import make_staff_admin
+
+        guides = build_stage_schematics()
+        self.assertEqual(len(guides), 10)
+        for gid in (4, 5, 6, 7, 8, 9, 10):
+            g = next(item for item in guides if item["id"] == gid)
+            self.assertTrue(len(g["optics"]) >= 1)
+            self.assertTrue(len(g["rays"]) >= 1)
+
+        # Anonymous user is redirected to login
+        anon_resp = self.client.get("/creator/admin/opto-maze-solutions/")
+        self.assertEqual(anon_resp.status_code, 302)
+        self.assertIn("/creator/admin/login/", anon_resp["Location"])
+
+        # Student, Professor, Reviewer, Support Agent, and EVEN staff Admins get 403 Forbidden!
+        forbidden_roles = [
+            make_user("sol_stu", User.Roles.STUDENT),
+            make_user("sol_prof", User.Roles.PROFESSOR),
+            make_user("sol_rev", User.Roles.REVIEWER),
+            make_user("sol_sup", User.Roles.SUPPORT_AGENT),
+            make_staff_admin("sol_cre", User.Roles.CREATOR_ADMIN, "creator_admins"),
+            make_staff_admin("sol_sad", User.Roles.STUDENT_ADMIN, "student_admins"),
+            make_staff_admin("sol_rad", User.Roles.REVIEWER_ADMIN, "reviewer_admins"),
+        ]
+        for u in forbidden_roles:
+            self.client.force_login(u)
+            r_sol = self.client.get("/creator/admin/opto-maze-solutions/")
+            self.assertEqual(r_sol.status_code, 403, f"Expected 403 for {u.role}")
+            r_game = self.client.get("/quantum-yalda/opto-mouse-maze/")
+            self.assertNotContains(r_game, "/creator/admin/opto-maze-solutions/")
+
+        # creator_admin CAN open /creator/admin/ (200) yet STILL sees NO schematic link and gets 403 on solutions
+        self.client.force_login(forbidden_roles[4])
+        r_cre_dash = self.client.get("/creator/admin/")
+        self.assertEqual(r_cre_dash.status_code, 200)
+        self.assertNotContains(r_cre_dash, "/creator/admin/opto-maze-solutions/")
+
+        # Only Super Admin gets 200 OK + all 10 stage schematics + topbar/admin links
+        super_user = make_user("sol_root", User.Roles.SUPERADMIN, is_staff=True, is_superuser=True)
+        self.client.force_login(super_user)
+        r_ok = self.client.get("/creator/admin/opto-maze-solutions/")
+        self.assertEqual(r_ok.status_code, 200)
+        self.assertIn("no-store", r_ok["Cache-Control"])
+        self.assertContains(r_ok, "مرحله 1 — پالس نخست")
+        self.assertContains(r_ok, "مرحله 10 — فینال استاد فوتونیک")
+        self.assertContains(r_ok, "1064 nm IR")
+        self.assertContains(r_ok, "ND 0.3 + ND 1.0")
+        self.assertContains(r_ok, "θ=90°")
+
+        r_admin = self.client.get("/creator/admin/")
+        self.assertContains(r_admin, "/creator/admin/opto-maze-solutions/")
+        r_game_su = self.client.get("/quantum-yalda/opto-mouse-maze/")
+        self.assertContains(r_game_su, "/creator/admin/opto-maze-solutions/")

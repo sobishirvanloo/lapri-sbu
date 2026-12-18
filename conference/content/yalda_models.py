@@ -237,7 +237,7 @@ class OptoMazeAttempt(models.Model):
     pulses = models.PositiveIntegerField('تعداد پالس', default=0)
     laser_hits = models.PositiveSmallIntegerField('برخورد با لیزر', default=0)
     detector_burns = models.PositiveSmallIntegerField('سوختن دتکتور', default=0)
-    overheats = models.PositiveSmallIntegerField('داغ‌شدن فیبر', default=0)
+    overheats = models.PositiveSmallIntegerField('داغ‌شدن منبع لیزر', default=0)
     elements_used = models.PositiveSmallIntegerField('المان‌های مصرفی', default=0)
     variant_index = models.PositiveSmallIntegerField('نوع متغیر آزمایش', default=0)
     variant_payload = models.JSONField('پارامترهای متغیر', default=dict, blank=True)
@@ -253,6 +253,32 @@ class OptoMazeAttempt(models.Model):
         indexes = (
             models.Index(fields=('user', 'level', 'is_official')),
             models.Index(fields=('level', 'is_official', '-score', 'time_ms')),
+        )
+
+
+class OptoMazeRunSession(models.Model):
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='opto_maze_sessions',
+        verbose_name='بازیکن',
+    )
+    level = models.PositiveSmallIntegerField('مرحله', db_index=True)
+    run_jti = models.CharField('شناسه اجرا', max_length=64, unique=True)
+    variant_index = models.PositiveSmallIntegerField('شماره واریانت', default=0)
+    variant_payload = models.JSONField('پارامترهای متغیر', default=dict, blank=True)
+    started_at = models.FloatField('زمان شروع سرور')
+    paused_at = models.FloatField('زمان توقف فعلی', null=True, blank=True)
+    paused_ms = models.PositiveIntegerField('مجموع زمان توقف (میلی‌ثانیه)', default=0)
+    pause_count = models.PositiveSmallIntegerField('تعداد توقف', default=0)
+    consumed_at = models.DateTimeField('زمان پایان و ثبت', null=True, blank=True)
+    created_at = models.DateTimeField('زمان ایجاد', auto_now_add=True)
+
+    class Meta:
+        verbose_name = 'نشست اجرای هزارتوی اپتوژنتیک'
+        verbose_name_plural = 'نشست‌های اجرای هزارتوی اپتوژنتیک'
+        indexes = (
+            models.Index(fields=('user', 'level', 'created_at')),
         )
 
     def __str__(self):

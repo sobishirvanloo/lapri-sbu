@@ -264,6 +264,16 @@ class YaldaCmsTests(TestCase):
             run_token = start_resp.json()['run_token']
 
         with patch('content.yalda.time.time', return_value=1005.0):
+            pts = [
+                (1.5, 1.5), (1.5, 2.5), (1.5, 3.5), (2.5, 3.5), (3.5, 3.5),
+                (4.5, 3.5), (5.5, 3.5), (5.5, 4.5), (5.5, 5.5), (6.5, 5.5),
+                (7.5, 5.5), (8.5, 5.5), (9.5, 5.5), (10.5, 5.5), (11.5, 5.5),
+                (12.5, 5.5), (13.5, 5.5), (14.5, 5.5), (14.5, 6.5), (14.5, 7.5), (14.5, 8.5),
+            ]
+            l1_frames = [
+                {'t': round(5.0 * i / (len(pts) - 1), 2), 'x': pt[0], 'y': pt[1], 'a': 0.0}
+                for i, pt in enumerate(pts)
+            ]
             ok_resp = self.client.post(
                 '/quantum-yalda/opto-mouse-maze/score/',
                 data=json.dumps({
@@ -275,6 +285,7 @@ class YaldaCmsTests(TestCase):
                     'detector_burns': 0,
                     'overheats': 0,
                     'elements_used': 0,
+                    'replay_data': {'frames': l1_frames, 'optics': [{'t': 0, 'placed': []}]},
                 }),
                 content_type='application/json',
             )

@@ -1,0 +1,403 @@
+{% extends "admin/base_site.html" %}
+{% block extrastyle %}
+{{ block.super }}
+<style>
+  .opto-sa-wrap {
+    direction: rtl;
+    max-width: 1280px;
+    margin: 16px auto 40px;
+    font-family: 'Vazirmatn', system-ui, -apple-system, sans-serif;
+    color: #e2e8f0;
+  }
+  .opto-sa-banner {
+    background: linear-gradient(135deg, #001d3d 0%, #000814 100%);
+    border: 2px solid #38bdf8;
+    border-radius: 18px;
+    padding: 20px 24px;
+    margin-bottom: 18px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+  }
+  .opto-sa-banner h1 {
+    margin: 0 0 6px;
+    font-size: 20px;
+    font-weight: 900;
+    color: #ffd60a;
+  }
+  .opto-sa-banner p {
+    margin: 0;
+    font-size: 13px;
+    color: #cbd5e1;
+  }
+  .opto-sa-secret-pill {
+    display: inline-block;
+    padding: 4px 12px;
+    border-radius: 999px;
+    background: rgba(239, 68, 68, 0.18);
+    border: 1px solid #ef4444;
+    color: #fca5a5;
+    font-size: 11px;
+    font-weight: 800;
+    margin-bottom: 8px;
+  }
+  .opto-sa-nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 18px;
+  }
+  .opto-sa-nav a {
+    padding: 6px 12px;
+    border-radius: 10px;
+    background: #0f172a;
+    border: 1px solid #1e3a5f;
+    color: #7dd3fc;
+    font-size: 12px;
+    font-weight: 800;
+    text-decoration: none;
+  }
+  .opto-sa-nav a:hover {
+    background: #0284c7;
+    color: #ffffff;
+  }
+  .opto-sa-legend {
+    background: #081224;
+    border: 1px solid #1e3a5f;
+    border-radius: 14px;
+    padding: 12px 16px;
+    margin-bottom: 20px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    font-size: 12px;
+    color: #cbd5e1;
+  }
+  .opto-sa-card {
+    background: #061327;
+    border: 1.5px solid #16456e;
+    border-radius: 20px;
+    padding: 20px;
+    margin-bottom: 22px;
+    box-shadow: 0 12px 34px rgba(0, 8, 20, 0.35);
+  }
+  .opto-sa-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    border-bottom: 1px solid #16456e;
+    padding-bottom: 12px;
+    margin-bottom: 16px;
+  }
+  .opto-sa-head h2 {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 900;
+    color: #ffd60a;
+  }
+  .opto-sa-inv {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .opto-sa-chip {
+    padding: 3px 9px;
+    border-radius: 8px;
+    background: #0f294a;
+    border: 1px solid #38bdf8;
+    color: #e0f2fe;
+    font-size: 11px;
+    font-weight: 700;
+  }
+  .opto-sa-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    gap: 18px;
+    align-items: start;
+  }
+  @media (max-width: 980px) {
+    .opto-sa-grid { grid-template-columns: 1fr; }
+  }
+  .opto-sa-svg-wrap {
+    background: #ffffff;
+    border: 2px solid #38bdf8;
+    border-radius: 14px;
+    padding: 8px;
+    direction: ltr;
+  }
+  .opto-sa-svg-wrap svg {
+    width: 100%;
+    height: auto;
+    display: block;
+  }
+  .opto-sa-box {
+    background: rgba(0, 29, 61, 0.65);
+    border: 1px solid #1e3a5f;
+    border-radius: 14px;
+    padding: 14px;
+    margin-bottom: 12px;
+  }
+  .opto-sa-box h3 {
+    margin: 0 0 8px;
+    font-size: 13.5px;
+    font-weight: 800;
+    color: #38bdf8;
+  }
+  .opto-sa-box ol, .opto-sa-box ul {
+    margin: 0;
+    padding-right: 18px;
+    font-size: 12.5px;
+    line-height: 1.75;
+    color: #e2e8f0;
+  }
+  .opto-sa-wrap code {
+    direction: ltr;
+    unicode-bidi: isolate;
+    display: inline-block;
+    padding: 1px 6px;
+    border-radius: 5px;
+    background: rgba(56, 189, 248, 0.14);
+    color: #7dd3fc;
+    font-weight: 800;
+  }
+  .opto-sa-var-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+    margin-top: 8px;
+  }
+  .opto-sa-var-table th, .opto-sa-var-table td {
+    border: 1px solid #1e3a5f;
+    padding: 7px 10px;
+    text-align: right;
+  }
+  .opto-sa-var-table th {
+    background: #0b2240;
+    color: #ffd60a;
+  }
+  .opto-sa-var-table td {
+    background: #061529;
+    color: #f1f5f9;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="opto-sa-wrap">
+  <div class="opto-sa-banner">
+    <div>
+      <span class="opto-sa-secret-pill">🔒 محرمانه — سطح دسترسی انحصاری سوپر ادمین (is_superuser)</span>
+      <h1>🗝 راهنمای شماتیک و راه‌حل کامل مراحل ۱ تا ۱۰ هزارتوی اپتوژنتیک</h1>
+      <p>مختصات دقیق حفره‌های M6، زوایای گام ۱۵°، مسیرهای ایمن و ریسک‌پذیر، و پاسخ کامل همه واریانت‌های تصادفی و لیزر نامرئی 1064nm IR</p>
+    </div>
+    <div>
+      <a href="{% url 'content:yalda_chess' %}" class="button" style="background:#0284c7;color:#fff;padding:8px 14px;border-radius:10px;text-decoration:none;font-weight:bold;">مشاهده صفحه بازی ←</a>
+    </div>
+  </div>
+
+  <div class="opto-sa-nav">
+    {% for g in guides %}
+    <a href="#stage-{{ g.id }}">مرحله {{ g.id }}: {{ g.name }}</a>
+    {% endfor %}
+  </div>
+
+  <div class="opto-sa-legend">
+    <span><strong style="color:#06b6d4;">▬▬ خط فیروزه‌ای خط‌چین:</strong> مسیر امن موش (S → E)</span>
+    <span><strong style="color:#f59e0b;">▬▬ خط نارنجی خط‌چین:</strong> مسیر سریع ریسک‌پذیر (نشان ⚡)</span>
+    <span><strong style="color:#ef4444;">▬▬ خط قرمز:</strong> پرتو 635 nm</span>
+    <span><strong style="color:#10b981;">▬▬ خط سبز:</strong> پرتو 532 nm</span>
+    <span><strong style="color:#39ff14;">┄┄ خط سبز نئونی:</strong> لیزر نامرئی 1064 nm IR</span>
+    <span><strong style="color:#0284c7;">● دایره و علامت روی میز:</strong> محل نصب المان اپتیکی در مختصات (cx, cy)</span>
+  </div>
+
+  {% for g in guides %}
+  <section id="stage-{{ g.id }}" class="opto-sa-card">
+    <div class="opto-sa-head">
+      <div>
+        <h2>مرحله {{ g.id }} — {{ g.name }} (ضریب ×{{ g.mult }})</h2>
+        <div style="font-size:12px;color:#93c5fd;margin-top:3px;">{{ g.concept }}</div>
+      </div>
+      <div class="opto-sa-inv">
+        {% for item in g.inventory_items %}
+        <span class="opto-sa-chip">{{ item }}</span>
+        {% empty %}
+        <span class="opto-sa-chip">بدون المان اپتیکی</span>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="opto-sa-grid">
+      <div class="opto-sa-svg-wrap">
+        <svg viewBox="-26 -24 674 432" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="شماتیک مرحله {{ g.id }}">
+          <!-- Outer laboratory background -->
+          <rect x="0" y="0" width="640" height="400" fill="#f8fafc" stroke="#94a3b8" stroke-width="2" rx="6" />
+
+          <!-- Column (x) and Row (y) coordinates -->
+          {% for c in col_labels %}
+          <text x="{{ c.x }}" y="-7" font-size="11" font-weight="800" fill="#475569" text-anchor="middle">{{ c.label }}</text>
+          {% endfor %}
+          {% for r in row_labels %}
+          <text x="-13" y="{{ r.y }}" font-size="11" font-weight="800" fill="#475569" text-anchor="middle">{{ r.label }}</text>
+          {% endfor %}
+
+          <!-- M6 grid lines & holes -->
+          {% for h in g.holes %}
+          <circle cx="{{ h.cx }}" cy="{{ h.cy }}" r="2.1" fill="#94a3b8" opacity="0.65" />
+          {% endfor %}
+
+          <!-- Walls -->
+          {% for w in g.walls %}
+          <rect x="{{ w.x }}" y="{{ w.y }}" width="40" height="40" fill="#1e3a5f" stroke="#0f172a" stroke-width="0.7" />
+          {% endfor %}
+
+          <!-- Risk Zone Highlight (Stages 6-10) -->
+          {% if g.risk_rect %}
+          <rect x="{{ g.risk_rect.x }}" y="{{ g.risk_rect.y }}" width="{{ g.risk_rect.w }}" height="{{ g.risk_rect.h }}"
+                fill="rgba(245, 158, 11, 0.16)" stroke="#f59e0b" stroke-width="1.8" stroke-dasharray="5 3" rx="6" />
+          <text x="{{ g.risk_rect.x|add:6 }}" y="{{ g.risk_rect.y|add:14 }}" font-size="9.5" font-weight="800" fill="#b45309">RISK</text>
+          {% endif %}
+
+          <!-- Start & Exit -->
+          {% if g.start %}
+          <rect x="{{ g.start.x|add:4 }}" y="{{ g.start.y|add:4 }}" width="32" height="32" rx="8" fill="#0284c7" opacity="0.18" stroke="#0284c7" stroke-width="2" />
+          <text x="{{ g.start.cx }}" y="{{ g.start.cy|add:4 }}" font-size="12" font-weight="900" fill="#0369a1" text-anchor="middle">S</text>
+          {% endif %}
+          {% if g.exit %}
+          <rect x="{{ g.exit.x|add:4 }}" y="{{ g.exit.y|add:4 }}" width="32" height="32" rx="8" fill="#10b981" opacity="0.22" stroke="#059669" stroke-width="2" />
+          <text x="{{ g.exit.cx }}" y="{{ g.exit.cy|add:4 }}" font-size="12" font-weight="900" fill="#047857" text-anchor="middle">E</text>
+          {% endif %}
+
+          <!-- Pressure Plate (Level 3) -->
+          {% for pl in g.plates %}
+          <circle cx="{{ pl.cx }}" cy="{{ pl.cy }}" r="13" fill="#f59e0b" opacity="0.3" stroke="#d97706" stroke-width="2" />
+          <text x="{{ pl.cx }}" y="{{ pl.cy|add:4 }}" font-size="11" font-weight="900" fill="#92400e" text-anchor="middle">P</text>
+          {% endfor %}
+
+          <!-- Safe and Risk Mouse Paths -->
+          {% if g.safe_poly %}
+          <polyline points="{{ g.safe_poly }}" fill="none" stroke="#06b6d4" stroke-width="3.2" stroke-dasharray="7 5" stroke-linecap="round" stroke-linejoin="round" opacity="0.88" />
+          {% endif %}
+          {% if g.risk_poly %}
+          <polyline points="{{ g.risk_poly }}" fill="none" stroke="#f59e0b" stroke-width="2.6" stroke-dasharray="4 4" stroke-linecap="round" stroke-linejoin="round" opacity="0.92" />
+          {% endif %}
+
+          <!-- Radar Sweeping & Moving Rail Indicators -->
+          {% for lsr in g.lasers %}
+            {% if lsr.type == 'sweeping' %}
+            <circle cx="{{ lsr.cx }}" cy="{{ lsr.cy }}" r="28" fill="rgba(239, 68, 68, 0.10)" stroke="#ef4444" stroke-width="1.5" stroke-dasharray="4 3" />
+            <circle cx="{{ lsr.cx }}" cy="{{ lsr.cy }}" r="7" fill="#dc2626" />
+            <text x="{{ lsr.cx }}" y="{{ lsr.cy|add:16 }}" font-size="8.5" font-weight="800" fill="#991b1b" text-anchor="middle">RADAR</text>
+            {% elif lsr.type == 'rail' %}
+            <line x1="{{ lsr.cx }}" y1="{{ lsr.cy }}" x2="{{ lsr.x2 }}" y2="{{ lsr.y2 }}" stroke="#0284c7" stroke-width="4" stroke-linecap="round" opacity="0.65" />
+            <rect x="{{ lsr.cx|add:-7 }}" y="{{ lsr.cy|add:-7 }}" width="14" height="14" rx="3" fill="#0369a1" />
+            <text x="{{ lsr.cx|add:160 }}" y="{{ lsr.cy|add:-8 }}" font-size="9" font-weight="800" fill="#0369a1" text-anchor="middle">RAIL</text>
+            {% endif %}
+          {% endfor %}
+
+          <!-- Traced Laser Rays -->
+          {% for r in g.rays %}
+            {% if r.style == 'ir' %}
+            <line x1="{{ r.x1 }}" y1="{{ r.y1 }}" x2="{{ r.x2 }}" y2="{{ r.y2 }}" stroke="#16a34a" stroke-width="3.2" stroke-dasharray="5 3" stroke-linecap="round" />
+            {% elif r.style == 'pulse' %}
+            <line x1="{{ r.x1 }}" y1="{{ r.y1 }}" x2="{{ r.x2 }}" y2="{{ r.y2 }}" stroke="#f97316" stroke-width="2.4" stroke-dasharray="3 3" opacity="0.85" />
+            {% elif r.wl == 532 %}
+            <line x1="{{ r.x1 }}" y1="{{ r.y1 }}" x2="{{ r.x2 }}" y2="{{ r.y2 }}" stroke="#10b981" stroke-width="3.4" stroke-linecap="round" />
+            {% else %}
+            <line x1="{{ r.x1 }}" y1="{{ r.y1 }}" x2="{{ r.x2 }}" y2="{{ r.y2 }}" stroke="#ef4444" stroke-width="3.2" stroke-linecap="round" />
+            {% endif %}
+          {% endfor %}
+
+          <!-- Detectors -->
+          {% for d in g.detectors %}
+          <circle cx="{{ d.cx }}" cy="{{ d.cy }}" r="13" fill="#10b981" opacity="0.22" stroke="#059669" stroke-width="2.2" />
+          <text x="{{ d.cx }}" y="{{ d.cy|add:4 }}" font-size="11" font-weight="900" fill="#065f46" text-anchor="middle">D</text>
+          {% endfor %}
+
+          <!-- Placed Solution Optics -->
+          {% for o in g.optics %}
+          <g>
+            {% if o.kind == 'mirror' or o.kind == 'splitter' or o.kind == 'dichroic' %}
+            <line x1="{{ o.lx1 }}" y1="{{ o.ly1 }}" x2="{{ o.lx2 }}" y2="{{ o.ly2 }}"
+                  stroke="{% if o.kind == 'dichroic' %}#9333ea{% elif o.kind == 'splitter' %}#0284c7{% else %}#059669{% endif %}"
+                  stroke-width="5.5" stroke-linecap="round" />
+            {% elif o.kind == 'prism' %}
+            <polygon points="{{ o.px }},{{ o.py|add:-14 }} {{ o.px|add:13 }},{{ o.py|add:11 }} {{ o.px|add:-13 }},{{ o.py|add:11 }}"
+                     fill="#38bdf8" fill-opacity="0.55" stroke="#0284c7" stroke-width="2" />
+            {% elif o.kind == 'lens' %}
+            <ellipse cx="{{ o.px }}" cy="{{ o.py }}" rx="6" ry="15" fill="#bae6fd" stroke="#0284c7" stroke-width="2" />
+            {% else %}
+            <circle cx="{{ o.px }}" cy="{{ o.py }}" r="12" fill="#0f172a" stroke="#f59e0b" stroke-width="2.2" />
+            {% endif %}
+            <rect x="{{ o.px|add:-19 }}" y="{{ o.py|add:-25 }}" width="38" height="13" rx="4" fill="#001d3d" />
+            <text x="{{ o.px }}" y="{{ o.py|add:-15 }}" font-size="8.2" font-weight="800" fill="#ffd60a" text-anchor="middle">
+              {{ o.short }}{% if o.kind == 'mirror' or o.kind == 'splitter' or o.kind == 'dichroic' or o.kind == 'prism' or o.kind == 'polarizer' %} {{ o.angle }}°{% endif %}
+            </text>
+          </g>
+          {% endfor %}
+        </svg>
+      </div>
+
+      <div>
+        <div class="opto-sa-box">
+          <h3>خلاصه مهندسی راه‌حل</h3>
+          <p style="margin:0;font-size:13px;line-height:1.75;color:#f8fafc;">{{ g.summary }}</p>
+        </div>
+
+        {% if g.optics %}
+        <div class="opto-sa-box">
+          <h3>چیدمان المان‌ها روی حفره‌های M6 (x=ستون از چپ, y=سطر از بالا)</h3>
+          <ul>
+            {% for o in g.optics %}
+            <li>
+              <strong>{{ o.label }}</strong> در خانه <code>({{ o.cx }}, {{ o.cy }})</code>
+              {% if o.kind == 'mirror' or o.kind == 'splitter' or o.kind == 'dichroic' or o.kind == 'prism' or o.kind == 'polarizer' %}
+              — زاویه: <strong>{{ o.angle }}°</strong>
+              {% endif %}
+            </li>
+            {% endfor %}
+          </ul>
+        </div>
+        {% endif %}
+
+        <div class="opto-sa-box">
+          <h3>گام‌های اجرا (اپتیک + حرکت موش)</h3>
+          <ol>
+            {% for s in g.steps %}
+            <li>{{ s }}</li>
+            {% endfor %}
+          </ol>
+        </div>
+      </div>
+    </div>
+
+    {% if g.variant_rows %}
+    <div class="opto-sa-box" style="margin-top:14px;margin-bottom:0;">
+      <h3>جدول پاسخ همه واریانت‌های تصادفی این مرحله — {{ g.variant_note }}</h3>
+      <table class="opto-sa-var-table">
+        <thead>
+          <tr>
+            <th>حالت / واریانت سرور</th>
+            <th>تنظیم دقیق و فرمول پاسخ</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for vr in g.variant_rows %}
+          <tr>
+            <td><strong>{{ vr.label }}</strong></td>
+            <td>{{ vr.solution }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div style="margin-top:10px;font-size:12px;color:#94a3b8;">{{ g.variant_note }}</div>
+    {% endif %}
+  </section>
+  {% endfor %}
+</div>
+{% endblock %}

@@ -3,10 +3,10 @@
 {% block extra_head %}
 <link rel="stylesheet" href="/assets/css/yalda-utilities.css">
 <link rel="stylesheet" href="/assets/css/yalda.css?v=7">
-<link rel="stylesheet" href="/assets/css/opto_maze.css?v=14">
+<link rel="stylesheet" href="/assets/css/opto_maze.css?v=16">
 <script defer src="/assets/js/yalda.js?v=7"></script>
 <script defer src="/assets/js/vendor/three.min.js"></script>
-<script defer src="/assets/js/opto_maze.js?v=13"></script>
+<script defer src="/assets/js/opto_maze.js?v=14"></script>
 {% endblock %}
 {% block content %}
 <div id="yalda" dir="rtl">
@@ -29,9 +29,16 @@
         </div>
         {% endif %}
 
-        <a href="{% url 'content:yalda' %}#optical-chess-section" class="opto-back-btn">
-          <span>{{ copy.shared.back }}</span>
-        </a>
+        <div class="flex flex-wrap items-center gap-2">
+          {% if request.user.is_authenticated and request.user.is_superuser %}
+          <a href="{% url 'creator_admin:opto_maze_solutions' %}" class="opto-back-btn" style="background:#052e16;border-color:#34d399;color:#6ee7b7;">
+            <span>🗝 راهنمای شماتیک مراحل (فقط سوپر ادمین)</span>
+          </a>
+          {% endif %}
+          <a href="{% url 'content:yalda' %}#optical-chess-section" class="opto-back-btn">
+            <span>{{ copy.shared.back }}</span>
+          </a>
+        </div>
       </div>
 
       <!-- صحنه تمام‌عرض بازی هزارتوی اپتوژنتیک -->
@@ -43,10 +50,12 @@
            {% if not user.is_authenticated or not user.is_active %}data-auto-toast="لطفاً ابتدا در سایت لاگین کنید." data-login-alert="لطفاً ابتدا در سایت لاگین کنید."{% endif %}
            data-csrf="{{ csrf_token }}"
            data-start-url="{% url 'content:yalda_chess_start' %}"
+           data-pause-url="{% url 'content:yalda_chess_pause' %}"
            data-score-url="{% url 'content:yalda_chess_score' %}"
            data-leaderboard-url="{% url 'content:yalda_chess_leaderboard' %}"
            data-replay-url-tpl="/quantum-yalda/opto-mouse-maze/replay/__LEVEL__/"
            data-standings-url="{% url 'content:yalda_chess_standings' %}"
+           data-exit-url="{% url 'content:yalda' %}#optical-chess-section"
            data-ws-url="/ws/opto-maze/"
            data-mirror-label="{{ copy.board.mirror_label }}"
            data-hit="{{ copy.board.hit }}">
@@ -61,17 +70,19 @@
               <h2 class="opto-hud-title">هزارتوی اپتوژنتیک (Opto-Mouse Maze Pro 3D)</h2>
               <div class="opto-hud-actions">
                 <button type="button" id="opto-fullscreen-btn" class="opto-btn opto-fs-cta" data-fullframe-toggle title="فول‌فریم کردن بازی (ESC برای خروج)">⛶ فول‌فریم کامل</button>
+                <button type="button" id="opto-pause-btn" class="opto-btn opto-pause-btn" title="توقف موقت و تار کردن صفحه بازی">⏸ توقف</button>
                 <button type="button" id="opto-zoom-in" class="opto-btn" title="بزرگ‌نمایی">+</button>
                 <button type="button" id="opto-zoom-out" class="opto-btn" title="کوچک‌نمایی">−</button>
                 <button type="button" id="opto-cam-reset" class="opto-btn">🎥 بازنشانی دوربین</button>
                 <button type="button" id="opto-sound-btn" class="opto-btn">🔊 صدا: روشن</button>
+                <button type="button" id="opto-exit-btn" class="opto-btn opto-exit-btn" title="خروج از بازی و بازگشت">🚪 خروج از بازی</button>
               </div>
             </div>
             <div class="opto-stats">
               <span class="opto-pill">مرحله: <strong id="hud-level">1 / 10</strong></span>
               <span class="opto-pill" id="hud-attempt-pill">تلاش: <strong id="hud-attempt">۱ از ۲</strong></span>
               <span class="opto-pill" id="hud-time-pill">زمان: <strong id="hud-time">0.0s</strong></span>
-              <span class="opto-pill" id="hud-heat-pill">دمای فیبر: <strong id="hud-heat">0%</strong></span>
+              <span class="opto-pill" id="hud-heat-pill">دمای منبع لیزر: <strong id="hud-heat">0%</strong></span>
               <span class="opto-pill">سنسور: <strong id="hud-detectors">0 / 1</strong></span>
               <span class="opto-pill">پالس نوری: <strong id="hud-pulses">0</strong></span>
               <span class="opto-pill" id="hud-errors-pill">خطاها: <strong id="hud-errors">0</strong></span>
@@ -160,6 +171,21 @@
               </div>
             </div>
 
+            <div id="opto-pause-overlay" class="opto-overlay-msg opto-pause-overlay" hidden>
+              <div class="opto-overlay-card opto-pause-card">
+                <div class="opto-brief-top">
+                  <span class="opto-brief-pill">توقف موقت (Paused)</span>
+                </div>
+                <h3>⏸ بازی متوقف شده است</h3>
+                <p>جهت حفظ عدالت رقابت و جلوگیری از محاسبه در حالت توقف، میز اپتیک تا زمان ادامه تار (Blur) شد.</p>
+                <div class="flex flex-wrap justify-center gap-2">
+                  <button type="button" id="opto-resume-btn" class="opto-btn primary">▶ ادامه بازی</button>
+                  <button type="button" id="opto-pause-restart-btn" class="opto-btn">↺ شروع مجدد مرحله</button>
+                  <button type="button" id="opto-pause-exit-btn" class="opto-btn opto-exit-btn">🚪 خروج از بازی</button>
+                </div>
+              </div>
+            </div>
+
             <div id="opto-overlay" class="opto-overlay-msg" hidden>
               <div class="opto-overlay-card">
                 <h3 id="opto-overlay-title"></h3>
@@ -179,7 +205,7 @@
           <div class="opto-quick-rules">
             <span class="opto-rule-chip">⏱ تایمر صعودی بدون باخت زمانی</span>
             <span class="opto-rule-chip">⚖ ۲ تلاش امتیازی + تمرین آزاد نامحدود</span>
-            <span class="opto-rule-chip danger">🔥 دمای ۱۰۰٪ فیبر: توقف ۱.۵s و -۱۰۰ امتیاز</span>
+            <span class="opto-rule-chip danger">🔥 داغی ۱۰۰٪ منبع لیزر: توقف موش ۱.۵s و -۱۰۰ امتیاز</span>
             <button type="button" id="opto-restart-btn" class="opto-btn">↺ ریست مرحله</button>
           </div>
           <div class="opto-dpad" aria-label="کنترل جهت موش">
@@ -197,21 +223,6 @@
 
         <!-- انتخاب مراحل ۱ تا ۱۰ -->
         <div id="opto-level-bar" class="opto-levels"></div>
-        <div id="opto-save-status" class="opto-save-status">
-          {% if user.is_authenticated and user.is_active %}
-            ✅ امتیازات شما به صورت زنده برای <strong style="color:#0284c7;"><bdi>{{ user.display_name }}</bdi></strong> ذخیره می‌شود (<a href="{% url 'accounts:profile' %}" style="color:#0369a1;text-decoration:underline;min-height:0;">مشاهده کارنامه در پروفایل</a>).
-          {% else %}
-            ℹ️ در حال بازی به عنوان مهمان هستید؛ برای ثبت رسمی امتیاز در جدول برترین‌ها <a href="{% url 'student:login' %}?next={% url 'content:yalda_chess' %}" style="color:#0369a1;font-weight:800;text-decoration:underline;min-height:0;">وارد حساب خود شوید</a>.
-          {% endif %}
-        </div>
-
-        <!-- راهنمای المان‌ها و تجهیزات -->
-        <div class="opto-legend-grid">
-          {% if copy.board.legend_source %}<div class="opto-legend-item">{{ copy.board.legend_source }}</div>{% endif %}
-          {% if copy.board.legend_mirror %}<div class="opto-legend-item">{{ copy.board.legend_mirror }}</div>{% endif %}
-          {% if copy.board.legend_obstacle %}<div class="opto-legend-item">{{ copy.board.legend_obstacle }}</div>{% endif %}
-          {% if copy.board.legend_target %}<div class="opto-legend-item">{{ copy.board.legend_target }}</div>{% endif %}
-        </div>
         {% if not user.is_authenticated or not user.is_active %}
         </div>
         {% if not section.is_locked and not yalda_event.is_locked %}

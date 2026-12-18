@@ -24,6 +24,7 @@ from django.db.models import Count, Prefetch, Q
 from django.http import FileResponse, Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
@@ -38,8 +39,9 @@ from content.views import (
     published_yalda_sections,
 )
 from content.opto_consumers import OPTO_MAZE_GROUP
+from content.opto_verifier import verify_opto_submission
 from content.yalda_copy import YALDA_COPY, resolve_copy
-from content.yalda_models import OptoMazeAttempt, OptoMazeScore, YaldaEntry, YaldaField, YaldaSignup
+from content.yalda_models import OptoMazeAttempt, OptoMazeRunSession, OptoMazeScore, YaldaEntry, YaldaField, YaldaSignup
 
 PHOTO_KEYS = ('golden', 'yalda')
 MAX_BYTES = 4 * 1024 * 1024
@@ -431,9 +433,11 @@ def chess(request):
                 for row in OptoMazeAttempt.objects.filter(user=request.user, is_official=True)
                 .values('level').annotate(c=Count('id'))
             }
+        max_lvl = user_rec.max_level if user_rec else 0
         ctx['maze_progress'] = {
             'total_score': user_rec.total_score if user_rec else 0,
-            'max_level': user_rec.max_level if user_rec else 0,
+            'max_level': max_lvl,
+            'max_unlocked': 10 if (request.user.is_authenticated and request.user.is_superuser) else min(10, max_lvl + 1),
             'total_errors': user_rec.total_errors if user_rec else 0,
             'level_scores': user_rec.level_scores if user_rec else {},
             'attempts': attempt_counts,
@@ -616,7 +620,7 @@ def leader_avatar(request, token):
 
 LAB_BADGE_ORDER = ('flawless', 'sniper', 'risk_taker')
 LAB_BADGE_META = {
-    'flawless': {'slug': 'flawless', 'label': '✨ بدون خطا', 'title': 'عبور با صفر خطا (لیزر، دتکتور و فیبر) · +۱۵٪ امتیاز'},
+    'flawless': {'slug': 'flawless', 'label': '✨ بدون خطا', 'title': 'عبور با صفر خطا (لیزر، دتکتور و منبع لیزر) · +۱۵٪ امتیاز'},
     'sniper': {'slug': 'sniper', 'label': '🎯 تک‌تیرانداز فوتونی', 'title': 'قفل دتکتور در اولین برخورد بدون آلارم ۰.۵ ثانیه · +۱۰٪ امتیاز'},
     'risk_taker': {'slug': 'risk_taker', 'label': '⚡ ریسک‌پذیر', 'title': 'عبور از مسیر کوتاه و مرگبار در مراحل ۶ تا ۱۰'},
 }
@@ -876,6 +880,33 @@ OPTO_RUN_SALT = 'opto-maze-run-v2'
 OPTO_OFFICIAL_ATTEMPTS = 2
 
 
+def _user_max_unlocked_level(user):
+    if user and user.is_superuser:
+        return 10
+    rec = OptoMazeScore.objects.filter(user=user).first()
+    return min(10, (rec.max_level if rec else 0) + 1)
+
+
+def _decode_run_token(raw_token, user, expected_level=None):
+    token_str = str(raw_token or '').strip()
+    if not token_str:
+        return None, JsonResponse({'ok': False, 'error': 'missing_run_token'}, status=400)
+    try:
+        data = signing.loads(token_str, salt=OPTO_RUN_SALT, max_age=7200)
+    except signing.SignatureExpired:
+        return None, JsonResponse({'ok': False, 'error': 'expired_run_token'}, status=400)
+    except signing.BadSignature:
+        return None, JsonResponse({'ok': False, 'error': 'invalid_run_token'}, status=400)
+    if (
+        not isinstance(data, dict)
+        or data.get('u') != user.pk
+        or not data.get('jti')
+        or (expected_level is not None and data.get('l') != expected_level)
+    ):
+        return None, JsonResponse({'ok': False, 'error': 'token_mismatch'}, status=403)
+    return data, None
+
+
 @require_POST
 @login_required(login_url='student:login')
 def chess_start(request):
@@ -891,15 +922,29 @@ def chess_start(request):
     if level not in MAZE_LEVEL_SPECS:
         return JsonResponse({'ok': False, 'error': 'invalid_level'}, status=400)
 
+    max_unlocked = _user_max_unlocked_level(request.user)
+    if level > max_unlocked:
+        return JsonResponse({'ok': False, 'error': 'level_locked', 'max_unlocked': max_unlocked}, status=403)
+
     official_used = OptoMazeAttempt.objects.filter(
         user=request.user, level=level, is_official=True
     ).count()
     variant_index, variant_data = _pick_level_variant(level)
+    run_jti = uuid4().hex
+    started_at = time.time()
+    OptoMazeRunSession.objects.create(
+        user=request.user,
+        level=level,
+        run_jti=run_jti,
+        variant_index=variant_index,
+        variant_payload=variant_data,
+        started_at=started_at,
+    )
     token_payload = {
         'u': request.user.pk,
         'l': level,
-        't0': time.time(),
-        'jti': uuid4().hex,
+        't0': started_at,
+        'jti': run_jti,
         'vi': variant_index,
         'vp': variant_data,
     }
@@ -908,12 +953,56 @@ def chess_start(request):
         'ok': True,
         'run_token': run_token,
         'level': level,
+        'max_unlocked': max_unlocked,
         'variant_index': variant_index,
         'variant': variant_data,
         'official_used': official_used,
         'official_max': OPTO_OFFICIAL_ATTEMPTS,
         'is_practice': official_used >= OPTO_OFFICIAL_ATTEMPTS,
     })
+
+
+@require_POST
+@login_required(login_url='student:login')
+def chess_pause(request):
+    if not request.user.is_active:
+        raise PermissionDenied
+    section = _section('chess', chess=True)
+    _ensure_unlocked(published_yalda_event().first(), section)
+    try:
+        payload = json.loads(request.body.decode('utf-8') or '{}')
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return JsonResponse({'ok': False, 'error': 'invalid_json'}, status=400)
+
+    action = str(payload.get('action', '') or '').strip().lower()
+    if action not in ('pause', 'resume'):
+        return JsonResponse({'ok': False, 'error': 'invalid_action'}, status=400)
+
+    token_data, err_resp = _decode_run_token(payload.get('run_token'), request.user)
+    if err_resp is not None:
+        return err_resp
+
+    run_jti = str(token_data['jti'])[:64]
+    with transaction.atomic():
+        session = (
+            OptoMazeRunSession.objects.select_for_update()
+            .filter(run_jti=run_jti, user=request.user, consumed_at__isnull=True)
+            .first()
+        )
+        if session is None:
+            return JsonResponse({'ok': False, 'error': 'invalid_run_session'}, status=400)
+        now = time.time()
+        if action == 'pause':
+            if session.paused_at is None:
+                session.paused_at = now
+                session.pause_count = min(65000, session.pause_count + 1)
+                session.save(update_fields=['paused_at', 'pause_count'])
+            return JsonResponse({'ok': True, 'paused': True, 'paused_ms': session.paused_ms})
+        if session.paused_at is not None:
+            session.paused_ms += int(max(0.0, (now - session.paused_at) * 1000))
+            session.paused_at = None
+            session.save(update_fields=['paused_at', 'paused_ms'])
+        return JsonResponse({'ok': True, 'paused': False, 'paused_ms': session.paused_ms})
 
 
 @require_GET
@@ -998,54 +1087,11 @@ def chess_score(request):
     ):
         return JsonResponse({'ok': False, 'error': 'out_of_range'}, status=400)
 
-    raw_token = str(payload.get('run_token', '') or '').strip()
-    if not raw_token:
-        return JsonResponse({'ok': False, 'error': 'missing_run_token'}, status=400)
-    try:
-        token_data = signing.loads(raw_token, salt=OPTO_RUN_SALT, max_age=7200)
-    except signing.SignatureExpired:
-        return JsonResponse({'ok': False, 'error': 'expired_run_token'}, status=400)
-    except signing.BadSignature:
-        return JsonResponse({'ok': False, 'error': 'invalid_run_token'}, status=400)
+    token_data, err_resp = _decode_run_token(payload.get('run_token'), request.user, expected_level=level)
+    if err_resp is not None:
+        return err_resp
 
-    if (
-        not isinstance(token_data, dict)
-        or token_data.get('u') != request.user.pk
-        or token_data.get('l') != level
-        or not token_data.get('jti')
-    ):
-        return JsonResponse({'ok': False, 'error': 'token_mismatch'}, status=403)
-
-    server_elapsed_ms = int(max(0.0, (time.time() - float(token_data.get('t0', 0))) * 1000))
-    if server_elapsed_ms < spec['min_time_ms']:
-        return JsonResponse({'ok': False, 'error': 'too_fast'}, status=400)
-    # Authoritative duration prevents both fast-clock spoofing and artificial shrinkage
-    time_ms = max(server_elapsed_ms, client_time_ms if client_time_ms <= server_elapsed_ms + 3000 else server_elapsed_ms)
-
-    # Exact score formula (no timeout loss; inverse speed bonus + optical efficiency - penalties + lab badges multiplier)
-    mult = spec['mult']
-    base = round(1000 * mult)
-    elapsed_s = time_ms / 1000.0
-    p_time = round((1200.0 * mult) / (1.0 + (elapsed_s / spec['par_time_s']) ** 1.6))
-    unused_elements = max(0, spec['inv'] - elements_used)
-    p_opt = max(0, (spec['par_pulses'] - pulses) * 8) + (unused_elements * round(220 * mult))
-    penalties = (laser_hits * 150) + (detector_burns * 200) + (overheats * 100)
-    raw_subtotal = max(0, base + p_time + p_opt - penalties)
-
-    badges = []
-    if laser_hits == 0 and detector_burns == 0 and overheats == 0:
-        badges.append('flawless')
-    if level >= 5 and detector_burns == 0 and bool(payload.get('first_shot_sniper')):
-        badges.append('sniper')
-    if level >= 6 and bool(payload.get('took_risk_path')):
-        badges.append('risk_taker')
-
-    flawless_bonus = round(raw_subtotal * 0.15) if 'flawless' in badges else 0
-    sniper_bonus = round(raw_subtotal * 0.10) if 'sniper' in badges else 0
-    level_score = max(0, raw_subtotal + flawless_bonus + sniper_bonus)
     run_jti = str(token_data['jti'])[:64]
-    variant_index = int(token_data.get('vi', 0) or 0)
-    variant_payload = token_data.get('vp') if isinstance(token_data.get('vp'), dict) else {}
     replay_clean = _sanitize_replay(payload.get('replay_data'))
 
     with transaction.atomic():
@@ -1056,8 +1102,69 @@ def chess_score(request):
         )
         _ensure_unlocked(yalda_block, locked_section)
 
-        if OptoMazeAttempt.objects.select_for_update().filter(run_jti=run_jti).exists():
+        run_session = (
+            OptoMazeRunSession.objects.select_for_update()
+            .filter(run_jti=run_jti, user=request.user)
+            .first()
+        )
+        if run_session is None or run_session.level != level:
+            return JsonResponse({'ok': False, 'error': 'invalid_run_session'}, status=400)
+        if run_session.consumed_at is not None or OptoMazeAttempt.objects.select_for_update().filter(run_jti=run_jti).exists():
             return JsonResponse({'ok': False, 'error': 'replay_detected'}, status=400)
+        if run_session.paused_at is not None:
+            return JsonResponse({'ok': False, 'error': 'run_still_paused'}, status=400)
+
+        record, _ = OptoMazeScore.objects.select_for_update().get_or_create(user=request.user)
+        max_unlocked = 10 if request.user.is_superuser else min(10, record.max_level + 1)
+        if level > max_unlocked:
+            return JsonResponse({'ok': False, 'error': 'level_locked', 'max_unlocked': max_unlocked}, status=403)
+
+        server_active_ms = max(0, int((time.time() - float(run_session.started_at)) * 1000) - int(run_session.paused_ms))
+        if server_active_ms < spec['min_time_ms']:
+            return JsonResponse({'ok': False, 'error': 'too_fast'}, status=400)
+        if client_time_ms < server_active_ms - 3500:
+            return JsonResponse({'ok': False, 'error': 'time_tampered'}, status=400)
+        time_ms = max(server_active_ms, client_time_ms if client_time_ms <= server_active_ms + 3000 else server_active_ms)
+
+        variant_index = int(run_session.variant_index or 0)
+        variant_payload = dict(run_session.variant_payload or {})
+
+        ok_ver, err_ver, verified = verify_opto_submission(
+            level,
+            variant_payload,
+            replay_clean,
+            time_ms=time_ms,
+            laser_hits=laser_hits,
+            detector_burns=detector_burns,
+            client_sniper=payload.get('first_shot_sniper'),
+        )
+        if not ok_ver:
+            return JsonResponse({'ok': False, 'error': err_ver}, status=400)
+
+        elements_used = int(verified['elements_used'])
+        sniper_ok = bool(verified['first_shot_sniper'])
+        took_risk_server = bool(verified['took_risk_path'])
+
+        mult = spec['mult']
+        base = round(1000 * mult)
+        elapsed_s = time_ms / 1000.0
+        p_time = round((1200.0 * mult) / (1.0 + (elapsed_s / spec['par_time_s']) ** 1.6))
+        unused_elements = max(0, spec['inv'] - elements_used)
+        p_opt = max(0, (spec['par_pulses'] - pulses) * 8) + (unused_elements * round(220 * mult))
+        penalties = (laser_hits * 150) + (detector_burns * 200) + (overheats * 100)
+        raw_subtotal = max(0, base + p_time + p_opt - penalties)
+
+        badges = []
+        if laser_hits == 0 and detector_burns == 0 and overheats == 0:
+            badges.append('flawless')
+        if sniper_ok:
+            badges.append('sniper')
+        if level >= 6 and took_risk_server:
+            badges.append('risk_taker')
+
+        flawless_bonus = round(raw_subtotal * 0.15) if 'flawless' in badges else 0
+        sniper_bonus = round(raw_subtotal * 0.10) if 'sniper' in badges else 0
+        level_score = max(0, raw_subtotal + flawless_bonus + sniper_bonus)
 
         official_count = OptoMazeAttempt.objects.select_for_update().filter(
             user=request.user, level=level, is_official=True
@@ -1084,8 +1191,9 @@ def chess_score(request):
             replay_data=replay_clean,
             run_jti=run_jti,
         )
+        run_session.consumed_at = timezone.now()
+        run_session.save(update_fields=['consumed_at'])
 
-        record, _ = OptoMazeScore.objects.select_for_update().get_or_create(user=request.user)
         if is_official:
             scores = dict(record.level_scores or {})
             prev = int(scores.get(str(level), 0))
@@ -1122,6 +1230,7 @@ def chess_score(request):
         'level_scores': record.level_scores or {},
         'total_score': record.total_score,
         'max_level': record.max_level,
+        'max_unlocked': 10 if request.user.is_superuser else min(10, record.max_level + 1),
         'total_errors': record.total_errors,
         'badges': badges,
         'badge_items': _serialize_badges(badges),
