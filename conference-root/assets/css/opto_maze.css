@@ -389,6 +389,7 @@ body.opto-fullframe-open #chatbot-launcher {
     object-fit: cover;
     object-position: center;
     display: block;
+    filter: contrast(1.08) saturate(1.16) brightness(0.97);
 }
 
 .opto-eye-lid {
@@ -508,8 +509,157 @@ body.opto-fullframe-open #chatbot-launcher {
 .opto-live-tint {
     position: absolute;
     inset: 0;
-    background: linear-gradient(180deg, rgba(0, 29, 61, 0.04) 0%, rgba(0, 53, 102, 0.24) 100%);
+    background: linear-gradient(150deg, rgba(56, 189, 248, 0.16) 0%, rgba(0, 53, 102, 0.18) 55%, rgba(0, 29, 61, 0.34) 100%);
+    mix-blend-mode: soft-light;
     pointer-events: none;
+}
+
+/* Fiber Overheat & Error HUD States */
+#view-chess .opto-pill.is-warm {
+    background: #fef3c7;
+    border-color: #f59e0b;
+    color: #92400e;
+}
+#view-chess .opto-pill.is-overheat {
+    background: #fee2e2;
+    border-color: #ef4444;
+    color: #991b1b;
+    animation: pulseLive 0.6s infinite;
+}
+
+/* Pre-Level Briefing Modal */
+.opto-brief-card {
+    max-width: 520px;
+    text-align: right;
+    border-color: #0284c7;
+}
+.opto-brief-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 10px;
+}
+.opto-brief-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: #e0f2fe;
+    border: 1px solid #7dd3fc;
+    color: #0369a1;
+    font-size: 11px;
+    font-weight: 800;
+}
+.opto-brief-attempt {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 11px;
+    border-radius: 999px;
+    background: #ecfdf5;
+    border: 1px solid #6ee7b7;
+    color: #047857;
+    font-size: 11px;
+    font-weight: 800;
+}
+.opto-brief-attempt.is-practice {
+    background: #fef3c7;
+    border-color: #f59e0b;
+    color: #92400e;
+}
+.opto-brief-specs {
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    border-radius: 12px;
+    padding: 9px 12px;
+    color: #0f172a;
+    font-size: 12px;
+    font-weight: 700;
+    direction: ltr;
+    text-align: center;
+    margin: 0 0 10px !important;
+}
+.opto-brief-warning {
+    background: #fef2f2;
+    border: 1.5px solid #f87171;
+    border-radius: 12px;
+    padding: 9px 12px;
+    color: #991b1b;
+    font-size: 11.5px;
+    font-weight: 800;
+    line-height: 1.65;
+    margin-bottom: 10px;
+}
+.opto-brief-rules {
+    font-size: 11.5px !important;
+    line-height: 1.7;
+    color: #334155 !important;
+    margin-bottom: 14px !important;
+}
+#opto-brief-start-btn {
+    width: 100%;
+    justify-content: center;
+}
+
+/* Draggable Optical Cards & Selected Controls */
+#view-chess .opto-tool-btn[draggable="true"] {
+    cursor: grab;
+}
+#view-chess .opto-tool-btn.is-dragging {
+    opacity: 0.48;
+    border-style: dashed;
+    border-color: #0284c7;
+}
+.opto-sel-readout {
+    padding: 6px 8px;
+    border-radius: 10px;
+    background: #e0f2fe;
+    border: 1px solid #7dd3fc;
+    color: #001d3d;
+    font-size: 11px;
+    font-weight: 800;
+    text-align: center;
+}
+.opto-rot-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+}
+
+/* Live Per-Level Leaderboard Tabs */
+.opto-board-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+}
+#view-chess .opto-board-tab {
+    padding: 4px 10px;
+    min-height: 0;
+    border-radius: 9px;
+    border: 1px solid #16456e;
+    background: rgba(0, 8, 20, 0.72);
+    color: #cbd5e1;
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 800;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+#view-chess .opto-board-tab:hover {
+    border-color: #38bdf8;
+    color: #ffffff;
+}
+#view-chess .opto-board-tab.active {
+    background: #38bdf8;
+    border-color: #7dd3fc;
+    color: #000814;
+}
+@keyframes podiumFlash {
+    0% { transform: scale(0.97); box-shadow: 0 0 22px rgba(255, 214, 10, 0.55); }
+    100% { transform: scale(1); box-shadow: none; }
+}
+.opto-podium-item.is-updated {
+    animation: podiumFlash 0.6s ease-out;
 }
 
 .opto-live-badge {

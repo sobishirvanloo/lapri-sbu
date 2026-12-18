@@ -1,3 +1,4 @@
+import json
 import tempfile
 from importlib import import_module
 from io import BytesIO
@@ -250,17 +251,40 @@ class YaldaCmsTests(TestCase):
         )
         self.assertEqual(anon_resp.status_code, 302)
 
+        from unittest.mock import patch
+
         self.client.force_login(student)
-        ok_resp = self.client.post(
-            '/quantum-yalda/opto-mouse-maze/score/',
-            data='{"level":1,"time_ms":5000,"pulses":8,"deaths":0,"optical_saved":true}',
-            content_type='application/json',
-        )
+        with patch('content.yalda.time.time', return_value=1000.0):
+            start_resp = self.client.post(
+                '/quantum-yalda/opto-mouse-maze/start/',
+                data='{"level":1}',
+                content_type='application/json',
+            )
+            self.assertEqual(start_resp.status_code, 200)
+            run_token = start_resp.json()['run_token']
+
+        with patch('content.yalda.time.time', return_value=1005.0):
+            ok_resp = self.client.post(
+                '/quantum-yalda/opto-mouse-maze/score/',
+                data=json.dumps({
+                    'level': 1,
+                    'run_token': run_token,
+                    'time_ms': 5000,
+                    'pulses': 8,
+                    'laser_hits': 0,
+                    'detector_burns': 0,
+                    'overheats': 0,
+                    'elements_used': 0,
+                }),
+                content_type='application/json',
+            )
         self.assertEqual(ok_resp.status_code, 200)
         payload = ok_resp.json()
         self.assertTrue(payload['ok'])
+        self.assertTrue(payload['is_official'])
         self.assertGreater(payload['total_score'], 1000)
         self.assertEqual(len(payload['top3']), 1)
+        self.assertIn('1', payload['per_level'])
         self.assertEqual(OptoMazeScore.objects.get(user=student).max_level, 1)
         self.assertEqual(payload['level_scores'].get('1'), payload['level_score'])
 

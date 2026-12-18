@@ -1,8 +1,12 @@
 """Security and functional verification tests for header auth bar, user profile, avatar upload, and live game scoring."""
+import json
 from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
+from asgiref.sync import async_to_sync
+from channels.testing import WebsocketCommunicator
 from django.core import signing
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
@@ -10,8 +14,9 @@ from PIL import Image
 
 from accounts.models import User
 from audit.models import AuditLog
+from config.asgi import application
 from content.models import YaldaSection
-from content.yalda_models import OptoMazeScore, YaldaEntry, YaldaSignup, YaldaVote
+from content.yalda_models import OptoMazeAttempt, OptoMazeScore, YaldaEntry, YaldaSignup, YaldaVote
 from tests.helpers import make_user, seed
 
 
@@ -165,11 +170,29 @@ class HeaderProfileAvatarSecurityTests(TestCase):
         self.assertIn("csrftoken", game.cookies)
         self.assertContains(game, 'data-authenticated="1"')
 
-        resp = self.client.post(
-            "/quantum-yalda/opto-mouse-maze/score/",
-            data='{"level":1,"time_ms":4200,"pulses":5,"deaths":0,"optical_saved":true}',
-            content_type="application/json",
-        )
+        with patch("content.yalda.time.time", return_value=1000.0):
+            start = self.client.post(
+                "/quantum-yalda/opto-mouse-maze/start/",
+                data='{"level":1}',
+                content_type="application/json",
+            )
+            self.assertEqual(start.status_code, 200)
+            token = start.json()["run_token"]
+        with patch("content.yalda.time.time", return_value=1004.2):
+            resp = self.client.post(
+                "/quantum-yalda/opto-mouse-maze/score/",
+                data=json.dumps({
+                    "level": 1,
+                    "run_token": token,
+                    "time_ms": 4200,
+                    "pulses": 5,
+                    "laser_hits": 0,
+                    "detector_burns": 0,
+                    "overheats": 0,
+                    "elements_used": 0,
+                }),
+                content_type="application/json",
+            )
         self.assertEqual(resp.status_code, 200)
         payload = resp.json()
         self.assertTrue(payload["ok"])
@@ -262,8 +285,34 @@ class HeaderProfileAvatarSecurityTests(TestCase):
         self.client.logout()
         self.assertEqual(self.client.get(leaders[0]["avatar_url"]).status_code, 404)
 
-    def test_strict_game_rules_speed_and_no_element_bonuses(self):
+    def _start_and_submit(self, level, elapsed_s, *, pulses=6, laser_hits=0, detector_burns=0, overheats=0, elements_used=0):
+        with patch("content.yalda.time.time", return_value=1000.0):
+            start = self.client.post(
+                "/quantum-yalda/opto-mouse-maze/start/",
+                data=json.dumps({"level": level}),
+                content_type="application/json",
+            )
+            self.assertEqual(start.status_code, 200)
+            token = start.json()["run_token"]
+        with patch("content.yalda.time.time", return_value=1000.0 + elapsed_s):
+            return token, self.client.post(
+                "/quantum-yalda/opto-mouse-maze/score/",
+                data=json.dumps({
+                    "level": level,
+                    "run_token": token,
+                    "time_ms": int(elapsed_s * 1000),
+                    "pulses": pulses,
+                    "laser_hits": laser_hits,
+                    "detector_burns": detector_burns,
+                    "overheats": overheats,
+                    "elements_used": elements_used,
+                }),
+                content_type="application/json",
+            )
+
+    def test_strict_game_rules_speed_attempts_anticheat_and_websocket(self):
         student = make_user("strict_gamer", User.Roles.STUDENT, first_name="امیر", last_name="پارسا")
+        other_user = make_user("other_gamer", User.Roles.STUDENT, first_name="سارا", last_name="احمدی")
         self.client.force_login(student)
 
         page = self.client.get("/quantum-yalda/opto-mouse-maze/")
@@ -271,69 +320,138 @@ class HeaderProfileAvatarSecurityTests(TestCase):
         self.assertContains(page, "opto-fullscreen-btn")
         self.assertContains(page, "opto-canvas-fullscreen")
         self.assertContains(page, "opto-tools-dock")
-        self.assertContains(page, "opto-bench-row")
+        self.assertContains(page, "opto-briefing")
+        self.assertContains(page, "opto-board-tabs")
+        self.assertContains(page, "hud-heat")
+        self.assertContains(page, "data-start-url")
+        self.assertContains(page, "data-ws-url")
+        self.assertNotContains(page, "مسدودکننده پرتو")
 
-        # Exceeding strict level time limit (Level 1 max = 31s) is rejected
-        slow = self.client.post(
+        # 1. Missing, tampered, or mismatched run_token is rejected
+        no_tok = self.client.post(
             "/quantum-yalda/opto-mouse-maze/score/",
-            data='{"level":1,"time_ms":35000,"pulses":8,"deaths":0,"elements_used":1}',
+            data='{"level":1,"time_ms":5000,"pulses":8}',
             content_type="application/json",
         )
-        self.assertEqual(slow.status_code, 400)
-        self.assertEqual(slow.json()["error"], "time_limit_exceeded")
+        self.assertEqual(no_tok.status_code, 400)
+        self.assertEqual(no_tok.json()["error"], "missing_run_token")
 
-        # Reaching strict max deaths (3 hits) is rejected
-        dead = self.client.post(
+        bad_tok = self.client.post(
             "/quantum-yalda/opto-mouse-maze/score/",
-            data='{"level":1,"time_ms":6000,"pulses":8,"deaths":3,"elements_used":1}',
+            data='{"level":1,"run_token":"forged.sig","time_ms":5000,"pulses":8}',
             content_type="application/json",
         )
-        self.assertEqual(dead.status_code, 400)
-        self.assertEqual(dead.json()["error"], "max_deaths_exceeded")
+        self.assertEqual(bad_tok.status_code, 400)
+        self.assertEqual(bad_tok.json()["error"], "invalid_run_token")
 
-        # Spoofing negative or over-inventory elements_used is rejected
-        bad_el = self.client.post(
-            "/quantum-yalda/opto-mouse-maze/score/",
-            data='{"level":1,"time_ms":6000,"pulses":8,"deaths":0,"elements_used":9}',
-            content_type="application/json",
-        )
+        # Another user cannot reuse student's run_token (IDOR protection)
+        with patch("content.yalda.time.time", return_value=1000.0):
+            s_tok = self.client.post(
+                "/quantum-yalda/opto-mouse-maze/start/",
+                data='{"level":1}',
+                content_type="application/json",
+            ).json()["run_token"]
+        self.client.force_login(other_user)
+        with patch("content.yalda.time.time", return_value=1010.0):
+            stolen = self.client.post(
+                "/quantum-yalda/opto-mouse-maze/score/",
+                data=json.dumps({"level": 1, "run_token": s_tok, "time_ms": 10000, "pulses": 8}),
+                content_type="application/json",
+            )
+        self.assertEqual(stolen.status_code, 403)
+        self.assertEqual(stolen.json()["error"], "token_mismatch")
+
+        # 2. Unreasonably fast server completion is rejected (anti-speed-hack)
+        self.client.force_login(student)
+        _, too_fast = self._start_and_submit(1, 0.2)
+        self.assertEqual(too_fast.status_code, 400)
+        self.assertEqual(too_fast.json()["error"], "too_fast")
+
+        # 3. Over-inventory elements_used is rejected
+        _, bad_el = self._start_and_submit(1, 5.0, elements_used=3)
         self.assertEqual(bad_el.status_code, 400)
+        self.assertEqual(bad_el.json()["error"], "out_of_range")
 
-        # Compare scores: faster completion beats slower completion
-        fast_run = self.client.post(
-            "/quantum-yalda/opto-mouse-maze/score/",
-            data='{"level":1,"time_ms":3000,"pulses":6,"deaths":0,"elements_used":1}',
-            content_type="application/json",
-        ).json()
-        slow_run = self.client.post(
-            "/quantum-yalda/opto-mouse-maze/score/",
-            data='{"level":1,"time_ms":25000,"pulses":6,"deaths":0,"elements_used":1}',
-            content_type="application/json",
-        ).json()
-        self.assertGreater(fast_run["breakdown"]["time_bonus"], slow_run["breakdown"]["time_bonus"])
-        self.assertGreater(fast_run["level_score"], slow_run["level_score"])
+        # 4. No Timeout Loss + 2 Official Attempts Cap + 3rd Practice Attempt
+        tok1, slow_ok = self._start_and_submit(1, 120.0, pulses=12, laser_hits=1, detector_burns=0, overheats=1)
+        self.assertEqual(slow_ok.status_code, 200)
+        d1 = slow_ok.json()
+        self.assertTrue(d1["ok"])
+        self.assertTrue(d1["is_official"])
+        self.assertEqual(d1["official_used"], 1)
+        self.assertEqual(d1["breakdown"]["laser_penalty"], 150)
+        self.assertEqual(d1["breakdown"]["overheat_penalty"], 100)
 
-        # Compare scores: zero elements > partial elements > all elements used
-        zero_el = self.client.post(
-            "/quantum-yalda/opto-mouse-maze/score/",
-            data='{"level":1,"time_ms":5000,"pulses":6,"deaths":0,"elements_used":0}',
-            content_type="application/json",
-        ).json()
-        part_el = self.client.post(
-            "/quantum-yalda/opto-mouse-maze/score/",
-            data='{"level":1,"time_ms":5000,"pulses":6,"deaths":0,"elements_used":1}',
-            content_type="application/json",
-        ).json()
-        full_el = self.client.post(
-            "/quantum-yalda/opto-mouse-maze/score/",
-            data='{"level":1,"time_ms":5000,"pulses":6,"deaths":0,"elements_used":2}',
-            content_type="application/json",
-        ).json()
-        self.assertGreater(zero_el["breakdown"]["optical_bonus"], part_el["breakdown"]["optical_bonus"])
-        self.assertGreater(part_el["breakdown"]["optical_bonus"], full_el["breakdown"]["optical_bonus"])
-        self.assertEqual(full_el["breakdown"]["optical_bonus"], 0)
-        self.assertGreater(zero_el["level_score"], part_el["level_score"])
-        self.assertGreater(part_el["level_score"], full_el["level_score"])
+        # Replay of the exact same single-use run_token is rejected
+        with patch("content.yalda.time.time", return_value=1130.0):
+            replay = self.client.post(
+                "/quantum-yalda/opto-mouse-maze/score/",
+                data=json.dumps({"level": 1, "run_token": tok1, "time_ms": 120000, "pulses": 12}),
+                content_type="application/json",
+            )
+        self.assertEqual(replay.status_code, 400)
+        self.assertEqual(replay.json()["error"], "replay_detected")
+
+        # 2nd Official Attempt (faster & clean) replaces max official score
+        _, fast_ok = self._start_and_submit(1, 6.0, pulses=6, laser_hits=0, detector_burns=0, overheats=0)
+        self.assertEqual(fast_ok.status_code, 200)
+        d2 = fast_ok.json()
+        self.assertTrue(d2["is_official"])
+        self.assertEqual(d2["official_used"], 2)
+        self.assertGreater(d2["breakdown"]["time_bonus"], d1["breakdown"]["time_bonus"])
+        self.assertGreater(d2["level_score"], d1["level_score"])
+        self.assertEqual(d2["total_score"], d2["level_score"])
+
+        # 3rd Attempt becomes Practice Mode -> does NOT raise official total_score!
+        _, prac_ok = self._start_and_submit(1, 2.0, pulses=1, laser_hits=0, detector_burns=0, overheats=0)
+        self.assertEqual(prac_ok.status_code, 200)
+        d3 = prac_ok.json()
+        self.assertFalse(d3["is_official"])
+        self.assertTrue(d3["is_practice"])
+        self.assertEqual(d3["total_score"], d2["total_score"])
+        self.assertEqual(OptoMazeAttempt.objects.filter(user=student, level=1, is_official=True).count(), 2)
+        self.assertEqual(OptoMazeAttempt.objects.filter(user=student, level=1, is_official=False).count(), 1)
+
+        # 5. Optical efficiency & burnout penalties on Level 7 (inv=4)
+        _, opt_eff = self._start_and_submit(7, 20.0, pulses=15, elements_used=2)
+        _, opt_burn = self._start_and_submit(7, 20.0, pulses=15, detector_burns=2, elements_used=4)
+        self.assertGreater(opt_eff.json()["breakdown"]["opt_bonus"], opt_burn.json()["breakdown"]["opt_bonus"])
+        self.assertEqual(opt_burn.json()["breakdown"]["burn_penalty"], 400)
+        self.assertGreater(opt_eff.json()["level_score"], opt_burn.json()["level_score"])
+
+        # 6. Per-level leaderboard + live WebSocket broadcast verification
+        self.assertEqual(len(opt_eff.json()["per_level"]["7"]), 1)
+        self.assertEqual(opt_eff.json()["per_level"]["7"][0]["name"], "امیر پارسا")
+
+        from asgiref.sync import sync_to_async
+
+        def submit_with_commit():
+            with self.captureOnCommitCallbacks(execute=True):
+                _, ws_resp = self._start_and_submit(8, 25.0, pulses=20, elements_used=3)
+                self.assertEqual(ws_resp.status_code, 200)
+
+        async def run_ws_clean():
+            ws_app = application.application_mapping["websocket"]
+            allowed = list(getattr(ws_app, "allowed_origins", []) or ["127.0.0.1"])
+            host = "127.0.0.1" if "*" in allowed or "127.0.0.1" in allowed else allowed[0].lstrip(".")
+            communicator = WebsocketCommunicator(
+                application,
+                "/ws/opto-maze/",
+                headers=[(b"origin", f"https://{host}".encode()), (b"host", host.encode())],
+            )
+            connected, _ = await communicator.connect()
+            self.assertTrue(connected)
+            await sync_to_async(submit_with_commit)()
+            msg = await communicator.receive_json_from(timeout=3)
+            self.assertEqual(msg["type"], "leaderboard_update")
+            self.assertEqual(msg["top3"][0]["name"], "امیر پارسا")
+            self.assertTrue(len(msg["per_level"]["8"]) >= 1)
+            await communicator.disconnect()
+
+        with override_settings(
+            CHANNEL_LAYERS={"default": {"BACKEND": "channels.layers.InMemoryChannelLayer"}},
+        ):
+            async_to_sync(run_ws_clean)()
 
     def test_profile_shows_all_competitions_scorecards_without_idor(self):
         player = make_user("comp_hero", User.Roles.STUDENT, first_name="نگار", last_name="مرادی")

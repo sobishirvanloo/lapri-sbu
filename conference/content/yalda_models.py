@@ -208,6 +208,7 @@ class OptoMazeScore(models.Model):
     total_score = models.PositiveIntegerField('مجموع امتیاز', default=0, db_index=True)
     max_level = models.PositiveSmallIntegerField('بالاترین مرحله', default=0)
     best_time_ms = models.PositiveIntegerField('بهترین زمان (میلی‌ثانیه)', default=0)
+    total_errors = models.PositiveIntegerField('مجموع خطاهای رسمی', default=0)
     level_scores = models.JSONField('امتیاز هر مرحله', default=dict, blank=True)
     updated_at = models.DateTimeField('آخرین ثبت', auto_now=True)
 
@@ -218,3 +219,37 @@ class OptoMazeScore(models.Model):
 
     def __str__(self):
         return f"{self.user.get_full_name() or self.user.username}: {self.total_score}"
+
+
+class OptoMazeAttempt(models.Model):
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='opto_maze_attempts',
+        verbose_name='بازیکن',
+    )
+    level = models.PositiveSmallIntegerField('مرحله', db_index=True)
+    attempt_number = models.PositiveSmallIntegerField('شماره تلاش')
+    is_official = models.BooleanField('تلاش رسمی (امتیازی)', default=True, db_index=True)
+    score = models.PositiveIntegerField('امتیاز', default=0, db_index=True)
+    time_ms = models.PositiveIntegerField('زمان (میلی‌ثانیه)', default=0)
+    pulses = models.PositiveIntegerField('تعداد پالس', default=0)
+    laser_hits = models.PositiveSmallIntegerField('برخورد با لیزر', default=0)
+    detector_burns = models.PositiveSmallIntegerField('سوختن دتکتور', default=0)
+    overheats = models.PositiveSmallIntegerField('داغ‌شدن فیبر', default=0)
+    elements_used = models.PositiveSmallIntegerField('المان‌های مصرفی', default=0)
+    run_jti = models.CharField('شناسه توکن اجرا', max_length=64, unique=True)
+    created_at = models.DateTimeField('زمان ثبت', auto_now_add=True)
+
+    class Meta:
+        verbose_name = 'تلاش هزارتوی اپتوژنتیک'
+        verbose_name_plural = 'تاریخچه تلاش‌های هزارتوی اپتوژنتیک'
+        ordering = ('-score', 'time_ms', 'pk')
+        indexes = (
+            models.Index(fields=('user', 'level', 'is_official')),
+            models.Index(fields=('level', 'is_official', '-score', 'time_ms')),
+        )
+
+    def __str__(self):
+        kind = 'رسمی' if self.is_official else 'تمرینی'
+        return f"{self.user.username} - L{self.level} #{self.attempt_number} ({kind}): {self.score}"

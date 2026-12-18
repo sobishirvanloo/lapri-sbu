@@ -2,11 +2,11 @@
 {% block title %}{% if copy.chess.page_title %}{{ copy.chess.page_title }} | {% endif %}{% if yalda_event.title or copy.festival.page_title %}{{ yalda_event.title|default:copy.festival.page_title }} | {% endif %}{{ site_settings.short_title }}{% endblock %}
 {% block extra_head %}
 <link rel="stylesheet" href="/assets/css/yalda-utilities.css">
-<link rel="stylesheet" href="/assets/css/yalda.css?v=5">
-<link rel="stylesheet" href="/assets/css/opto_maze.css?v=11">
-<script defer src="/assets/js/yalda.js?v=5"></script>
+<link rel="stylesheet" href="/assets/css/yalda.css?v=6">
+<link rel="stylesheet" href="/assets/css/opto_maze.css?v=12">
+<script defer src="/assets/js/yalda.js?v=6"></script>
 <script defer src="/assets/js/vendor/three.min.js"></script>
-<script defer src="/assets/js/opto_maze.js?v=10"></script>
+<script defer src="/assets/js/opto_maze.js?v=11"></script>
 {% endblock %}
 {% block content %}
 <div id="yalda" dir="rtl">
@@ -42,8 +42,10 @@
            data-authenticated="{% if user.is_authenticated and user.is_active %}1{% else %}0{% endif %}"
            {% if not user.is_authenticated or not user.is_active %}data-auto-toast="لطفاً ابتدا در سایت لاگین کنید." data-login-alert="لطفاً ابتدا در سایت لاگین کنید."{% endif %}
            data-csrf="{{ csrf_token }}"
+           data-start-url="{% url 'content:yalda_chess_start' %}"
            data-score-url="{% url 'content:yalda_chess_score' %}"
            data-leaderboard-url="{% url 'content:yalda_chess_leaderboard' %}"
+           data-ws-url="/ws/opto-maze/"
            data-mirror-label="{{ copy.board.mirror_label }}"
            data-hit="{{ copy.board.hit }}">
         {% if not user.is_authenticated or not user.is_active %}
@@ -65,11 +67,13 @@
             </div>
             <div class="opto-stats">
               <span class="opto-pill">مرحله: <strong id="hud-level">1 / 10</strong></span>
-              <span class="opto-pill" id="hud-time-pill">زمان: <strong id="hud-time">0.0s / 31s</strong></span>
+              <span class="opto-pill" id="hud-attempt-pill">تلاش: <strong id="hud-attempt">۱ از ۲</strong></span>
+              <span class="opto-pill" id="hud-time-pill">زمان: <strong id="hud-time">0.0s</strong></span>
+              <span class="opto-pill" id="hud-heat-pill">دمای فیبر: <strong id="hud-heat">0%</strong></span>
               <span class="opto-pill">سنسور: <strong id="hud-detectors">0 / 1</strong></span>
               <span class="opto-pill">پالس نوری: <strong id="hud-pulses">0</strong></span>
-              <span class="opto-pill" id="hud-deaths-pill">برخورد: <strong id="hud-deaths">0 / 3</strong></span>
-              <span class="opto-pill">المان مصرفی: <strong id="hud-elements">0 / 2</strong></span>
+              <span class="opto-pill" id="hud-errors-pill">خطاها: <strong id="hud-errors">0</strong></span>
+              <span class="opto-pill">المان‌ها: <strong id="hud-elements">0 / 0</strong></span>
               <span class="opto-pill">امتیاز کل: <strong id="hud-score">0</strong></span>
               <span class="opto-pill opto-gate-pill" id="hud-gate-pill" hidden>دروازه زرد: <strong id="hud-gate">0.0s</strong></span>
             </div>
@@ -109,9 +113,9 @@
                 <span class="opto-dock-icon" aria-hidden="true">
                   <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 22 8.5 22 15.5 12 22 2 15.5 2 8.5 12 2"/><line x1="12" y1="22" x2="12" y2="15.5"/><polyline points="22 8.5 12 15.5 2 8.5"/></svg>
                 </span>
-                <span>المان‌های اپتیکی</span>
+                <span>تجهیزات میز اپتیک M6</span>
               </div>
-              <span id="opto-economy-badge" class="opto-economy-badge">💎 بدون المان: بیشترین امتیاز</span>
+              <span id="opto-economy-badge" class="opto-economy-badge">درگ روی حفره‌های M6 · گام ۱۵°</span>
             </div>
             <div id="opto-tools" class="opto-tools-col"></div>
             <div id="opto-tool-actions" class="opto-tool-actions"></div>
@@ -124,7 +128,27 @@
               <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
               <span>فول‌فریم</span>
             </button>
-            <span class="opto-cam-hint">نصب/چرخش المان: کلیک روی حفره M6 (یا R) · چرخش دوربین: کشیدن · حرکت: WASD / جهت‌نما</span>
+            <span class="opto-cam-hint">درگ المان روی حفره M6 · چرخش ۱۵°: کلیک / راست‌کلیک / اسکرول / Q·E·R · حرکت: WASD / جهت‌نما</span>
+
+            <!-- پنل قوانین و هشدار پیش از شروع هر مرحله -->
+            <div id="opto-briefing" class="opto-overlay-msg opto-briefing" hidden>
+              <div class="opto-overlay-card opto-brief-card">
+                <div class="opto-brief-top">
+                  <span id="opto-brief-mult" class="opto-brief-pill">ضریب ×1.0</span>
+                  <span id="opto-brief-attempt" class="opto-brief-attempt">تلاش امتیازی ۱ از ۲</span>
+                </div>
+                <h3 id="opto-brief-title">مرحله ۱ — پالس نخست</h3>
+                <p id="opto-brief-specs" class="opto-brief-specs"></p>
+                <div id="opto-brief-warning" class="opto-brief-warning" hidden>
+                  ⚠ روی دتکتورها فقط عدد هدف نمایش داده می‌شود. برخورد پرتو با توان بیش از حد یا طول موج اشتباه بیش از ۰.۵ ثانیه باعث سوختن دتکتور و ریست فوری مرحله می‌شود.
+                </div>
+                <p class="opto-brief-rules">
+                  می‌توانید هر مرحله را به‌تعداد نامحدود برای تمرین بازی کنید، اما فقط <strong>۲ تلاش موفق اول</strong> شما در جدول امتیازات ثبت و قفل می‌شود. بازی بدون توقف (Real-Time) است و محدودیت زمانی باخت ندارد.
+                </p>
+                <button type="button" id="opto-brief-start-btn" class="opto-btn primary">شروع آزمایش ←</button>
+              </div>
+            </div>
+
             <div id="opto-overlay" class="opto-overlay-msg" hidden>
               <div class="opto-overlay-card">
                 <h3 id="opto-overlay-title"></h3>
@@ -138,10 +162,10 @@
         <!-- کنترل‌های جهت لمسی و قوانین امتیازدهی -->
         <div class="opto-toolbar">
           <div class="opto-quick-rules">
-            <span class="opto-rule-chip">⏱ تایم کمتر = امتیاز بیشتر</span>
-            <span class="opto-rule-chip">💎 استفاده نکردن از المان‌ها = پاداش ویژه</span>
-            <span class="opto-rule-chip danger">⚠ حداکثر ۳ برخورد با لیزر</span>
-            <button type="button" id="opto-restart-btn" class="opto-btn">↺ شروع مجدد مرحله</button>
+            <span class="opto-rule-chip">⏱ تایمر صعودی بدون باخت زمانی</span>
+            <span class="opto-rule-chip">⚖ ۲ تلاش امتیازی + تمرین آزاد نامحدود</span>
+            <span class="opto-rule-chip danger">🔥 دمای ۱۰۰٪ فیبر: توقف ۱.۵s و -۱۰۰ امتیاز</span>
+            <button type="button" id="opto-restart-btn" class="opto-btn">↺ ریست مرحله</button>
           </div>
           <div class="opto-dpad" aria-label="کنترل جهت موش">
             <span></span>
@@ -153,7 +177,7 @@
           </div>
         </div>
 
-        <!-- نوار راهنمای تاکتیکی مرحله -->
+        <!-- مشخصات خام آزمایشگاهی مرحله (بدون فرمول) -->
         <div id="opto-level-hint" class="opto-level-hint"></div>
 
         <!-- انتخاب مراحل ۱ تا ۱۰ -->
@@ -166,7 +190,7 @@
           {% endif %}
         </div>
 
-        <!-- راهنمای المان‌ها -->
+        <!-- راهنمای المان‌ها و تجهیزات -->
         <div class="opto-legend-grid">
           {% if copy.board.legend_source %}<div class="opto-legend-item">{{ copy.board.legend_source }}</div>{% endif %}
           {% if copy.board.legend_mirror %}<div class="opto-legend-item">{{ copy.board.legend_mirror }}</div>{% endif %}
@@ -213,11 +237,24 @@
                 <span class="opto-podium-medal rank-{{ row.rank }}">{{ row.rank }}</span>
               </div>
               <div class="opto-podium-name">{{ row.name }}</div>
-              <div class="opto-podium-score">{{ row.total_score }} امتیاز · مرحله {{ row.max_level }}</div>
+              <div class="opto-podium-score">{{ row.total_score }} امتیاز · مرحله {{ row.max_level }} · خطا: {{ row.errors|default:0 }}</div>
             </div>
             {% empty %}
             <p class="text-xs text-slate-300" style="grid-column: 1 / -1; text-align: center;">هنوز رکوردی ثبت نشده است؛ اولین نفر باشید!</p>
             {% endfor %}
+          </div>
+          <div id="opto-board-tabs" class="opto-board-tabs" role="tablist" aria-label="فیلتر جدول رتبه‌بندی بر اساس مرحله">
+            <button type="button" class="opto-board-tab active" data-board-lvl="all">جدول کل</button>
+            <button type="button" class="opto-board-tab" data-board-lvl="1">م ۱</button>
+            <button type="button" class="opto-board-tab" data-board-lvl="2">م ۲</button>
+            <button type="button" class="opto-board-tab" data-board-lvl="3">م ۳</button>
+            <button type="button" class="opto-board-tab" data-board-lvl="4">م ۴</button>
+            <button type="button" class="opto-board-tab" data-board-lvl="5">م ۵</button>
+            <button type="button" class="opto-board-tab" data-board-lvl="6">م ۶</button>
+            <button type="button" class="opto-board-tab" data-board-lvl="7">م ۷</button>
+            <button type="button" class="opto-board-tab" data-board-lvl="8">م ۸</button>
+            <button type="button" class="opto-board-tab" data-board-lvl="9">م ۹</button>
+            <button type="button" class="opto-board-tab" data-board-lvl="10">م ۱۰</button>
           </div>
           <div class="opto-board-scroll">
             <table class="opto-board-table">
@@ -225,8 +262,9 @@
                 <tr>
                   <th>رتبه</th>
                   <th>نام بازیکن</th>
-                  <th>مرحله</th>
-                  <th>امتیاز کل</th>
+                  <th id="opto-board-col3">مرحله</th>
+                  <th>خطاها</th>
+                  <th>امتیاز</th>
                 </tr>
               </thead>
               <tbody id="opto-board-body">
@@ -235,6 +273,7 @@
                   <td style="color:#FFD60A;font-weight:800;">{{ row.rank }}</td>
                   <td style="color:#fff;font-weight:700;">{{ row.name }}</td>
                   <td style="color:#38BDF8;font-weight:700;">{{ row.max_level }}</td>
+                  <td style="color:#FCA5A5;font-weight:700;">{{ row.errors|default:0 }}</td>
                   <td style="color:#10B981;font-weight:800;">{{ row.total_score }}</td>
                 </tr>
                 {% endfor %}

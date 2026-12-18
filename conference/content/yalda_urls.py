@@ -6,6 +6,7 @@ from content import yalda
 urlpatterns = [
     path('', yalda.landing, name='yalda'),
     path('opto-mouse-maze/', yalda.chess, name='yalda_chess'),
+    path('opto-mouse-maze/start/', yalda.chess_start, name='yalda_chess_start'),
     path('opto-mouse-maze/score/', yalda.chess_score, name='yalda_chess_score'),
     path('opto-mouse-maze/leaderboard/', yalda.chess_leaderboard, name='yalda_chess_leaderboard'),
     path('leader-avatar/<str:token>/', yalda.leader_avatar, name='yalda_leader_avatar'),

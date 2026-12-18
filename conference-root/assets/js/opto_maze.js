@@ -1,4 +1,4 @@
-/* Opto-Mouse Maze Pro — Full 3D Three.js WebGL Engine (10 Verified Solvable Levels) */
+/* Opto-Mouse Maze Pro 3D — MSc Optics & Photonics Engine */
 (function () {
     "use strict";
 
@@ -14,6 +14,13 @@
     var pupilEls = root.querySelectorAll(".opto-eye-pupil");
     var mouseCard = document.getElementById("opto-mouse-card");
     var mouseStateEl = document.getElementById("opto-mouse-state");
+    var briefingEl = document.getElementById("opto-briefing");
+    var briefTitleEl = document.getElementById("opto-brief-title");
+    var briefMultEl = document.getElementById("opto-brief-mult");
+    var briefAttemptEl = document.getElementById("opto-brief-attempt");
+    var briefSpecsEl = document.getElementById("opto-brief-specs");
+    var briefWarnEl = document.getElementById("opto-brief-warning");
+    var briefStartBtn = document.getElementById("opto-brief-start-btn");
     var overlayEl = document.getElementById("opto-overlay");
     var overlayTitle = document.getElementById("opto-overlay-title");
     var overlayDesc = document.getElementById("opto-overlay-desc");
@@ -25,16 +32,20 @@
     var levelHintEl = document.getElementById("opto-level-hint");
 
     var hudLevel = document.getElementById("hud-level");
+    var hudAttempt = document.getElementById("hud-attempt");
+    var hudAttemptPill = document.getElementById("hud-attempt-pill");
     var hudTime = document.getElementById("hud-time");
-    var hudTimePill = document.getElementById("hud-time-pill");
+    var hudHeat = document.getElementById("hud-heat");
+    var hudHeatPill = document.getElementById("hud-heat-pill");
     var hudDetectors = document.getElementById("hud-detectors");
     var hudPulses = document.getElementById("hud-pulses");
-    var hudDeaths = document.getElementById("hud-deaths");
-    var hudDeathsPill = document.getElementById("hud-deaths-pill");
+    var hudErrors = document.getElementById("hud-errors");
+    var hudErrorsPill = document.getElementById("hud-errors-pill");
     var hudElements = document.getElementById("hud-elements");
     var hudScore = document.getElementById("hud-score");
     var hudGatePill = document.getElementById("hud-gate-pill");
     var hudGate = document.getElementById("hud-gate");
+
     var fullScreenBtn = document.getElementById("opto-fullscreen-btn");
     var canvasFsBtn = document.getElementById("opto-canvas-fullscreen");
     var fullFrameBtns = root.querySelectorAll("[data-fullframe-toggle]");
@@ -44,37 +55,73 @@
     var zoomInBtn = document.getElementById("opto-zoom-in");
     var zoomOutBtn = document.getElementById("opto-zoom-out");
 
+    var startUrl = root.dataset.startUrl || "";
     var scoreUrl = root.dataset.scoreUrl || "";
     var leaderboardUrl = root.dataset.leaderboardUrl || "";
+    var wsPath = root.dataset.wsUrl || "/ws/opto-maze/";
     var canSave = root.dataset.authenticated === "1";
     if (!canSave) return;
 
-    var COLS = 14;
-    var ROWS = 9;
+    var COLS = 16;
+    var ROWS = 10;
+    var OFFICIAL_ATTEMPTS = 2;
 
     function toWorldX(gx) { return gx - COLS / 2; }
     function toWorldZ(gy) { return gy - ROWS / 2; }
 
-    // Sound effects (Web Audio API)
+    function getCsrfToken() {
+        if (root.dataset.csrf && root.dataset.csrf !== "NOTPROVIDED") return root.dataset.csrf;
+        var m = document.cookie.match(/csrftoken=([^;]+)/);
+        return m ? m[1] : "";
+    }
+
+    // -----------------------------------------------------------------------
+    // Synthesized Lab Web Audio SFX
+    // -----------------------------------------------------------------------
     var audioCtx = null;
     var soundOn = true;
-    function playTone(freq, dur, type, gainVal) {
+    function playTone(freq, dur, type, gainVal, endFreq) {
         if (!soundOn) return;
         try {
             if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
             if (audioCtx.state === "suspended") audioCtx.resume();
+            var now = audioCtx.currentTime;
             var osc = audioCtx.createOscillator();
             var g = audioCtx.createGain();
             osc.type = type || "sine";
-            osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
-            g.gain.setValueAtTime(gainVal || 0.05, audioCtx.currentTime);
-            g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + (dur || 0.12));
+            osc.frequency.setValueAtTime(freq, now);
+            if (endFreq) osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), now + (dur || 0.12));
+            g.gain.setValueAtTime(gainVal || 0.05, now);
+            g.gain.exponentialRampToValueAtTime(0.001, now + (dur || 0.12));
             osc.connect(g);
             g.connect(audioCtx.destination);
             osc.start();
-            osc.stop(audioCtx.currentTime + (dur || 0.12));
+            osc.stop(now + (dur || 0.12));
         } catch (e) {}
     }
+
+    var sfx = {
+        pulse: function () { playTone(760, 0.07, "sine", 0.045, 1140); },
+        snap: function () { playTone(310, 0.06, "triangle", 0.06, 520); },
+        rotate: function () { playTone(640, 0.045, "triangle", 0.04, 720); },
+        remove: function () { playTone(280, 0.06, "triangle", 0.04, 180); },
+        overheatWarn: function () { playTone(540, 0.06, "square", 0.025, 480); },
+        overheatTrip: function () { playTone(460, 0.28, "sawtooth", 0.065, 140); },
+        overloadTick: function () { playTone(980, 0.04, "square", 0.035); },
+        burnout: function () {
+            playTone(230, 0.32, "sawtooth", 0.08, 120);
+            setTimeout(function () { playTone(340, 0.24, "square", 0.05, 150); }, 70);
+        },
+        laserHit: function () { playTone(185, 0.20, "sawtooth", 0.075, 90); },
+        detLock: function () { playTone(587, 0.09, "sine", 0.055, 880); },
+        plate: function () { playTone(880, 0.10, "sine", 0.055, 1040); },
+        win: function () {
+            playTone(523, 0.11, "sine", 0.06);
+            setTimeout(function () { playTone(659, 0.11, "sine", 0.06); }, 95);
+            setTimeout(function () { playTone(784, 0.14, "sine", 0.07); }, 190);
+            setTimeout(function () { playTone(1046, 0.22, "sine", 0.07); }, 290);
+        }
+    };
 
     if (soundBtn) {
         soundBtn.addEventListener("click", function () {
@@ -83,772 +130,775 @@
         });
     }
 
-    // 10 Mathematically Verified Solvable Progressive Levels
+    // -----------------------------------------------------------------------
+    // 10 Strictly Verified MSc Levels (Solvers + Anti-Cheese + Zero-Gap)
+    // -----------------------------------------------------------------------
     var LEVELS = [
-        {
-            "id": 1,
-            "name": "آغاز در آزمایشگاه قفل‌شده",
-            "hint": "با آینه پرتو بالا را به سنسور سمت راست برسانید، مسیر لیزر پایین را با مسدودکننده ببندید و از پالس سریع بگذرید.",
-            "map": [
-                "##############",
-                "#S...#.......#",
-                "#....#..###..#",
-                "#....#....D..#",
-                "####.###.##..#",
-                "#.........#..#",
-                "#..#####..#..#",
-                "#...........E#",
-                "##############"
-            ],
-            "lasers": [
-                {
-                    "type": "static",
-                    "x": 6.5,
-                    "y": 1.5,
-                    "dx": 0,
-                    "dy": 1
-                },
-                {
-                    "type": "static",
-                    "x": 1.5,
-                    "y": 7.5,
-                    "dx": 1,
-                    "dy": 0
-                },
-                {
-                    "type": "pulsing",
-                    "x": 9.5,
-                    "y": 7.5,
-                    "dx": 0,
-                    "dy": -1,
-                    "period": 1.45,
-                    "duty": 0.56,
-                    "phase": 0
-                }
-            ],
-            "plates": [],
-            "detectors": [
-                {
-                    "x": 10.5,
-                    "y": 3.5
-                }
-            ],
-            "inventory": {
-                "mirror": 1,
-                "blocker": 1
-            }
-        },
-        {
-            "id": 2,
-            "name": "فیلتر امن و ریتم تند",
-            "hint": "فیلتر کاهنده را روی گذرگاه میانی بگذارید تا لیزر آبی و ایمن شود؛ سپس با آینه سنسور بالا-راست را روشن کرده از دو پالس تند عبور کنید.",
-            "map": [
-                "##############",
-                "#S....#......#",
-                "#.###.#..##..#",
-                "#.....#...#D.#",
-                "#####.######.#",
-                "#.........#..#",
-                "#..#####.##..#",
-                "#...........E#",
-                "##############"
-            ],
-            "lasers": [
-                {
-                    "type": "static",
-                    "x": 5.5,
-                    "y": 1.5,
-                    "dx": 0,
-                    "dy": 1
-                },
-                {
-                    "type": "static",
-                    "x": 8.5,
-                    "y": 1.5,
-                    "dx": 1,
-                    "dy": 0
-                },
-                {
-                    "type": "pulsing",
-                    "x": 9.5,
-                    "y": 7.5,
-                    "dx": 0,
-                    "dy": -1,
-                    "period": 1.3,
-                    "duty": 0.58,
-                    "phase": 0
-                },
-                {
-                    "type": "pulsing",
-                    "x": 11.5,
-                    "y": 7.5,
-                    "dx": 0,
-                    "dy": -1,
-                    "period": 1.3,
-                    "duty": 0.58,
-                    "phase": 0.65
-                }
-            ],
-            "plates": [],
-            "detectors": [
-                {
-                    "x": 11.5,
-                    "y": 3.5
-                }
-            ],
-            "inventory": {
-                "attenuator": 1,
-                "mirror": 1
-            }
-        },
-        {
-            "id": 3,
-            "name": "رادار چرخان و دروازه زمانی",
-            "hint": "نور گذرگاه کلید را با فیلتر کاهنده ایمن کنید، با آینه سنسور بالا را بزنید و پس از فشردن کلید زرد پیش از ۵ ثانیه به خروجی برسید!",
-            "map": [
-                "##############",
-                "#S..#........#",
-                "#...#..####..#",
-                "#P..#.......D#",
-                "#......##.####",
-                "#####..##.####",
-                "#............#",
-                "#...........E#",
-                "##############"
-            ],
-            "lasers": [
-                {
-                    "type": "static",
-                    "x": 3.5,
-                    "y": 2.5,
-                    "dx": -1,
-                    "dy": 0
-                },
-                {
-                    "type": "static",
-                    "x": 6.5,
-                    "y": 1.5,
-                    "dx": 1,
-                    "dy": 0
-                },
-                {
-                    "type": "sweeping",
-                    "x": 8.5,
-                    "y": 3.5,
-                    "angle": 0,
-                    "speed": 1.45
-                },
-                {
-                    "type": "static",
-                    "x": 10.5,
-                    "y": 6.5,
-                    "dx": 0,
-                    "dy": 1,
-                    "gateId": "g3"
-                },
-                {
-                    "type": "pulsing",
-                    "x": 4.5,
-                    "y": 6.5,
-                    "dx": 0,
-                    "dy": 1,
-                    "period": 1.35,
-                    "duty": 0.58,
-                    "phase": 0
-                }
-            ],
-            "plates": [
-                {
-                    "x": 1.5,
-                    "y": 3.5,
-                    "targetGate": "g3",
-                    "duration": 5.2
-                }
-            ],
-            "detectors": [
-                {
-                    "x": 12.5,
-                    "y": 3.5
-                }
-            ],
-            "inventory": {
-                "attenuator": 1,
-                "mirror": 1
-            }
-        },
-        {
-            "id": 4,
-            "name": "منشور دوگانه در رگبار پالس",
-            "hint": "با تقسیم‌کننده پرتو یک لیزر را به سنسور اول و شاخه دیگر را با آینه به سنسور دوم بتابانید؛ سپس پرتو پایینی را مسدود کنید.",
-            "map": [
-                "##############",
-                "#S...........#",
-                "#..###..###..#",
-                "#..D.........#",
-                "#....#.##.#..#",
-                "#...........D#",
-                "#.##..###.##.#",
-                "#...........E#",
-                "##############"
-            ],
-            "lasers": [
-                {
-                    "type": "static",
-                    "x": 6.5,
-                    "y": 1.5,
-                    "dx": 0,
-                    "dy": 1
-                },
-                {
-                    "type": "static",
-                    "x": 2.5,
-                    "y": 7.5,
-                    "dx": 1,
-                    "dy": 0
-                },
-                {
-                    "type": "pulsing",
-                    "x": 11.5,
-                    "y": 1.5,
-                    "dx": 0,
-                    "dy": 1,
-                    "period": 1.25,
-                    "duty": 0.6,
-                    "phase": 0
-                },
-                {
-                    "type": "sweeping",
-                    "x": 4.5,
-                    "y": 5.5,
-                    "angle": 0,
-                    "speed": 1.45
-                }
-            ],
-            "plates": [],
-            "detectors": [
-                {
-                    "x": 3.5,
-                    "y": 3.5
-                },
-                {
-                    "x": 12.5,
-                    "y": 5.5
-                }
-            ],
-            "inventory": {
-                "splitter": 1,
-                "mirror": 1,
-                "blocker": 1
-            }
-        },
-        {
-            "id": 5,
-            "name": "دوئل رادارها و انعکاس مضاعف",
-            "hint": "با منشور و آینه هر دو سنسور را روشن کرده و گذرگاه پایین را با مسدودکننده امن کنید (مواظب رادارهای معکوس باشید).",
-            "map": [
-                "##############",
-                "#S...........#",
-                "#.###.....D..#",
-                "#..D#........#",
-                "#....####....#",
-                "#............#",
-                "#...#.....#.##",
-                "#...#.......E#",
-                "##############"
-            ],
-            "lasers": [
-                {
-                    "type": "static",
-                    "x": 1.5,
-                    "y": 5.5,
-                    "dx": 1,
-                    "dy": 0
-                },
-                {
-                    "type": "sweeping",
-                    "x": 5.5,
-                    "y": 2.5,
-                    "angle": 0,
-                    "speed": 1.55
-                },
-                {
-                    "type": "sweeping",
-                    "x": 9.5,
-                    "y": 4.5,
-                    "angle": 1.5,
-                    "speed": -1.55
-                },
-                {
-                    "type": "static",
-                    "x": 5.5,
-                    "y": 7.5,
-                    "dx": 1,
-                    "dy": 0
-                }
-            ],
-            "plates": [],
-            "detectors": [
-                {
-                    "x": 10.5,
-                    "y": 2.5
-                },
-                {
-                    "x": 3.5,
-                    "y": 3.5
-                }
-            ],
-            "inventory": {
-                "splitter": 1,
-                "mirror": 1,
-                "blocker": 1
-            }
-        },
-        {
-            "id": 6,
-            "name": "تونل کاهنده و قفل دوقلو",
-            "hint": "تونل میانی را با فیلتر کاهنده ایمن کنید تا پرتو آبی هر دو سنسور را هم‌زمان روشن کند؛ سپس کلید زرد را بزنید و سریع از گذرگاه پایین به خروجی برسید!",
-            "map": [
-                "##############",
-                "#S...........#",
-                "#.##.#..##.###",
-                "#P...........#",
-                "######.#######",
-                "#..........D.#",
-                "#..D...#######",
-                "#...........E#",
-                "##############"
-            ],
-            "lasers": [
-                {
-                    "type": "static",
-                    "x": 6.5,
-                    "y": 1.5,
-                    "dx": 0,
-                    "dy": 1
-                },
-                {
-                    "type": "sweeping",
-                    "x": 8.5,
-                    "y": 3.5,
-                    "angle": 0.4,
-                    "speed": 1.65
-                },
-                {
-                    "type": "static",
-                    "x": 9.5,
-                    "y": 7.5,
-                    "dx": 1,
-                    "dy": 0,
-                    "gateId": "g6"
-                },
-                {
-                    "type": "pulsing",
-                    "x": 4.5,
-                    "y": 7.5,
-                    "dx": 0,
-                    "dy": -1,
-                    "period": 1.25,
-                    "duty": 0.6,
-                    "phase": 0
-                }
-            ],
-            "plates": [
-                {
-                    "x": 1.5,
-                    "y": 3.5,
-                    "targetGate": "g6",
-                    "duration": 6.0
-                }
-            ],
-            "detectors": [
-                {
-                    "x": 11.5,
-                    "y": 5.5
-                },
-                {
-                    "x": 3.5,
-                    "y": 6.5
-                }
-            ],
-            "inventory": {
-                "attenuator": 1,
-                "splitter": 1,
-                "mirror": 1
-            }
-        },
-        {
-            "id": 7,
-            "name": "آینه‌های متقاطع و رگبار دوطرفه",
-            "hint": "پرتو افقی بالا را با منشور و دو آینه به دو سنسور دور برسانید و هم‌زمان لیزر ردیف پایین را برای باز کردن مسیر خروج مسدود کنید.",
-            "map": [
-                "##############",
-                "#S...#.......#",
-                "#....#..#..D.#",
-                "#............#",
-                "#.##..########",
-                "#............#",
-                "#.D..###.....#",
-                "#...........E#",
-                "##############"
-            ],
-            "lasers": [
-                {
-                    "type": "static",
-                    "x": 4.5,
-                    "y": 1.5,
-                    "dx": 0,
-                    "dy": 1
-                },
-                {
-                    "type": "static",
-                    "x": 12.5,
-                    "y": 5.5,
-                    "dx": -1,
-                    "dy": 0
-                },
-                {
-                    "type": "pulsing",
-                    "x": 6.5,
-                    "y": 1.5,
-                    "dx": 0,
-                    "dy": 1,
-                    "period": 1.2,
-                    "duty": 0.62,
-                    "phase": 0
-                },
-                {
-                    "type": "pulsing",
-                    "x": 9.5,
-                    "y": 7.5,
-                    "dx": 0,
-                    "dy": -1,
-                    "period": 1.2,
-                    "duty": 0.62,
-                    "phase": 0.55
-                },
-                {
-                    "type": "sweeping",
-                    "x": 6.5,
-                    "y": 5.5,
-                    "angle": 0,
-                    "speed": 1.65
-                }
-            ],
-            "plates": [],
-            "detectors": [
-                {
-                    "x": 2.5,
-                    "y": 6.5
-                },
-                {
-                    "x": 11.5,
-                    "y": 2.5
-                }
-            ],
-            "inventory": {
-                "splitter": 1,
-                "mirror": 2,
-                "blocker": 1
-            }
-        },
-        {
-            "id": 8,
-            "name": "کمربند راداری سه‌لایه",
-            "hint": "نور را به دو سنسور برسانید، پرتو مسدودکننده گذرگاه را آبی کنید و پس از فشردن کلید، از میان دو رادار سریع بگذرید.",
-            "map": [
-                "##############",
-                "#S....#......#",
-                "#.P...#..##..#",
-                "#.........D..#",
-                "###.######.###",
-                "#............#",
-                "#...D###..####",
-                "#...........E#",
-                "##############"
-            ],
-            "lasers": [
-                {
-                    "type": "static",
-                    "x": 3.5,
-                    "y": 1.5,
-                    "dx": 0,
-                    "dy": 1
-                },
-                {
-                    "type": "static",
-                    "x": 11.5,
-                    "y": 5.5,
-                    "dx": -1,
-                    "dy": 0
-                },
-                {
-                    "type": "sweeping",
-                    "x": 5.5,
-                    "y": 2.5,
-                    "angle": 0.2,
-                    "speed": 1.75
-                },
-                {
-                    "type": "sweeping",
-                    "x": 7.5,
-                    "y": 5.5,
-                    "angle": 1.1,
-                    "speed": -1.75
-                },
-                {
-                    "type": "static",
-                    "x": 9.5,
-                    "y": 7.5,
-                    "dx": 1,
-                    "dy": 0,
-                    "gateId": "g8"
-                }
-            ],
-            "plates": [
-                {
-                    "x": 2.5,
-                    "y": 2.5,
-                    "targetGate": "g8",
-                    "duration": 5.0
-                }
-            ],
-            "detectors": [
-                {
-                    "x": 10.5,
-                    "y": 3.5
-                },
-                {
-                    "x": 4.5,
-                    "y": 6.5
-                }
-            ],
-            "inventory": {
-                "attenuator": 1,
-                "splitter": 1,
-                "mirror": 1
-            }
-        },
-        {
-            "id": 9,
-            "name": "شبکه سه‌گانه موج پیاپی",
-            "hint": "با دو منشور و یک آینه هر ۳ سنسور نوری را یکجا روشن کنید، پرتو سدکننده ردیف پایین را مسدود کرده و از موج پالس‌ها بگذرید!",
-            "map": [
-                "##############",
-                "#S..#........#",
-                "#...#..####..#",
-                "#..D.......D.#",
-                "#....###D.#..#",
-                "#............#",
-                "#..####....###",
-                "#...........E#",
-                "##############"
-            ],
-            "lasers": [
-                {
-                    "type": "static",
-                    "x": 2.5,
-                    "y": 5.5,
-                    "dx": 1,
-                    "dy": 0
-                },
-                {
-                    "type": "static",
-                    "x": 8.5,
-                    "y": 7.5,
-                    "dx": 1,
-                    "dy": 0
-                },
-                {
-                    "type": "pulsing",
-                    "x": 5.5,
-                    "y": 1.5,
-                    "dx": 0,
-                    "dy": 1,
-                    "period": 1.15,
-                    "duty": 0.62,
-                    "phase": 0
-                },
-                {
-                    "type": "pulsing",
-                    "x": 7.5,
-                    "y": 7.5,
-                    "dx": 0,
-                    "dy": -1,
-                    "period": 1.15,
-                    "duty": 0.62,
-                    "phase": 0.55
-                },
-                {
-                    "type": "sweeping",
-                    "x": 8.5,
-                    "y": 3.5,
-                    "angle": 0,
-                    "speed": 1.8
-                }
-            ],
-            "plates": [],
-            "detectors": [
-                {
-                    "x": 3.5,
-                    "y": 3.5
-                },
-                {
-                    "x": 11.5,
-                    "y": 3.5
-                },
-                {
-                    "x": 8.5,
-                    "y": 4.5
-                }
-            ],
-            "inventory": {
-                "splitter": 2,
-                "mirror": 1,
-                "blocker": 1
-            }
-        },
-        {
-            "id": 10,
-            "name": "آزمون نهایی استاد اپتوژنتیک",
-            "hint": "اوج چالش: هر ۳ سنسور نوری را فعال کنید، تونل میانی را با فیلتر کاهنده ایمن سازید، کلید زمانی را بزنید و از میان ۲ رادار سریع بگذرید!",
-            "map": [
-                "##############",
-                "#S..#........#",
-                "#P..#..D...D.#",
-                "#............#",
-                "#####.####.###",
-                "#............#",
-                "#..D..####.###",
-                "#...........E#",
-                "##############"
-            ],
-            "lasers": [
-                {
-                    "type": "static",
-                    "x": 5.5,
-                    "y": 1.5,
-                    "dx": 0,
-                    "dy": 1
-                },
-                {
-                    "type": "static",
-                    "x": 6.5,
-                    "y": 3.5,
-                    "dx": 1,
-                    "dy": 0
-                },
-                {
-                    "type": "sweeping",
-                    "x": 8.5,
-                    "y": 3.5,
-                    "angle": 0.2,
-                    "speed": 1.85
-                },
-                {
-                    "type": "sweeping",
-                    "x": 8.5,
-                    "y": 5.5,
-                    "angle": 1.6,
-                    "speed": -1.8
-                },
-                {
-                    "type": "static",
-                    "x": 10.5,
-                    "y": 7.5,
-                    "dx": 1,
-                    "dy": 0,
-                    "gateId": "g10"
-                },
-                {
-                    "type": "pulsing",
-                    "x": 10.5,
-                    "y": 5.5,
-                    "dx": 0,
-                    "dy": -1,
-                    "period": 1.15,
-                    "duty": 0.62,
-                    "phase": 0
-                }
-            ],
-            "plates": [
-                {
-                    "x": 1.5,
-                    "y": 2.5,
-                    "targetGate": "g10",
-                    "duration": 6.5
-                }
-            ],
-            "detectors": [
-                {
-                    "x": 7.5,
-                    "y": 2.5
-                },
-                {
-                    "x": 11.5,
-                    "y": 2.5
-                },
-                {
-                    "x": 3.5,
-                    "y": 6.5
-                }
-            ],
-            "inventory": {
-                "attenuator": 1,
-                "splitter": 1,
-                "mirror": 2
-            }
-        }
-    ];
-    var MAX_DEATHS = 3;
-    function getMaxTimeS(lvl) {
-        return 22 + lvl.id * 9;
+  {
+    "id": 1,
+    "mult": 1.0,
+    "name": "پالس نخست",
+    "hint": "نمای کلی محیط آزمایشگاه — بدون راهنما",
+    "map": [
+      "################",
+      "#S......#......#",
+      "#.####..#..###.#",
+      "#..........#...#",
+      "####..######...#",
+      "#..............#",
+      "#.###.####.###.#",
+      "#...#........#.#",
+      "#.............E#",
+      "################"
+    ],
+    "lasers": [
+      {
+        "type": "static",
+        "x": 3.5,
+        "y": 4.5,
+        "dx": 0,
+        "dy": 1,
+        "power": 60,
+        "wl": 635,
+        "pol": 0
+      },
+      {
+        "type": "pulsing",
+        "x": 7.5,
+        "y": 1.5,
+        "dx": 0,
+        "dy": 1,
+        "period": 2.2,
+        "duty": 0.45,
+        "phase": 0.0,
+        "power": 60,
+        "wl": 635,
+        "pol": 0
+      },
+      {
+        "type": "pulsing",
+        "x": 11.5,
+        "y": 8.5,
+        "dx": 0,
+        "dy": -1,
+        "period": 2.0,
+        "duty": 0.45,
+        "phase": 1.0,
+        "power": 60,
+        "wl": 635,
+        "pol": 0
+      }
+    ],
+    "plates": [],
+    "detectors": [],
+    "inventory": {}
+  },
+  {
+    "id": 2,
+    "mult": 1.2,
+    "name": "ریتم فوتون‌ها",
+    "hint": "پالس‌های متناوب و مدیریت دمای فیبر نوری",
+    "map": [
+      "################",
+      "#S..#..........#",
+      "#...#..######..#",
+      "#......#.......#",
+      "#####..#..####.#",
+      "#.........#....#",
+      "#.#######.#.##.#",
+      "#.........#....#",
+      "#..#####......E#",
+      "################"
+    ],
+    "lasers": [
+      {
+        "type": "pulsing",
+        "x": 5.5,
+        "y": 1.5,
+        "dx": 0,
+        "dy": 1,
+        "period": 1.8,
+        "duty": 0.5,
+        "phase": 0.0,
+        "power": 60,
+        "wl": 635,
+        "pol": 0
+      },
+      {
+        "type": "pulsing",
+        "x": 14.5,
+        "y": 3.5,
+        "dx": -1,
+        "dy": 0,
+        "period": 1.7,
+        "duty": 0.5,
+        "phase": 0.85,
+        "power": 60,
+        "wl": 635,
+        "pol": 0
+      },
+      {
+        "type": "pulsing",
+        "x": 8.5,
+        "y": 6.5,
+        "dx": 0,
+        "dy": 1,
+        "period": 1.6,
+        "duty": 0.52,
+        "phase": 0.4,
+        "power": 60,
+        "wl": 635,
+        "pol": 0
+      }
+    ],
+    "plates": [],
+    "detectors": [],
+    "inventory": {}
+  },
+  {
+    "id": 3,
+    "mult": 1.4,
+    "name": "کلید ریسکی",
+    "hint": "شاخه فرعی و کلید فشار زمانی",
+    "map": [
+      "################",
+      "#S....#.......P#",
+      "#.###.#..#####.#",
+      "#.....#........#",
+      "#####.########.#",
+      "#..............#",
+      "#..####.#####..#",
+      "#..#.........#.#",
+      "#.............E#",
+      "################"
+    ],
+    "lasers": [
+      {
+        "type": "pulsing",
+        "x": 9.5,
+        "y": 3.5,
+        "dx": 0,
+        "dy": -1,
+        "period": 1.7,
+        "duty": 0.48,
+        "phase": 0.0,
+        "power": 60,
+        "wl": 635,
+        "pol": 0
+      },
+      {
+        "type": "pulsing",
+        "x": 12.5,
+        "y": 1.5,
+        "dx": 0,
+        "dy": 1,
+        "period": 1.7,
+        "duty": 0.48,
+        "phase": 0.8,
+        "power": 60,
+        "wl": 635,
+        "pol": 0
+      },
+      {
+        "type": "static",
+        "x": 12.5,
+        "y": 8.5,
+        "dx": 1,
+        "dy": 0,
+        "gateId": "g3",
+        "power": 80,
+        "wl": 635,
+        "pol": 0
+      }
+    ],
+    "plates": [
+      {
+        "x": 14.5,
+        "y": 1.5,
+        "targetGate": "g3",
+        "duration": 6.5
+      }
+    ],
+    "detectors": [],
+    "inventory": {}
+  },
+  {
+    "id": 4,
+    "mult": 1.6,
+    "name": "انحراف پرتو",
+    "hint": "پرتوی مسدودکننده عرض راهرو — ۱× آینه دقیق",
+    "map": [
+      "################",
+      "#S....#........#",
+      "#.##..#..####..#",
+      "#..............#",
+      "#######.########",
+      "#..............#",
+      "#..####..####..#",
+      "#..............#",
+      "#.....####....E#",
+      "################"
+    ],
+    "lasers": [
+      {
+        "type": "static",
+        "x": 14.5,
+        "y": 3.5,
+        "dx": -1,
+        "dy": 0,
+        "power": 60,
+        "wl": 635,
+        "pol": 0
+      },
+      {
+        "type": "pulsing",
+        "x": 11.5,
+        "y": 6.5,
+        "dx": 0,
+        "dy": 1,
+        "period": 1.55,
+        "duty": 0.5,
+        "phase": 0.0,
+        "power": 60,
+        "wl": 635,
+        "pol": 0
+      }
+    ],
+    "plates": [],
+    "detectors": [],
+    "inventory": {
+      "mirror": 1
     }
+  },
+  {
+    "id": 5,
+    "mult": 1.9,
+    "name": "رادار و قفل نوری",
+    "hint": "لیزر چرخان + فتودتکتور قفل (۵۰ mW)",
+    "map": [
+      "################",
+      "#S.............#",
+      "#.####..##.#...#",
+      "#....#.......D.#",
+      "###..####.######",
+      "#..............#",
+      "#..###...###...#",
+      "#........#.....#",
+      "#.............E#",
+      "################"
+    ],
+    "lasers": [
+      {
+        "type": "static",
+        "x": 10.5,
+        "y": 1.5,
+        "dx": 0,
+        "dy": 1,
+        "power": 50,
+        "wl": 635,
+        "pol": 0
+      },
+      {
+        "type": "sweeping",
+        "x": 6.5,
+        "y": 5.5,
+        "angle": 0.3,
+        "speed": 1.45,
+        "power": 70,
+        "wl": 635,
+        "pol": 0
+      }
+    ],
+    "plates": [],
+    "detectors": [
+      {
+        "x": 13.5,
+        "y": 3.5,
+        "targetPower": 50,
+        "tolPower": 5,
+        "wl": 635,
+        "label": "Target: 50 ± 5 mW"
+      }
+    ],
+    "inventory": {
+      "mirror": 1
+    }
+  },
+  {
+    "id": 6,
+    "mult": 2.3,
+    "name": "قانون شکست اسنل",
+    "hint": "P₀ = 60 mW · λ = 635 nm · n₁ = 1.0, n₂ = 1.5",
+    "map": [
+      "################",
+      "#S.............#",
+      "#.####......#.D#",
+      "#..............#",
+      "#..###....#....#",
+      "#..............#",
+      "#..##..#####...#",
+      "#..##..#.......#",
+      "#.............E#",
+      "################"
+    ],
+    "lasers": [
+      {
+        "type": "static",
+        "x": 9.5,
+        "y": 1.5,
+        "dx": 0,
+        "dy": 1,
+        "power": 60,
+        "wl": 635,
+        "pol": 0
+      },
+      {
+        "type": "pulsing",
+        "x": 5.5,
+        "y": 5.5,
+        "dx": 0,
+        "dy": 1,
+        "period": 1.3,
+        "duty": 0.56,
+        "phase": 0.0,
+        "power": 60,
+        "wl": 635,
+        "pol": 0
+      },
+      {
+        "type": "pulsing",
+        "x": 11.5,
+        "y": 8.5,
+        "dx": 0,
+        "dy": -1,
+        "period": 1.25,
+        "duty": 0.58,
+        "phase": 0.6,
+        "power": 60,
+        "wl": 635,
+        "pol": 0
+      }
+    ],
+    "plates": [],
+    "detectors": [
+      {
+        "x": 14.5,
+        "y": 2.5,
+        "targetPower": 60,
+        "tolPower": 6,
+        "wl": 635,
+        "label": "Target: 60 ± 6 mW"
+      }
+    ],
+    "inventory": {
+      "prism": 1,
+      "mirror": 1
+    }
+  },
+  {
+    "id": 7,
+    "mult": 2.7,
+    "name": "تضعیف دقیق (چگالی نوری OD)",
+    "hint": "P₀ = 100 mW · λ = 635 nm · فیلترهای OD = 0.3, 0.5, 1.0",
+    "map": [
+      "################",
+      "#S....#..D.....#",
+      "#.##..#........#",
+      "#.#........###.#",
+      "#.###.####.###.#",
+      "#..............#",
+      "#..###...###...#",
+      "#..............#",
+      "#..#####......E#",
+      "################"
+    ],
+    "lasers": [
+      {
+        "type": "static",
+        "x": 2.5,
+        "y": 3.5,
+        "dx": 1,
+        "dy": 0,
+        "power": 100,
+        "wl": 635,
+        "pol": 0
+      },
+      {
+        "type": "rail",
+        "x": 5.5,
+        "y": 5.5,
+        "x2": 13.5,
+        "y2": 5.5,
+        "dx": 0,
+        "dy": 1,
+        "speed": 1.3,
+        "power": 80,
+        "wl": 635,
+        "pol": 0
+      },
+      {
+        "type": "pulsing",
+        "x": 14.5,
+        "y": 7.5,
+        "dx": -1,
+        "dy": 0,
+        "period": 1.3,
+        "duty": 0.55,
+        "phase": 0.2,
+        "power": 70,
+        "wl": 635,
+        "pol": 0
+      }
+    ],
+    "plates": [],
+    "detectors": [
+      {
+        "x": 9.5,
+        "y": 1.5,
+        "targetPower": 16,
+        "tolPower": 2,
+        "wl": 635,
+        "label": "Target: 16 ± 2 mW"
+      }
+    ],
+    "inventory": {
+      "nd_03": 1,
+      "nd_05": 1,
+      "nd_10": 1,
+      "mirror": 1
+    }
+  },
+  {
+    "id": 8,
+    "mult": 3.1,
+    "name": "قانون مالوس و دوگانگی پرتو",
+    "hint": "P₀ = 80 mW · λ = 635 nm · قطبش ۰°",
+    "map": [
+      "################",
+      "#S..#..........#",
+      "#...#..........#",
+      "#..........D...#",
+      "#.###.########.#",
+      "#..............#",
+      "#.......D......#",
+      "#..###...#####.#",
+      "#.............E#",
+      "################"
+    ],
+    "lasers": [
+      {
+        "type": "static",
+        "x": 5.5,
+        "y": 1.5,
+        "dx": 0,
+        "dy": 1,
+        "power": 80,
+        "wl": 635,
+        "pol": 0
+      },
+      {
+        "type": "sweeping",
+        "x": 11.5,
+        "y": 5.5,
+        "angle": 0.4,
+        "speed": 1.6,
+        "power": 70,
+        "wl": 635,
+        "pol": 0
+      },
+      {
+        "type": "pulsing",
+        "x": 6.5,
+        "y": 8.5,
+        "dx": 0,
+        "dy": -1,
+        "period": 1.2,
+        "duty": 0.58,
+        "phase": 0.0,
+        "power": 70,
+        "wl": 635,
+        "pol": 0
+      }
+    ],
+    "plates": [],
+    "detectors": [
+      {
+        "x": 11.5,
+        "y": 3.5,
+        "targetPower": 30,
+        "tolPower": 2,
+        "wl": 635,
+        "label": "Target: 30 ± 2 mW"
+      },
+      {
+        "x": 8.5,
+        "y": 6.5,
+        "targetPower": 40,
+        "tolPower": 3,
+        "wl": 635,
+        "label": "Target: 40 ± 3 mW"
+      }
+    ],
+    "inventory": {
+      "splitter": 1,
+      "polarizer": 1,
+      "mirror": 1
+    }
+  },
+  {
+    "id": 9,
+    "mult": 3.5,
+    "name": "تفکیک طول موج و کانون عدسی",
+    "hint": "λ₁ = 635 nm (۶۰ mW) + λ₂ = 532 nm (۶۰ mW) · f = 4 M6",
+    "map": [
+      "################",
+      "#S.#...........#",
+      "#..#..........D#",
+      "#..#...........#",
+      "#..#..######...#",
+      "#..............#",
+      "#.####..#####..#",
+      "#..............#",
+      "#....#####....E#",
+      "################"
+    ],
+    "lasers": [
+      {
+        "type": "dual",
+        "x": 4.5,
+        "y": 2.5,
+        "dx": 1,
+        "dy": 0,
+        "power": 60,
+        "wl": 635,
+        "power2": 60,
+        "wl2": 532,
+        "wide": true,
+        "pol": 0
+      },
+      {
+        "type": "sweeping",
+        "x": 9.5,
+        "y": 5.5,
+        "angle": 0.2,
+        "speed": 1.75,
+        "power": 70,
+        "wl": 635,
+        "pol": 0
+      },
+      {
+        "type": "sweeping",
+        "x": 7.5,
+        "y": 7.5,
+        "angle": 1.8,
+        "speed": -1.55,
+        "power": 70,
+        "wl": 635,
+        "pol": 0
+      }
+    ],
+    "plates": [],
+    "detectors": [
+      {
+        "x": 14.5,
+        "y": 2.5,
+        "targetPower": 60,
+        "tolPower": 8,
+        "wl": 532,
+        "needsFocus": true,
+        "label": "λ=532nm · Focus Required"
+      }
+    ],
+    "inventory": {
+      "dichroic": 1,
+      "lens": 1,
+      "mirror": 1
+    }
+  },
+  {
+    "id": 10,
+    "mult": 4.2,
+    "name": "فینال استاد فوتونیک",
+    "hint": "635nm (۸۰mW, ۰°) + 532nm (۱۰۰mW, Wide) · f = 4 M6",
+    "map": [
+      "################",
+      "#S.#...........#",
+      "#..#..........D#",
+      "#..#...........#",
+      "#.###..........#",
+      "#..........D...#",
+      "#......#####.###",
+      "#..............#",
+      "#..####.......E#",
+      "################"
+    ],
+    "lasers": [
+      {
+        "type": "dual",
+        "x": 4.5,
+        "y": 2.5,
+        "dx": 1,
+        "dy": 0,
+        "power": 80,
+        "wl": 635,
+        "power2": 100,
+        "wl2": 532,
+        "wide": true,
+        "pol": 0
+      },
+      {
+        "type": "rail",
+        "x": 7.5,
+        "y": 7.5,
+        "x2": 13.5,
+        "y2": 7.5,
+        "dx": 0,
+        "dy": 1,
+        "speed": 1.6,
+        "power": 80,
+        "wl": 635,
+        "pol": 0
+      },
+      {
+        "type": "sweeping",
+        "x": 11.5,
+        "y": 3.5,
+        "angle": 0.4,
+        "speed": 1.8,
+        "power": 75,
+        "wl": 635,
+        "pol": 0
+      },
+      {
+        "type": "pulsing",
+        "x": 13.5,
+        "y": 6.5,
+        "dx": 0,
+        "dy": 1,
+        "period": 1.15,
+        "duty": 0.58,
+        "phase": 0.0,
+        "power": 75,
+        "wl": 635,
+        "pol": 0
+      }
+    ],
+    "plates": [],
+    "detectors": [
+      {
+        "x": 14.5,
+        "y": 2.5,
+        "targetPower": 16,
+        "tolPower": 2,
+        "wl": 532,
+        "needsFocus": true,
+        "label": "532nm · 16±2mW · Focus"
+      },
+      {
+        "x": 11.5,
+        "y": 5.5,
+        "targetPower": 30,
+        "tolPower": 2,
+        "wl": 635,
+        "label": "635nm · 30±2mW"
+      }
+    ],
+    "inventory": {
+      "dichroic": 1,
+      "splitter": 1,
+      "polarizer": 1,
+      "nd_03": 1,
+      "nd_05": 1,
+      "lens": 1,
+      "mirror": 2
+    }
+  }
+];
+
+    var LEVEL_PARS = {
+        1:  { parTime: 25,  parPulses: 24 },
+        2:  { parTime: 32,  parPulses: 28 },
+        3:  { parTime: 38,  parPulses: 34 },
+        4:  { parTime: 36,  parPulses: 30 },
+        5:  { parTime: 44,  parPulses: 34 },
+        6:  { parTime: 55,  parPulses: 38 },
+        7:  { parTime: 65,  parPulses: 42 },
+        8:  { parTime: 75,  parPulses: 46 },
+        9:  { parTime: 85,  parPulses: 50 },
+        10: { parTime: 105, parPulses: 60 }
+    };
+
     function getInventoryTotal(lvl) {
         return Object.values(lvl.inventory || {}).reduce(function (a, b) { return a + (Number(b) || 0); }, 0);
     }
 
+    var ROTATABLE_KINDS = {
+        mirror: true,
+        prism: true,
+        polarizer: true,
+        splitter: true,
+        dichroic: true
+    };
+
     var TOOL_NAMES = {
-        blocker: "مسدودکننده پرتو",
-        mirror: "آینه چرخان",
-        splitter: "تقسیم‌کننده پرتو",
-        attenuator: "فیلتر کاهنده"
+        mirror: "آینه دقیق (۱۵°)",
+        prism: "منشور شیشه‌ای (n=1.5)",
+        nd_03: "فیلتر ND (OD = 0.3)",
+        nd_05: "فیلتر ND (OD = 0.5)",
+        nd_10: "فیلتر ND (OD = 1.0)",
+        polarizer: "قطبش‌گر خطی (θ°)",
+        splitter: "تقسیم‌کننده ۵۰/۵۰",
+        dichroic: "آینه دیکروئیک",
+        lens: "عدسی همگرا (f=4 M6)"
+    };
+
+    var TOOL_SHORT_TAGS = {
+        mirror: "15°",
+        prism: "n=1.5",
+        nd_03: "OD=0.3",
+        nd_05: "OD=0.5",
+        nd_10: "OD=1.0",
+        polarizer: "θ°",
+        splitter: "50/50",
+        dichroic: "R:635 / T:532",
+        lens: "f=4 M6"
     };
 
     var TOOL_ICONS = {
-        mirror: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="18" x2="18" y2="6" stroke-width="2.6"/><path d="M3 10h8v-7" stroke="#f59e0b" stroke-width="2"/><polyline points="8 5 11 2 14 5" stroke="#f59e0b"/></svg>',
-        splitter: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="7" width="10" height="10" rx="2"/><line x1="7" y1="17" x2="17" y2="7"/><path d="M2 12h19" stroke="#06b6d4"/><path d="M12 12V3" stroke="#10b981"/></svg>',
-        attenuator: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="4" width="6" height="16" rx="2" fill="currentColor" fill-opacity="0.16"/><line x1="2" y1="12" x2="9" y2="12" stroke="#ef4444" stroke-width="2.4"/><line x1="15" y1="12" x2="22" y2="12" stroke="#38bdf8" stroke-dasharray="2 2"/></svg>',
-        blocker: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="12" y="4" width="6" height="16" rx="1.5" fill="currentColor" fill-opacity="0.22"/><line x1="2" y1="12" x2="12" y2="12" stroke="#ef4444" stroke-width="2.4"/><line x1="19" y1="8" x2="22" y2="6"/><line x1="19" y1="16" x2="22" y2="18"/></svg>',
-        rotate: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>',
-        remove: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>',
-        clear: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>'
+        mirror: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="6" y1="18" x2="18" y2="6" stroke-width="2.8"/><path d="M3 10h7V3" stroke="#ef4444" stroke-width="2"/></svg>',
+        prism: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><polygon points="12 4 21 19 3 19" fill="#bae6fd" fill-opacity="0.5"/><line x1="2" y1="12" x2="9" y2="12" stroke="#ef4444"/><line x1="15" y1="13" x2="22" y2="8" stroke="#f59e0b"/></svg>',
+        nd_03: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><rect x="8" y="4" width="8" height="16" rx="2" fill="#94a3b8" fill-opacity="0.35"/><text x="12" y="14" font-size="6.5" text-anchor="middle" fill="currentColor" stroke="none" font-weight="bold">0.3</text></svg>',
+        nd_05: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><rect x="8" y="4" width="8" height="16" rx="2" fill="#64748b" fill-opacity="0.55"/><text x="12" y="14" font-size="6.5" text-anchor="middle" fill="currentColor" stroke="none" font-weight="bold">0.5</text></svg>',
+        nd_10: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><rect x="8" y="4" width="8" height="16" rx="2" fill="#1e293b" fill-opacity="0.78"/><text x="12" y="14" font-size="6.5" text-anchor="middle" fill="#ffffff" stroke="none" font-weight="bold">1.0</text></svg>',
+        polarizer: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><line x1="12" y1="6" x2="12" y2="18" stroke="#0284c7" stroke-width="2.4"/><line x1="8" y1="9" x2="16" y2="9" stroke-opacity="0.5"/><line x1="8" y1="15" x2="16" y2="15" stroke-opacity="0.5"/></svg>',
+        splitter: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="6" width="12" height="12" rx="2" fill="#bae6fd" fill-opacity="0.35"/><line x1="6" y1="18" x2="18" y2="6"/><path d="M2 12h20" stroke="#06b6d4"/><path d="M12 12V2" stroke="#10b981"/></svg>',
+        dichroic: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><line x1="6" y1="18" x2="18" y2="6" stroke="#a855f7" stroke-width="3"/><line x1="2" y1="12" x2="22" y2="12" stroke="#10b981" stroke-width="2"/><line x1="12" y1="12" x2="12" y2="3" stroke="#ef4444" stroke-width="2"/></svg>',
+        lens: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3C8.5 7.5 8.5 16.5 12 21C15.5 16.5 15.5 7.5 12 3Z" fill="#bae6fd" fill-opacity="0.55"/><line x1="2" y1="8" x2="10" y2="8" stroke="#10b981"/><line x1="2" y1="16" x2="10" y2="16" stroke="#10b981"/><line x1="14" y1="9" x2="21" y2="12" stroke="#10b981"/><line x1="14" y1="15" x2="21" y2="12" stroke="#10b981"/></svg>',
+        rotateL: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 12a9 9 0 1 0 2.64-6.36"/><polyline points="3 3 3 9 9 9"/></svg>',
+        rotateR: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>',
+        remove: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/></svg>',
+        clear: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>'
     };
 
-    var GUEST_STORE_KEY = "quantum_opto_maze_guest_v1";
+    // Load persisted user state
     var savedState = {};
     try {
         var progressNode = document.getElementById("opto-maze-progress");
         if (progressNode && progressNode.textContent) {
             savedState = JSON.parse(progressNode.textContent);
-        } else if (root.dataset.progress) {
-            savedState = JSON.parse(root.dataset.progress);
         }
     } catch (e) {}
-    if (!canSave) {
-        try {
-            var guestSaved = JSON.parse(sessionStorage.getItem(GUEST_STORE_KEY) || "{}");
-            if (guestSaved && guestSaved.level_scores) savedState = guestSaved;
-        } catch (e) {}
-    }
 
     var state = {
         levelIdx: 0,
         maxUnlocked: Math.max(1, Math.min(LEVELS.length, (savedState.max_level || 0) + 1)),
         totalScore: savedState.total_score || 0,
         cleared: savedState.level_scores || {},
+        attemptsByLevel: savedState.attempts || savedState.my_attempts || {},
+        runToken: "",
         mouse: { x: 1.5, y: 1.5, vx: 0, vy: 0, angle: 0, stride: 0, bank: 0 },
         start: { x: 1.5, y: 1.5 },
-        exit: { x: 12.5, y: 7.5 },
+        exit: { x: 14.5, y: 8.5 },
         post: { x: 0.4, y: 1.5 },
         placed: [],
         selectedTool: null,
@@ -859,28 +909,38 @@
         platesState: {},
         pulses: 0,
         pulseAnims: [],
-        deaths: 0,
+        laserHits: 0,
+        detectorBurns: 0,
+        overheats: 0,
+        heat: 0,
+        overheatLock: 0,
+        holdPulseTimer: 0,
         elapsedMs: 0,
         timeAcc: 0,
         running: false,
-        paused: false,
+        completed: false,
         keys: {},
         lastTs: 0,
         detectorsLit: {},
+        detBadTimer: {},
+        detTickAccum: 0,
         shockwave: 0,
-        cam: { theta: 0, phi: 0.62, radius: 11.4, manualZoom: false }
+        warnCooldown: 0,
+        boardTab: "all",
+        boardData: null,
+        cam: { theta: 0, phi: 0.62, radius: 13.8, manualZoom: false }
     };
 
     function getDefaultRadius(aspect) {
         var tanHalf = Math.tan((42 * Math.PI / 180) / 2);
-        var a = Math.max(0.65, aspect || 1.5);
-        var rHoriz = 7.7 / (tanHalf * a);
-        var rVert = (4.8 * Math.cos(0.62) + 0.85) / tanHalf;
-        return Math.max(10.6, Math.min(25, Math.max(rHoriz, rVert)));
+        var a = Math.max(0.65, aspect || 1.6);
+        var rHoriz = 8.9 / (tanHalf * a);
+        var rVert = (5.4 * Math.cos(0.62) + 0.9) / tanHalf;
+        return Math.max(12.2, Math.min(28, Math.max(rHoriz, rVert)));
     }
 
     // -----------------------------------------------------------------------
-    // Three.js WebGL Scene Setup (Studio White + PBR Optical Table + Soft Shadows)
+    // Three.js WebGL Scene (Studio White + PBR Optical Table)
     // -----------------------------------------------------------------------
     var isLowPower = window.innerWidth < 720;
     var renderer;
@@ -903,46 +963,44 @@
 
     var scene = new THREE.Scene();
     scene.background = new THREE.Color(0xffffff);
-    scene.fog = new THREE.Fog(0xffffff, 22, 42);
+    scene.fog = new THREE.Fog(0xffffff, 24, 48);
 
     var camera = new THREE.PerspectiveCamera(42, 16 / 10, 0.1, 80);
 
-    var hemiLight = new THREE.HemisphereLight(0xffffff, 0xcbd5e1, 0.95);
+    var hemiLight = new THREE.HemisphereLight(0xffffff, 0xcbd5e1, 0.96);
     scene.add(hemiLight);
 
     var keyLight = new THREE.DirectionalLight(0xffffff, 1.15);
-    keyLight.position.set(6, 15, 8);
+    keyLight.position.set(6, 17, 9);
     keyLight.castShadow = true;
     keyLight.shadow.mapSize.width = isLowPower ? 512 : 1024;
     keyLight.shadow.mapSize.height = isLowPower ? 512 : 1024;
     keyLight.shadow.camera.near = 2;
-    keyLight.shadow.camera.far = 35;
-    keyLight.shadow.camera.left = -10;
-    keyLight.shadow.camera.right = 10;
-    keyLight.shadow.camera.top = 8;
-    keyLight.shadow.camera.bottom = -8;
+    keyLight.shadow.camera.far = 38;
+    keyLight.shadow.camera.left = -11;
+    keyLight.shadow.camera.right = 11;
+    keyLight.shadow.camera.top = 9;
+    keyLight.shadow.camera.bottom = -9;
     keyLight.shadow.bias = -0.0005;
     scene.add(keyLight);
 
     var fillLight = new THREE.DirectionalLight(0xbae6fd, 0.45);
-    fillLight.position.set(-8, 9, -6);
+    fillLight.position.set(-9, 10, -7);
     scene.add(fillLight);
 
-    // White studio floor receiving soft shadows
     var studioFloor = new THREE.Mesh(
-        new THREE.PlaneGeometry(50, 50),
-        new THREE.ShadowMaterial({ opacity: 0.16 })
+        new THREE.PlaneGeometry(60, 60),
+        new THREE.ShadowMaterial({ opacity: 0.15 })
     );
     studioFloor.rotation.x = -Math.PI / 2;
     studioFloor.position.y = -1.65;
     studioFloor.receiveShadow = true;
     scene.add(studioFloor);
 
-    // Procedural Brushed Steel + M6 Breadboard Texture
     function makeBreadboardTexture() {
         var c = document.createElement("canvas");
         c.width = 1024;
-        c.height = 658;
+        c.height = 640;
         var g = c.getContext("2d");
         var grad = g.createLinearGradient(0, 0, c.width, c.height);
         grad.addColorStop(0, "#334155");
@@ -950,13 +1008,11 @@
         grad.addColorStop(1, "#334155");
         g.fillStyle = grad;
         g.fillRect(0, 0, c.width, c.height);
-        // Subtle brushed metal lines
         g.strokeStyle = "rgba(255,255,255,0.035)";
         g.lineWidth = 1;
         for (var y = 0; y < c.height; y += 3) {
             g.beginPath(); g.moveTo(0, y); g.lineTo(c.width, y); g.stroke();
         }
-        // M6 threaded holes grid (14x9)
         var cw = c.width / COLS;
         var ch = c.height / ROWS;
         for (var row = 0; row < ROWS; row++) {
@@ -964,10 +1020,10 @@
                 var cx = (col + 0.5) * cw;
                 var cy = (row + 0.5) * ch;
                 g.fillStyle = "#0f172a";
-                g.beginPath(); g.arc(cx, cy, 4.2, 0, Math.PI * 2); g.fill();
-                g.strokeStyle = "rgba(148,163,184,0.5)";
+                g.beginPath(); g.arc(cx, cy, 4.0, 0, Math.PI * 2); g.fill();
+                g.strokeStyle = "rgba(148,163,184,0.52)";
                 g.lineWidth = 1.2;
-                g.beginPath(); g.arc(cx, cy, 5.5, 0, Math.PI * 2); g.stroke();
+                g.beginPath(); g.arc(cx, cy, 5.4, 0, Math.PI * 2); g.stroke();
             }
         }
         var tex = new THREE.CanvasTexture(c);
@@ -975,7 +1031,32 @@
         return tex;
     }
 
-    // 3D Optical Breadboard Table Assembly
+    function makeLabelSprite(text, bgColor, textColor, borderColor) {
+        var c = document.createElement("canvas");
+        c.width = 320;
+        c.height = 68;
+        var ctx = c.getContext("2d");
+        ctx.fillStyle = bgColor || "rgba(0, 29, 61, 0.92)";
+        ctx.strokeStyle = borderColor || "#38bdf8";
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.roundRect ? ctx.roundRect(4, 4, 312, 60, 14) : ctx.rect(4, 4, 312, 60);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = textColor || "#ffffff";
+        ctx.font = "bold 23px monospace";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(text, 160, 35, 292);
+        var tex = new THREE.CanvasTexture(c);
+        tex.minFilter = THREE.LinearFilter;
+        var mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+        var sp = new THREE.Sprite(mat);
+        sp.scale.set(1.55, 0.34, 1);
+        sp.renderOrder = 10;
+        return sp;
+    }
+
     var tableGroup = new THREE.Group();
     scene.add(tableGroup);
 
@@ -988,14 +1069,12 @@
     tableTop.castShadow = true;
     tableGroup.add(tableTop);
 
-    // Metallic thick rim
     var rimMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.78, roughness: 0.28 });
     var rimBox = new THREE.Mesh(new THREE.BoxGeometry(COLS + 0.45, 0.36, ROWS + 0.45), rimMat);
     rimBox.position.y = -0.22;
     rimBox.castShadow = true;
     tableGroup.add(rimBox);
 
-    // Glowing cyan neon edge trim (#38BDF8)
     var neonTrim = new THREE.Mesh(
         new THREE.BoxGeometry(COLS + 0.5, 0.06, ROWS + 0.5),
         new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x38bdf8, emissiveIntensity: 0.9 })
@@ -1003,10 +1082,9 @@
     neonTrim.position.y = -0.09;
     tableGroup.add(neonTrim);
 
-    // 4 Pneumatic anti-vibration legs
     var legMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.82, roughness: 0.25 });
     var cushionMat = new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.6, roughness: 0.4 });
-    [[-6.3, -3.9], [6.3, -3.9], [-6.3, 3.9], [6.3, 3.9]].forEach(function (pos) {
+    [[-7.2, -4.2], [7.2, -4.2], [-7.2, 4.2], [7.2, 4.2]].forEach(function (pos) {
         var leg = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.32, 1.3, 18), legMat);
         leg.position.set(pos[0], -1.0, pos[1]);
         leg.castShadow = true;
@@ -1016,14 +1094,11 @@
         tableGroup.add(ring);
     });
 
-    // Hover highlight ring + translucent 3D optical ghost preview on M6 hole
-    var hoverRingMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide, transparent: true, opacity: 0.85 });
-    var hoverRing = new THREE.Mesh(
-        new THREE.RingGeometry(0.22, 0.34, 24),
-        hoverRingMat
-    );
+    // Hover ring + ghost element preview
+    var hoverRingMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide, transparent: true, opacity: 0.88 });
+    var hoverRing = new THREE.Mesh(new THREE.RingGeometry(0.22, 0.35, 24), hoverRingMat);
     hoverRing.rotation.x = -Math.PI / 2;
-    hoverRing.position.y = 0.015;
+    hoverRing.position.y = 0.018;
     hoverRing.visible = false;
     scene.add(hoverRing);
 
@@ -1031,27 +1106,28 @@
     ghostGroup.visible = false;
     scene.add(ghostGroup);
 
-    function canPlaceCell(cx, cy) {
+    function canPlaceCell(cx, cy, ignoreOpt) {
         if (isWall(cx, cy)) return false;
         var lvl = LEVELS[state.levelIdx];
         var ch = lvl.map[cy][cx];
         if (ch === "S" || ch === "E" || ch === "D" || ch === "P") return false;
         if (lvl.lasers.some(function (ls) { return Math.floor(ls.x) === cx && Math.floor(ls.y) === cy; })) return false;
+        if (state.placed.some(function (p) { return p !== ignoreOpt && p.cx === cx && p.cy === cy; })) return false;
         if (Math.hypot(state.mouse.x - (cx + 0.5), state.mouse.y - (cy + 0.5)) < 0.42) return false;
         return true;
     }
 
-    function updateGhostPreview() {
+    function updateGhostPreview(dragToolKind) {
         while (ghostGroup.children.length) ghostGroup.remove(ghostGroup.children[0]);
         var hc = state.hoverCell;
+        var activeKind = dragToolKind || state.selectedTool;
         if (!hc || isWall(hc.cx, hc.cy)) {
             hoverRing.visible = false;
             ghostGroup.visible = false;
             return;
         }
         hoverRing.visible = true;
-        hoverRing.position.x = toWorldX(hc.cx + 0.5);
-        hoverRing.position.z = toWorldZ(hc.cy + 0.5);
+        hoverRing.position.set(toWorldX(hc.cx + 0.5), 0.018, toWorldZ(hc.cy + 0.5));
 
         var existing = state.placed.find(function (p) { return p.cx === hc.cx && p.cy === hc.cy; });
         if (existing) {
@@ -1065,9 +1141,9 @@
             return;
         }
         var lvl = LEVELS[state.levelIdx];
-        var maxCount = state.selectedTool ? ((lvl.inventory && lvl.inventory[state.selectedTool]) || 0) : 0;
-        var left = state.selectedTool ? (maxCount - countPlaced(state.selectedTool)) : 0;
-        if (!state.selectedTool || left <= 0) {
+        var maxCount = activeKind ? ((lvl.inventory && lvl.inventory[activeKind]) || 0) : 0;
+        var left = activeKind ? (maxCount - countPlaced(activeKind)) : 0;
+        if (!activeKind || left <= 0) {
             hoverRingMat.color.setHex(0x38bdf8);
             ghostGroup.visible = false;
             return;
@@ -1076,28 +1152,23 @@
         hoverRingMat.color.setHex(0x10b981);
         ghostGroup.visible = true;
         ghostGroup.position.set(toWorldX(hc.cx + 0.5), 0, toWorldZ(hc.cy + 0.5));
-        ghostGroup.rotation.y = (state.selectedTool === "mirror" || state.selectedTool === "splitter")
-            ? (-state.ghostAngle * Math.PI / 180)
-            : 0;
+        ghostGroup.rotation.y = ROTATABLE_KINDS[activeKind] ? (-state.ghostAngle * Math.PI / 180) : 0;
 
-        var gColor = state.selectedTool === "blocker" ? 0x0f172a
-            : (state.selectedTool === "attenuator" ? 0x38bdf8
-            : (state.selectedTool === "splitter" ? 0x0ea5e9 : 0x10b981));
-        var gGeo = state.selectedTool === "blocker"
-            ? new THREE.BoxGeometry(0.56, 0.52, 0.24)
-            : (state.selectedTool === "attenuator"
-                ? new THREE.BoxGeometry(0.54, 0.5, 0.14)
-                : new THREE.BoxGeometry(0.68, 0.52, 0.08));
+        var gColor = activeKind === "prism" ? 0xbae6fd
+            : (activeKind === "dichroic" ? 0xa855f7
+            : (activeKind === "polarizer" ? 0x3b82f6
+            : (activeKind === "lens" ? 0x38bdf8
+            : (activeKind.indexOf("nd_") === 0 ? 0x475569 : 0x10b981))));
         var gMesh = new THREE.Mesh(
-            gGeo,
+            new THREE.BoxGeometry(0.62, 0.48, 0.12),
             new THREE.MeshBasicMaterial({ color: gColor, transparent: true, opacity: 0.45 })
         );
-        gMesh.position.y = 0.32;
+        gMesh.position.y = 0.30;
         ghostGroup.add(gMesh);
     }
 
     // -----------------------------------------------------------------------
-    // 3D Articulated White Lab Mouse + Optogenetic Implant + Tail + 4 Legs
+    // 3D Articulated White Lab Mouse + Optogenetic Implant + Flexible Fiber
     // -----------------------------------------------------------------------
     var mouseGroup = new THREE.Group();
     scene.add(mouseGroup);
@@ -1108,85 +1179,78 @@
     var metalMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.9, roughness: 0.2 });
     var goldEmissiveMat = new THREE.MeshStandardMaterial({ color: 0xffd60a, emissive: 0xffd60a, emissiveIntensity: 1.1 });
 
-    var mouseBodyMesh = new THREE.Mesh(new THREE.SphereGeometry(0.18, 20, 16), whiteFurMat);
-    mouseBodyMesh.scale.set(1.35, 0.88, 0.92);
-    mouseBodyMesh.position.set(-0.02, 0.16, 0);
+    var mouseBodyMesh = new THREE.Mesh(new THREE.SphereGeometry(0.175, 20, 16), whiteFurMat);
+    mouseBodyMesh.scale.set(1.32, 0.88, 0.90);
+    mouseBodyMesh.position.set(-0.02, 0.155, 0);
     mouseBodyMesh.castShadow = true;
     mouseGroup.add(mouseBodyMesh);
 
     var mouseHeadGroup = new THREE.Group();
-    mouseHeadGroup.position.set(0.18, 0.19, 0);
+    mouseHeadGroup.position.set(0.175, 0.185, 0);
     mouseGroup.add(mouseHeadGroup);
 
-    var headMesh = new THREE.Mesh(new THREE.SphereGeometry(0.12, 18, 14), whiteFurMat);
+    var headMesh = new THREE.Mesh(new THREE.SphereGeometry(0.115, 18, 14), whiteFurMat);
     headMesh.scale.set(1.2, 0.9, 0.9);
     headMesh.castShadow = true;
     mouseHeadGroup.add(headMesh);
 
-    var noseMesh = new THREE.Mesh(new THREE.SphereGeometry(0.032, 10, 10), pinkMat);
-    noseMesh.position.set(0.145, -0.015, 0);
+    var noseMesh = new THREE.Mesh(new THREE.SphereGeometry(0.03, 10, 10), pinkMat);
+    noseMesh.position.set(0.14, -0.015, 0);
     mouseHeadGroup.add(noseMesh);
 
-    [-0.06, 0.06].forEach(function (ez) {
-        var ear = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.062, 0.02, 14), pinkMat);
+    [-0.058, 0.058].forEach(function (ez) {
+        var ear = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.02, 14), pinkMat);
         ear.rotation.z = Math.PI / 2 - 0.3;
-        ear.position.set(-0.04, 0.095, ez);
+        ear.position.set(-0.04, 0.092, ez);
         mouseHeadGroup.add(ear);
-        var eye = new THREE.Mesh(new THREE.SphereGeometry(0.024, 10, 10), eyeRubyMat);
-        eye.position.set(0.09, 0.035, ez * 0.9);
+        var eye = new THREE.Mesh(new THREE.SphereGeometry(0.023, 10, 10), eyeRubyMat);
+        eye.position.set(0.088, 0.034, ez * 0.9);
         mouseHeadGroup.add(eye);
     });
 
-    // Whiskers
     var whiskerMat = new THREE.LineBasicMaterial({ color: 0x94a3b8 });
     [-1, 1].forEach(function (side) {
         [-0.02, 0.01, 0.04].forEach(function (ang) {
             var geo = new THREE.BufferGeometry().setFromPoints([
                 new THREE.Vector3(0.12, -0.01, side * 0.03),
-                new THREE.Vector3(0.14 + ang, -0.02 + ang * 0.3, side * 0.16)
+                new THREE.Vector3(0.14 + ang, -0.02 + ang * 0.3, side * 0.15)
             ]);
             mouseHeadGroup.add(new THREE.Line(geo, whiskerMat));
         });
     });
 
-    // Optogenetic Head Implant Port + Golden Shockwave Ring
     var implantPort = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.038, 0.08, 12), metalMat);
-    implantPort.position.set(0.0, 0.125, 0);
+    implantPort.position.set(0.0, 0.12, 0);
     mouseHeadGroup.add(implantPort);
 
     var implantRing = new THREE.Mesh(new THREE.TorusGeometry(0.042, 0.01, 8, 18), goldEmissiveMat);
     implantRing.rotation.x = Math.PI / 2;
-    implantRing.position.set(0.0, 0.095, 0);
+    implantRing.position.set(0.0, 0.092, 0);
     mouseHeadGroup.add(implantRing);
 
     var shockwaveRing = new THREE.Mesh(
-        new THREE.TorusGeometry(0.16, 0.015, 8, 28),
+        new THREE.TorusGeometry(0.15, 0.014, 8, 28),
         new THREE.MeshBasicMaterial({ color: 0xffd60a, transparent: true, opacity: 0 })
     );
     shockwaveRing.rotation.x = Math.PI / 2;
-    shockwaveRing.position.y = 0.28;
+    shockwaveRing.position.y = 0.27;
     mouseGroup.add(shockwaveRing);
 
-    // 4 Articulated Legs
     var legs = [];
-    [[0.12, 0.07], [0.12, -0.07], [-0.14, 0.08], [-0.14, -0.08]].forEach(function (lp) {
-        var leg = new THREE.Mesh(new THREE.CapsuleGeometry ? new THREE.CylinderGeometry(0.024, 0.02, 0.11, 8) : new THREE.CylinderGeometry(0.024, 0.02, 0.11, 8), pinkMat);
-        leg.position.set(lp[0], 0.055, lp[1]);
+    [[0.11, 0.068], [0.11, -0.068], [-0.135, 0.075], [-0.135, -0.075]].forEach(function (lp) {
+        var leg = new THREE.Mesh(new THREE.CylinderGeometry(0.023, 0.019, 0.105, 8), pinkMat);
+        leg.position.set(lp[0], 0.052, lp[1]);
         mouseGroup.add(leg);
         legs.push(leg);
     });
 
-    // 6-Segment Flexible Tail
     var tailSegments = [];
     for (var ts = 0; ts < 6; ts++) {
-        var seg = new THREE.Mesh(new THREE.SphereGeometry(0.026 - ts * 0.0028, 8, 8), pinkMat);
+        var seg = new THREE.Mesh(new THREE.SphereGeometry(0.024 - ts * 0.0026, 8, 8), pinkMat);
         mouseGroup.add(seg);
         tailSegments.push(seg);
     }
 
-    // -----------------------------------------------------------------------
-    // Fiber Launch Post + Dynamic 3D Glowing Fiber + Golden Pulses
-    // -----------------------------------------------------------------------
     var postGroup = new THREE.Group();
     scene.add(postGroup);
     var postBase = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 0.45, 16), rimMat);
@@ -1210,26 +1274,81 @@
     var currentFiberCurve = null;
 
     var pulseSpheres = [];
-    var pulseGeo = new THREE.SphereGeometry(0.065, 12, 12);
+    var pulseGeo = new THREE.SphereGeometry(0.062, 12, 12);
     var pulseMat = new THREE.MeshBasicMaterial({ color: 0xffd60a });
 
-    // Level-specific 3D Objects Group
     var levelGroup = new THREE.Group();
     scene.add(levelGroup);
     var placedGroup = new THREE.Group();
     scene.add(placedGroup);
     var beamGroup = new THREE.Group();
     scene.add(beamGroup);
+    var particleGroup = new THREE.Group();
+    scene.add(particleGroup);
 
     var plateMeshes = {};
     var detectorMeshes = [];
+    var railCarriages = {};
+    var activeBurnSparks = [];
     var exitRingMesh = null;
     var exitGlowMat = null;
+
+    function spawnBurnParticles(gx, gy) {
+        var wx = toWorldX(gx);
+        var wz = toWorldZ(gy);
+        for (var i = 0; i < 16; i++) {
+            var isSmoke = i >= 9;
+            var mat = new THREE.MeshBasicMaterial({
+                color: isSmoke ? 0x334155 : (i % 2 === 0 ? 0xf59e0b : 0xef4444),
+                transparent: true,
+                opacity: isSmoke ? 0.65 : 0.95
+            });
+            var m = new THREE.Mesh(new THREE.SphereGeometry(isSmoke ? 0.08 : 0.04, 8, 8), mat);
+            m.position.set(wx, 0.32, wz);
+            particleGroup.add(m);
+            var ang = Math.random() * Math.PI * 2;
+            var spd = isSmoke ? 0.45 : (1.1 + Math.random() * 1.4);
+            activeBurnSparks.push({
+                mesh: m,
+                mat: mat,
+                vx: Math.cos(ang) * spd,
+                vy: (isSmoke ? 1.2 : 2.1) + Math.random() * 1.1,
+                vz: Math.sin(ang) * spd,
+                life: 0,
+                maxLife: isSmoke ? 0.95 : 0.55,
+                isSmoke: isSmoke
+            });
+        }
+    }
+
+    function updateBurnParticles(dt) {
+        for (var i = activeBurnSparks.length - 1; i >= 0; i--) {
+            var p = activeBurnSparks[i];
+            p.life += dt;
+            if (p.life >= p.maxLife) {
+                particleGroup.remove(p.mesh);
+                p.mesh.geometry.dispose();
+                p.mat.dispose();
+                activeBurnSparks.splice(i, 1);
+                continue;
+            }
+            p.mesh.position.x += p.vx * dt;
+            p.mesh.position.y += p.vy * dt;
+            p.mesh.position.z += p.vz * dt;
+            if (!p.isSmoke) p.vy -= 5.2 * dt;
+            p.mat.opacity = Math.max(0, (p.isSmoke ? 0.65 : 0.95) * (1 - p.life / p.maxLife));
+            if (p.isSmoke) {
+                var sc = 1 + (p.life / p.maxLife) * 1.6;
+                p.mesh.scale.set(sc, sc, sc);
+            }
+        }
+    }
 
     function buildLevel3D() {
         while (levelGroup.children.length) levelGroup.remove(levelGroup.children[0]);
         plateMeshes = {};
         detectorMeshes = [];
+        railCarriages = {};
 
         var lvl = LEVELS[state.levelIdx];
         var wallMat = new THREE.MeshStandardMaterial({ color: 0x001d3d, metalness: 0.5, roughness: 0.38 });
@@ -1253,10 +1372,8 @@
             }
         }
 
-        // Fiber launch post position
         postGroup.position.set(toWorldX(state.post.x), 0, toWorldZ(state.post.y));
 
-        // Pressure plates
         lvl.plates.forEach(function (pl) {
             var pMat = new THREE.MeshStandardMaterial({ color: 0xffd60a, emissive: 0xffc300, emissiveIntensity: 0.7 });
             var pad = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.06, 0.66), pMat);
@@ -1265,28 +1382,77 @@
             plateMeshes[pl.targetGate] = { mesh: pad, mat: pMat };
         });
 
-        // Photodetector domes
-        lvl.detectors.forEach(function (det) {
+        // Detectors: ONLY target label displayed ("Zero-Hint / Target-Only")
+        lvl.detectors.forEach(function (det, dIdx) {
             var ped = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 0.28, 16), rimMat);
             ped.position.set(toWorldX(det.x), 0.14, toWorldZ(det.y));
             ped.castShadow = true;
             levelGroup.add(ped);
+
             var domeMat = new THREE.MeshStandardMaterial({ color: 0x475569, emissive: 0x0f172a, emissiveIntensity: 0.4 });
-            var dome = new THREE.Mesh(new THREE.SphereGeometry(0.18, 16, 12), domeMat);
-            dome.position.set(toWorldX(det.x), 0.3, toWorldZ(det.y));
+            var dome = new THREE.Mesh(new THREE.SphereGeometry(det.needsFocus ? 0.12 : 0.18, 16, 12), domeMat);
+            dome.position.set(toWorldX(det.x), 0.30, toWorldZ(det.y));
             levelGroup.add(dome);
-            detectorMeshes.push(domeMat);
+
+            var warnRingMat = new THREE.MeshBasicMaterial({ color: 0xf59e0b, side: THREE.DoubleSide, transparent: true, opacity: 0 });
+            var warnRing = new THREE.Mesh(new THREE.RingGeometry(0.26, 0.38, 24), warnRingMat);
+            warnRing.rotation.x = -Math.PI / 2;
+            warnRing.position.set(toWorldX(det.x), 0.03, toWorldZ(det.y));
+            levelGroup.add(warnRing);
+
+            var labelText = det.label || ("Target: " + det.targetPower + " mW");
+            var sp = makeLabelSprite(labelText, "rgba(0, 29, 61, 0.94)", "#ffd60a", "#38bdf8");
+            sp.position.set(toWorldX(det.x), 0.85, toWorldZ(det.y));
+            levelGroup.add(sp);
+
+            detectorMeshes[dIdx] = { domeMat: domeMat, warnRingMat: warnRingMat };
         });
 
-        // Laser turrets
-        lvl.lasers.forEach(function (ls) {
-            var turret = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 0.38, 12), rimMat);
-            turret.position.set(toWorldX(ls.x), 0.19, toWorldZ(ls.y));
-            turret.castShadow = true;
-            levelGroup.add(turret);
+        // Laser Emitters & Patrolling Rails + Raw Nameplates on Optical Sources
+        lvl.lasers.forEach(function (ls, lIdx) {
+            if (ls.type === "rail") {
+                var a = new THREE.Vector3(toWorldX(ls.x), 0.05, toWorldZ(ls.y));
+                var b = new THREE.Vector3(toWorldX(ls.x2), 0.05, toWorldZ(ls.y2));
+                var railLen = a.distanceTo(b) + 0.5;
+                var track = new THREE.Mesh(
+                    new THREE.BoxGeometry(railLen, 0.08, 0.18),
+                    new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.85, roughness: 0.25 })
+                );
+                track.position.copy(a).add(b).multiplyScalar(0.5);
+                track.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), b.clone().sub(a).normalize());
+                levelGroup.add(track);
+
+                var carriage = new THREE.Group();
+                var baseC = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.20, 0.36, 14), rimMat);
+                baseC.position.y = 0.22;
+                baseC.castShadow = true;
+                carriage.add(baseC);
+                var headC = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.08, 10, 10),
+                    new THREE.MeshBasicMaterial({ color: 0xff2a55 })
+                );
+                headC.position.y = 0.42;
+                carriage.add(headC);
+                carriage.position.copy(a);
+                levelGroup.add(carriage);
+                railCarriages[lIdx] = carriage;
+            } else {
+                var turret = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 0.38, 12), rimMat);
+                turret.position.set(toWorldX(ls.x), 0.19, toWorldZ(ls.y));
+                turret.castShadow = true;
+                levelGroup.add(turret);
+                if (ls.type === "dual" || (ls.type === "static" && lvl.detectors.length > 0)) {
+                    var rawTag = ls.type === "dual"
+                        ? (ls.wl + "nm " + ls.power + "mW · " + ls.wl2 + "nm " + ls.power2 + "mW" + (ls.wide ? " Wide" : ""))
+                        : ("P₀=" + ls.power + "mW · " + ls.wl + "nm · " + (ls.pol || 0) + "°");
+                    var sSprite = makeLabelSprite(rawTag, "rgba(15, 23, 42, 0.92)", "#7dd3fc", "#0284c7");
+                    sSprite.position.set(toWorldX(ls.x), 0.92, toWorldZ(ls.y));
+                    levelGroup.add(sSprite);
+                }
+            }
         });
 
-        // Green Exit Chamber (#10B981)
+        // Green Exit Chamber
         var ex = toWorldX(state.exit.x);
         var ez = toWorldZ(state.exit.y);
         exitGlowMat = new THREE.MeshStandardMaterial({
@@ -1315,82 +1481,504 @@
         levelGroup.add(exitRingMesh);
     }
 
+    function makePrismMesh(angleDeg) {
+        var shape = new THREE.Shape();
+        for (var k = 0; k < 3; k++) {
+            var a = (angleDeg + k * 120 + 60) * Math.PI / 180;
+            var vx = 0.36 * Math.cos(a);
+            var vz = 0.36 * Math.sin(a);
+            if (k === 0) shape.moveTo(vx, -vz);
+            else shape.lineTo(vx, -vz);
+        }
+        shape.closePath();
+        var extrude = new THREE.ExtrudeGeometry(shape, { depth: 0.46, bevelEnabled: false });
+        extrude.rotateX(-Math.PI / 2);
+        var mat = new THREE.MeshStandardMaterial({
+            color: 0xe0f2fe,
+            emissive: 0x38bdf8,
+            emissiveIntensity: 0.25,
+            transparent: true,
+            opacity: 0.68,
+            roughness: 0.08,
+            metalness: 0.1
+        });
+        var mesh = new THREE.Mesh(extrude, mat);
+        mesh.position.y = 0.10;
+        mesh.castShadow = true;
+        return mesh;
+    }
+
     function rebuildPlaced3D() {
         while (placedGroup.children.length) placedGroup.remove(placedGroup.children[0]);
         state.placed.forEach(function (opt) {
             var grp = new THREE.Group();
             grp.position.set(toWorldX(opt.cx + 0.5), 0, toWorldZ(opt.cy + 0.5));
-            var mount = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 0.1, 14), rimMat);
+            var mountColor = opt === state.lastEditedOptic ? 0x38bdf8 : 0x0f172a;
+            var mount = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.19, 0.23, 0.1, 14),
+                new THREE.MeshStandardMaterial({ color: mountColor, metalness: 0.8, roughness: 0.25 })
+            );
             mount.position.y = 0.05;
             grp.add(mount);
 
-            if (opt.kind === "blocker") {
-                var blk = new THREE.Mesh(
-                    new THREE.BoxGeometry(0.56, 0.48, 0.26),
-                    new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.7, roughness: 0.35 })
+            if (opt.kind === "prism") {
+                grp.add(makePrismMesh(opt.angle));
+                var pSp = makeLabelSprite("n=1.5 · " + opt.angle + "°", "rgba(0, 29, 61, 0.90)", "#bae6fd", "#38bdf8");
+                pSp.position.set(0, 0.84, 0);
+                pSp.scale.set(1.25, 0.28, 1);
+                grp.add(pSp);
+            } else if (opt.kind.indexOf("nd_") === 0) {
+                var odVal = opt.kind === "nd_03" ? 0.3 : (opt.kind === "nd_05" ? 0.5 : 1.0);
+                var opVal = opt.kind === "nd_03" ? 0.48 : (opt.kind === "nd_05" ? 0.68 : 0.88);
+                var ndPlate = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.28, 0.28, 0.46, 20),
+                    new THREE.MeshStandardMaterial({ color: 0x0f172a, transparent: true, opacity: opVal, roughness: 0.2 })
                 );
-                blk.position.y = 0.29;
-                blk.castShadow = true;
-                grp.add(blk);
-                var blkCap = new THREE.Mesh(
-                    new THREE.BoxGeometry(0.58, 0.07, 0.28),
-                    new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xef4444, emissiveIntensity: 0.6 })
+                ndPlate.position.y = 0.33;
+                grp.add(ndPlate);
+                var ndRing = new THREE.Mesh(
+                    new THREE.TorusGeometry(0.29, 0.03, 8, 22),
+                    new THREE.MeshStandardMaterial({ color: 0xffd60a, metalness: 0.7 })
                 );
-                blkCap.position.y = 0.56;
-                grp.add(blkCap);
-            } else if (opt.kind === "attenuator") {
-                var att = new THREE.Mesh(
-                    new THREE.BoxGeometry(0.56, 0.48, 0.16),
-                    new THREE.MeshStandardMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.72, emissive: 0x0284c7, emissiveIntensity: 0.65 })
-                );
-                att.position.y = 0.30;
-                grp.add(att);
-                var attRim = new THREE.Mesh(
-                    new THREE.BoxGeometry(0.60, 0.06, 0.20),
-                    new THREE.MeshStandardMaterial({ color: 0xffd60a, emissive: 0xffd60a, emissiveIntensity: 0.5 })
-                );
-                attRim.position.y = 0.56;
-                grp.add(attRim);
-            } else {
-                // High-contrast Mirror (emerald-coated chrome) or Beam Splitter (cyan optical prism)
-                grp.rotation.y = -opt.angle * Math.PI / 180;
-                var glassMat = new THREE.MeshStandardMaterial({
-                    color: opt.kind === "splitter" ? 0x38bdf8 : 0xecfdf5,
-                    emissive: opt.kind === "splitter" ? 0x0284c7 : 0x10b981,
-                    emissiveIntensity: opt.kind === "splitter" ? 0.55 : 0.42,
-                    metalness: opt.kind === "splitter" ? 0.25 : 0.75,
-                    roughness: 0.12,
-                    transparent: opt.kind === "splitter",
-                    opacity: opt.kind === "splitter" ? 0.78 : 1.0
-                });
-                var plate = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.50, 0.09), glassMat);
-                plate.position.y = 0.30;
-                plate.castShadow = true;
-                grp.add(plate);
-                var topTrim = new THREE.Mesh(
-                    new THREE.BoxGeometry(0.74, 0.06, 0.11),
+                ndRing.rotation.x = Math.PI / 2;
+                ndRing.position.y = 0.56;
+                grp.add(ndRing);
+                var nSp = makeLabelSprite("OD=" + odVal.toFixed(1), "rgba(15, 23, 42, 0.92)", "#ffd60a", "#f59e0b");
+                nSp.position.set(0, 0.84, 0);
+                nSp.scale.set(1.1, 0.27, 1);
+                grp.add(nSp);
+            } else if (opt.kind === "lens") {
+                var lensBody = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.28, 20, 16),
                     new THREE.MeshStandardMaterial({
-                        color: opt.kind === "splitter" ? 0x0ea5e9 : 0x10b981,
-                        emissive: opt.kind === "splitter" ? 0x0ea5e9 : 0x10b981,
-                        emissiveIntensity: 0.7
+                        color: 0xe0f2fe,
+                        emissive: 0x0284c7,
+                        emissiveIntensity: 0.25,
+                        transparent: true,
+                        opacity: 0.62,
+                        roughness: 0.05
                     })
                 );
-                topTrim.position.y = 0.57;
-                grp.add(topTrim);
+                lensBody.scale.set(0.42, 1.0, 1.0);
+                lensBody.position.y = 0.34;
+                grp.add(lensBody);
+                var lensRim = new THREE.Mesh(
+                    new THREE.TorusGeometry(0.29, 0.03, 10, 24),
+                    new THREE.MeshStandardMaterial({ color: 0x0284c7, metalness: 0.7 })
+                );
+                lensRim.rotation.y = Math.PI / 2;
+                lensRim.position.y = 0.34;
+                grp.add(lensRim);
+                var lSp = makeLabelSprite("f = 4 M6", "rgba(0, 29, 61, 0.92)", "#7dd3fc", "#38bdf8");
+                lSp.position.set(0, 0.84, 0);
+                lSp.scale.set(1.15, 0.27, 1);
+                grp.add(lSp);
+            } else if (opt.kind === "polarizer") {
+                var polHolder = new THREE.Group();
+                polHolder.rotation.y = -opt.angle * Math.PI / 180;
+                var film = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.27, 0.27, 0.08, 20),
+                    new THREE.MeshStandardMaterial({ color: 0x1d4ed8, transparent: true, opacity: 0.72, metalness: 0.4 })
+                );
+                film.rotation.z = Math.PI / 2;
+                film.position.y = 0.34;
+                polHolder.add(film);
+                // Bright axis bar showing polarization transmission angle theta
+                var axisBar = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.11, 0.50, 0.06),
+                    new THREE.MeshStandardMaterial({ color: 0xffd60a, emissive: 0xffd60a, emissiveIntensity: 0.9 })
+                );
+                axisBar.position.y = 0.34;
+                polHolder.add(axisBar);
+                grp.add(polHolder);
+                var polSp = makeLabelSprite("θ=" + opt.angle + "°", "rgba(0, 29, 61, 0.92)", "#ffd60a", "#38bdf8");
+                polSp.position.set(0, 0.84, 0);
+                polSp.scale.set(1.05, 0.27, 1);
+                grp.add(polSp);
+            } else {
+                // mirror, splitter, dichroic
+                var rotGrp = new THREE.Group();
+                rotGrp.rotation.y = -opt.angle * Math.PI / 180;
+                var isSplit = opt.kind === "splitter";
+                var isDic = opt.kind === "dichroic";
+                var plateMat = new THREE.MeshStandardMaterial({
+                    color: isDic ? 0xa855f7 : (isSplit ? 0x38bdf8 : 0xecfdf5),
+                    emissive: isDic ? 0x9333ea : (isSplit ? 0x0284c7 : 0x10b981),
+                    emissiveIntensity: 0.45,
+                    metalness: isSplit || isDic ? 0.3 : 0.78,
+                    roughness: 0.12,
+                    transparent: isSplit || isDic,
+                    opacity: isSplit || isDic ? 0.76 : 1.0
+                });
+                var plate = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.50, 0.08), plateMat);
+                plate.position.y = 0.31;
+                plate.castShadow = true;
+                rotGrp.add(plate);
+                var trim = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.74, 0.06, 0.10),
+                    new THREE.MeshStandardMaterial({ color: isDic ? 0xf43f5e : (isSplit ? 0x0ea5e9 : 0x10b981), emissiveIntensity: 0.7 })
+                );
+                trim.position.y = 0.58;
+                rotGrp.add(trim);
+                grp.add(rotGrp);
+                var tagPrefix = isDic ? "Dichroic" : (isSplit ? "50/50" : "M");
+                var spM = makeLabelSprite(tagPrefix + " · " + opt.angle + "°", "rgba(0, 29, 61, 0.90)", "#ffffff", "#38bdf8");
+                spM.position.set(0, 0.84, 0);
+                spM.scale.set(1.2, 0.27, 1);
+                grp.add(spM);
             }
             placedGroup.add(grp);
         });
     }
 
     // -----------------------------------------------------------------------
-    // Game Logic, Ray-Tracing & Input
+    // Exact MSc Physics Optical Raytracer + Snell's Law + Malus + OD + Lens
     // -----------------------------------------------------------------------
     function isWall(cx, cy) {
         if (cy < 0 || cy >= ROWS || cx < 0 || cx >= COLS) return true;
         return LEVELS[state.levelIdx].map[cy][cx] === "#";
     }
 
-    function loadLevel(idx) {
+    function refractSnell(dx, dy, nx, ny, n1, n2) {
+        var dot = dx * nx + dy * ny;
+        if (dot > 0) { nx = -nx; ny = -ny; dot = -dot; }
+        var cosI = -dot;
+        var eta = n1 / n2;
+        var k = 1.0 - eta * eta * (1.0 - cosI * cosI);
+        if (k < 0) {
+            return { dx: dx + 2 * cosI * nx, dy: dy + 2 * cosI * ny, tir: true };
+        }
+        var t = eta * cosI - Math.sqrt(k);
+        var tx = eta * dx + t * nx;
+        var ty = eta * dy + t * ny;
+        var norm = Math.hypot(tx, ty) || 1;
+        return { dx: tx / norm, dy: ty / norm, tir: false };
+    }
+
+    function tracePrism(ox, oy, dx, dy, cx, cy, angleDeg, nGlass) {
+        var pcx = cx + 0.5, pcy = cy + 0.5;
+        var base = angleDeg * Math.PI / 180;
+        var verts = [];
+        for (var k = 0; k < 3; k++) {
+            var a = base + (k * 120 + 60) * Math.PI / 180;
+            verts.push([pcx + 0.36 * Math.cos(a), pcy + 0.36 * Math.sin(a)]);
+        }
+        var edges = [];
+        for (k = 0; k < 3; k++) {
+            var x1 = verts[k][0], y1 = verts[k][1];
+            var x2 = verts[(k + 1) % 3][0], y2 = verts[(k + 1) % 3][1];
+            var ex = x2 - x1, ey = y2 - y1;
+            var L = Math.hypot(ex, ey) || 1;
+            edges.push({ x1: x1, y1: y1, x2: x2, y2: y2, nx: ey / L, ny: -ex / L });
+        }
+        var best = null;
+        edges.forEach(function (ed, idx) {
+            if (dx * ed.nx + dy * ed.ny >= -1e-6) return;
+            var sx = ed.x2 - ed.x1, sy = ed.y2 - ed.y1;
+            var denom = dx * sy - dy * sx;
+            if (Math.abs(denom) < 1e-8) return;
+            var t = ((ed.x1 - ox) * sy - (ed.y1 - oy) * sx) / denom;
+            var u = ((ed.x1 - ox) * dy - (ed.y1 - oy) * dx) / denom;
+            if (t > 1e-5 && u >= 0 && u <= 1) {
+                if (!best || t < best.t) {
+                    best = { t: t, hx: ox + t * dx, hy: oy + t * dy, nx: ed.nx, ny: ed.ny, idx: idx };
+                }
+            }
+        });
+        if (!best) return null;
+        var hx = best.hx, hy = best.hy, curIdx = best.idx;
+        var r1 = refractSnell(dx, dy, best.nx, best.ny, 1.0, nGlass);
+        var cdx = r1.dx, cdy = r1.dy;
+        var pts = [[hx, hy]];
+        for (var step = 0; step < 4; step++) {
+            var bestExit = null;
+            edges.forEach(function (ed, idx) {
+                if (idx === curIdx) return;
+                var sx = ed.x2 - ed.x1, sy = ed.y2 - ed.y1;
+                var denom = cdx * sy - cdy * sx;
+                if (Math.abs(denom) < 1e-8) return;
+                var t = ((ed.x1 - hx) * sy - (ed.y1 - hy) * sx) / denom;
+                var u = ((ed.x1 - hx) * cdy - (ed.y1 - hy) * cdx) / denom;
+                if (t > 1e-5 && u >= -1e-6 && u <= 1 + 1e-6) {
+                    if (!bestExit || t < bestExit.t) {
+                        bestExit = { t: t, hx: hx + t * cdx, hy: hy + t * cdy, nx: ed.nx, ny: ed.ny, idx: idx };
+                    }
+                }
+            });
+            if (!bestExit) break;
+            hx = bestExit.hx; hy = bestExit.hy; curIdx = bestExit.idx;
+            pts.push([hx, hy]);
+            var r2 = refractSnell(cdx, cdy, bestExit.nx, bestExit.ny, nGlass, 1.0);
+            if (!r2.tir) {
+                return { ex: hx, ey: hy, odx: r2.dx, ody: r2.dy, pts: pts };
+            }
+            cdx = r2.dx; cdy = r2.dy;
+        }
+        return null;
+    }
+
+    function hitOptic(px, py, opt) {
+        var ox = opt.cx + 0.5;
+        var oy = opt.cy + 0.5;
+        if (opt.kind === "mirror" || opt.kind === "splitter" || opt.kind === "dichroic") {
+            var rad = opt.angle * Math.PI / 180;
+            var tx = Math.cos(rad), ty = Math.sin(rad);
+            var dx = px - ox, dy = py - oy;
+            return Math.abs(dx * tx + dy * ty) <= 0.39 && Math.abs(-dx * ty + dy * tx) <= 0.14;
+        }
+        return Math.hypot(px - ox, py - oy) <= 0.35;
+    }
+
+    function pushSegment(segments, x1, y1, x2, y2, wl, power, wide, fStart, fEnd) {
+        segments.push({
+            x1: x1, y1: y1, x2: x2, y2: y2,
+            wl: wl, power: power, wide: !!wide,
+            fStart: fStart, fEnd: fEnd, warning: false
+        });
+    }
+
+    function tracePacket(ox, oy, dx, dy, power, wl, pol, wide, focusRem, depth, segments, detHits, ignoreCell) {
+        if (depth > 14 || power < 0.08) return;
+        var step = 0.05;
+        var x = ox, y = oy;
+        var startCellX = Math.floor(ox), startCellY = Math.floor(oy);
+        var visualStartX = (depth === 0) ? (ox - dx * 0.25) : ox;
+        var visualStartY = (depth === 0) ? (oy - dy * 0.25) : oy;
+        var f0 = focusRem;
+        var remF = focusRem;
+        var lvl = LEVELS[state.levelIdx];
+
+        for (var i = 1; i <= 500; i++) {
+            x += dx * step;
+            y += dy * step;
+            if (remF !== null && remF !== undefined) remF -= step;
+            var cx = Math.floor(x);
+            var cy = Math.floor(y);
+            if (cy < 0 || cy >= ROWS || cx < 0 || cx >= COLS) {
+                pushSegment(segments, visualStartX, visualStartY, x, y, wl, power, wide, f0, remF);
+                return;
+            }
+            if (lvl.map[cy][cx] === "#") {
+                if (depth === 0 && cx === startCellX && cy === startCellY) continue;
+                // Embed beam endpoint inside wall for zero-gap hitbox & look
+                pushSegment(segments, visualStartX, visualStartY, x + dx * 0.22, y + dy * 0.22, wl, power, wide, f0, remF);
+                return;
+            }
+            for (var d = 0; d < lvl.detectors.length; d++) {
+                var det = lvl.detectors[d];
+                if (Math.hypot(x - det.x, y - det.y) < 0.28) {
+                    var focused = !det.needsFocus || (remF !== null && remF !== undefined && Math.abs(remF) <= 0.62);
+                    detHits[d].push({ wl: wl, power: power, focused: focused });
+                    pushSegment(segments, visualStartX, visualStartY, det.x, det.y, wl, power, wide, f0, remF);
+                    return;
+                }
+            }
+            var key = cx + "," + cy;
+            if (key !== ignoreCell) {
+                var opt = state.placed.find(function (p) { return p.cx === cx && p.cy === cy; });
+                if (opt && hitOptic(x, y, opt)) {
+                    var k = opt.kind;
+                    var px = cx + 0.5, py = cy + 0.5;
+                    if (k === "prism") {
+                        var pr = tracePrism(x - dx * 0.32, y - dy * 0.32, dx, dy, cx, cy, opt.angle, 1.5);
+                        if (pr && pr.pts.length >= 2) {
+                            pushSegment(segments, visualStartX, visualStartY, pr.pts[0][0], pr.pts[0][1], wl, power, wide, f0, remF);
+                            for (var ps = 0; ps < pr.pts.length - 1; ps++) {
+                                pushSegment(segments, pr.pts[ps][0], pr.pts[ps][1], pr.pts[ps + 1][0], pr.pts[ps + 1][1], wl, power, wide, remF, remF);
+                            }
+                            tracePacket(pr.ex, pr.ey, pr.odx, pr.ody, power, wl, pol, wide, remF, depth + 1, segments, detHits, key);
+                            return;
+                        }
+                        pushSegment(segments, visualStartX, visualStartY, px, py, wl, power, wide, f0, remF);
+                        return;
+                    }
+                    pushSegment(segments, visualStartX, visualStartY, px, py, wl, power, wide, f0, remF);
+
+                    if (k === "mirror" || (k === "dichroic" && wl === 635)) {
+                        var rad = opt.angle * Math.PI / 180;
+                        var nx = -Math.sin(rad), ny = Math.cos(rad);
+                        var dot = dx * nx + dy * ny;
+                        var rdx = dx - 2 * dot * nx, rdy = dy - 2 * dot * ny;
+                        var norm = Math.hypot(rdx, rdy) || 1;
+                        tracePacket(px, py, rdx / norm, rdy / norm, power, wl, pol, wide, remF, depth + 1, segments, detHits, key);
+                        return;
+                    }
+                    if (k === "dichroic" && wl !== 635) {
+                        tracePacket(px, py, dx, dy, power, wl, pol, wide, remF, depth + 1, segments, detHits, key);
+                        return;
+                    }
+                    if (k === "splitter") {
+                        var radS = opt.angle * Math.PI / 180;
+                        var nxS = -Math.sin(radS), nyS = Math.cos(radS);
+                        var dotS = dx * nxS + dy * nyS;
+                        var rdxS = dx - 2 * dotS * nxS, rdyS = dy - 2 * dotS * nyS;
+                        var normS = Math.hypot(rdxS, rdyS) || 1;
+                        tracePacket(px, py, rdxS / normS, rdyS / normS, power * 0.5, wl, pol, wide, remF, depth + 1, segments, detHits, key);
+                        tracePacket(px, py, dx, dy, power * 0.5, wl, pol, wide, remF, depth + 1, segments, detHits, key);
+                        return;
+                    }
+                    if (k.indexOf("nd_") === 0) {
+                        var od = k === "nd_03" ? 0.3 : (k === "nd_05" ? 0.5 : 1.0);
+                        tracePacket(px, py, dx, dy, power * Math.pow(10, -od), wl, pol, wide, remF, depth + 1, segments, detHits, key);
+                        return;
+                    }
+                    if (k === "polarizer") {
+                        var delta = (opt.angle - pol) * Math.PI / 180;
+                        var pOut = power * Math.pow(Math.cos(delta), 2);
+                        tracePacket(px, py, dx, dy, pOut, wl, ((opt.angle % 180) + 180) % 180, wide, remF, depth + 1, segments, detHits, key);
+                        return;
+                    }
+                    if (k === "lens") {
+                        tracePacket(px, py, dx, dy, power, wl, pol, true, 4.0, depth + 1, segments, detHits, key);
+                        return;
+                    }
+                }
+            }
+        }
+        pushSegment(segments, visualStartX, visualStartY, x, y, wl, power, wide, f0, remF);
+    }
+
+    function traceWarningRay(ox, oy, dx, dy, segments) {
+        var step = 0.08;
+        var x = ox, y = oy;
+        var sx = Math.floor(ox), sy = Math.floor(oy);
+        for (var i = 1; i <= 180; i++) {
+            x += dx * step;
+            y += dy * step;
+            var cx = Math.floor(x), cy = Math.floor(y);
+            if (isWall(cx, cy)) {
+                if (cx === sx && cy === sy) continue;
+                break;
+            }
+        }
+        segments.push({ x1: ox, y1: oy, x2: x, y2: y, warning: true, wl: 635, power: 0 });
+    }
+
+    // -----------------------------------------------------------------------
+    // 3D Beam Rendering (Red 635nm, Green 532nm, Tapered Lens Waist, Warn)
+    // -----------------------------------------------------------------------
+    var matWarn = new THREE.MeshBasicMaterial({ color: 0xffd60a, transparent: true, opacity: 0.45 });
+    var matRed = new THREE.MeshBasicMaterial({ color: 0xff1e4d });
+    var matGreen = new THREE.MeshBasicMaterial({ color: 0x10b981 });
+
+    function beamRadiusAt(seg, fRem) {
+        if (!seg.wide) return 0.032;
+        if (fRem === null || fRem === undefined) return 0.058;
+        var ratio = Math.min(1.15, Math.abs(fRem) / 4.0);
+        return 0.014 + 0.044 * ratio;
+    }
+
+    function updateBeams3D(segments) {
+        while (beamGroup.children.length) {
+            var ch = beamGroup.children[0];
+            beamGroup.remove(ch);
+            ch.geometry.dispose();
+        }
+        segments.forEach(function (seg) {
+            var a = new THREE.Vector3(toWorldX(seg.x1), 0.25, toWorldZ(seg.y1));
+            var b = new THREE.Vector3(toWorldX(seg.x2), 0.25, toWorldZ(seg.y2));
+            var dist = a.distanceTo(b);
+            if (dist < 0.02) return;
+            var mat = seg.warning ? matWarn : (seg.wl === 532 ? matGreen : matRed);
+            var rStart = seg.warning ? 0.015 : beamRadiusAt(seg, seg.fStart);
+            var rEnd = seg.warning ? 0.015 : beamRadiusAt(seg, seg.fEnd);
+            var cyl = new THREE.Mesh(new THREE.CylinderGeometry(rEnd, rStart, dist, 8), mat);
+            cyl.position.copy(a).add(b).multiplyScalar(0.5);
+            cyl.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
+            beamGroup.add(cyl);
+        });
+    }
+
+    // -----------------------------------------------------------------------
+    // Level Loading, Pre-Level Briefing & Encrypted /start/ Flow
+    // -----------------------------------------------------------------------
+    function countPlaced(kind) {
+        return state.placed.filter(function (p) { return p.kind === kind; }).length;
+    }
+
+    function getOfficialUsed(levelId) {
+        return Number(state.attemptsByLevel[String(levelId)] || 0);
+    }
+
+    function getAttemptLabel(levelId) {
+        var used = getOfficialUsed(levelId);
+        if (used >= OFFICIAL_ATTEMPTS) return "تمرین آزاد (بدون ثبت امتیاز)";
+        return (used === 0 ? "۱ از ۲" : "۲ از ۲");
+    }
+
+    function hideOverlay() { if (overlayEl) overlayEl.setAttribute("hidden", ""); }
+    function showOverlay(title, desc, btnText, onBtn) {
+        if (!overlayEl) return;
+        overlayTitle.textContent = title;
+        overlayDesc.textContent = desc;
+        overlayBtn.textContent = btnText;
+        overlayBtn.onclick = onBtn;
+        overlayEl.removeAttribute("hidden");
+    }
+
+    function showBriefing(lvl) {
+        if (!briefingEl) {
+            beginRun(lvl);
+            return;
+        }
+        hideOverlay();
+        var used = getOfficialUsed(lvl.id);
+        var isPractice = used >= OFFICIAL_ATTEMPTS;
+        if (briefTitleEl) briefTitleEl.textContent = "مرحله " + lvl.id + " — " + lvl.name;
+        if (briefMultEl) briefMultEl.textContent = "ضریب امتیاز ×" + lvl.mult.toFixed(1);
+        if (briefAttemptEl) {
+            briefAttemptEl.textContent = isPractice
+                ? "حالت تمرین آزاد (۲ تلاش امتیازی ثبت شده است)"
+                : ("تلاش امتیازی " + (used + 1) + " از " + OFFICIAL_ATTEMPTS);
+            briefAttemptEl.classList.toggle("is-practice", isPractice);
+        }
+        if (briefSpecsEl) {
+            var invList = Object.keys(lvl.inventory || {}).map(function (k) {
+                return (TOOL_NAMES[k] || k) + " ×" + lvl.inventory[k];
+            }).join(" | ");
+            briefSpecsEl.textContent = lvl.hint + (invList ? ("  ||  موجودی: " + invList) : "");
+        }
+        if (briefWarnEl) {
+            if (lvl.detectors && lvl.detectors.length > 0) briefWarnEl.removeAttribute("hidden");
+            else briefWarnEl.setAttribute("hidden", "");
+        }
+        briefingEl.removeAttribute("hidden");
+    }
+
+    function hideBriefing() {
+        if (briefingEl) briefingEl.setAttribute("hidden", "");
+    }
+
+    function beginRun(lvl) {
+        hideBriefing();
+        hideOverlay();
+        state.runToken = "";
+        state.running = true;
+        if (!startUrl) return;
+        fetch(startUrl, {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json", "X-CSRFToken": getCsrfToken() },
+            body: JSON.stringify({ level: lvl.id })
+        })
+            .then(function (r) { return r.ok ? r.json() : null; })
+            .then(function (data) {
+                if (data && data.ok && data.run_token && LEVELS[state.levelIdx].id === lvl.id) {
+                    state.runToken = data.run_token;
+                    state.attemptsByLevel[String(lvl.id)] = data.official_used;
+                    updateHud();
+                }
+            })
+            .catch(function () {});
+    }
+
+    if (briefStartBtn) {
+        briefStartBtn.addEventListener("click", function () {
+            beginRun(LEVELS[state.levelIdx]);
+        });
+    }
+
+    function loadLevel(idx, skipBriefing) {
         state.levelIdx = idx;
         var lvl = LEVELS[idx];
         var invKeys = Object.keys(lvl.inventory || {});
@@ -1403,15 +1991,22 @@
         state.platesState = {};
         state.pulses = 0;
         state.pulseAnims = [];
-        state.deaths = 0;
+        state.laserHits = 0;
+        state.detectorBurns = 0;
+        state.overheats = 0;
+        state.heat = 0;
+        state.overheatLock = 0;
+        state.holdPulseTimer = 0;
         state.elapsedMs = 0;
         state.timeAcc = 0;
-        state.running = true;
-        state.paused = false;
-        state.shockwave = 0;
+        state.completed = false;
+        state.running = false;
         state.detectorsLit = {};
-        state.detectorHold = {};
+        state.detBadTimer = {};
+        state.detTickAccum = 0;
+        state.shockwave = 0;
         state.warnCooldown = 0;
+        state.runToken = "";
 
         for (var y = 0; y < ROWS; y++) {
             for (var x = 0; x < COLS; x++) {
@@ -1425,17 +2020,20 @@
                 }
             }
         }
-        hideOverlay();
         buildLevel3D();
         rebuildPlaced3D();
         updateGhostPreview();
         renderLevelButtons();
         renderToolbar();
         if (levelHintEl) {
-            levelHintEl.textContent = "💡 " + lvl.name + " — " + lvl.hint;
+            levelHintEl.textContent = "🔬 مرحله " + lvl.id + " (" + lvl.name + ") — " + lvl.hint + " | ضریب سختی ×" + lvl.mult.toFixed(1);
         }
+        moveMouse(0.016);
+        updateBeams3D([]);
         updateHud();
         setMouseTelemetry("آماده به حرکت", false, null);
+        if (skipBriefing) beginRun(lvl);
+        else showBriefing(lvl);
     }
 
     function renderLevelButtons() {
@@ -1450,17 +2048,19 @@
             if (lvlScore > 0) btn.classList.add("cleared");
             btn.disabled = (idx + 1) > state.maxUnlocked;
             btn.textContent = lvlScore > 0 ? ("مرحله " + lvl.id + " (" + lvlScore + ")") : ("مرحله " + lvl.id);
-            btn.title = lvl.name + (lvlScore > 0 ? (" — بهترین امتیاز: " + lvlScore) : "");
-            btn.addEventListener("click", function () { loadLevel(idx); });
+            btn.title = lvl.name + (lvlScore > 0 ? (" — بهترین امتیاز رسمی: " + lvlScore) : "");
+            btn.addEventListener("click", function () { loadLevel(idx, false); });
             levelBarEl.appendChild(btn);
         });
     }
 
-    function countPlaced(kind) {
-        return state.placed.filter(function (p) { return p.kind === kind; }).length;
-    }
+    // -----------------------------------------------------------------------
+    // 15° Precision Rotation + Toolbar + HTML5 Drag & Drop
+    // -----------------------------------------------------------------------
+    var activeDragTool = null;
 
-    function rotateActiveOptic() {
+    function rotateActiveOptic(deltaDeg) {
+        var stepDeg = typeof deltaDeg === "number" ? deltaDeg : 15;
         var target = null;
         if (state.hoverCell) {
             target = state.placed.find(function (p) {
@@ -1470,15 +2070,16 @@
         if (!target && state.lastEditedOptic && state.placed.indexOf(state.lastEditedOptic) >= 0) {
             target = state.lastEditedOptic;
         }
-        if (target && (target.kind === "mirror" || target.kind === "splitter")) {
-            target.angle = (target.angle + 45) % 180;
-            playTone(540, 0.06, "triangle", 0.05);
+        if (target && ROTATABLE_KINDS[target.kind]) {
+            target.angle = (((target.angle + stepDeg) % 180) + 180) % 180;
+            state.lastEditedOptic = target;
+            sfx.rotate();
             rebuildPlaced3D();
             renderToolbar();
             return;
         }
-        state.ghostAngle = (state.ghostAngle + 45) % 180;
-        playTone(500, 0.05, "triangle", 0.04);
+        state.ghostAngle = (((state.ghostAngle + stepDeg) % 180) + 180) % 180;
+        sfx.rotate();
         updateGhostPreview();
         renderToolbar();
     }
@@ -1488,36 +2089,36 @@
         var keys = Object.keys(lvl.inventory || {});
         var invTotal = getInventoryTotal(lvl);
         var usedCount = state.placed.length;
-        var unused = Math.max(0, invTotal - usedCount);
 
         if (economyBadgeEl) {
-            if (usedCount === 0) {
-                var zeroBonus = unused * 400 + 900;
-                economyBadgeEl.textContent = "💎 بدون المان: +" + zeroBonus + " پاداش ویژه";
-                economyBadgeEl.className = "opto-economy-badge";
-            } else if (unused > 0) {
-                economyBadgeEl.textContent = "⚡ صرفه‌جویی " + unused + " المان: +" + (unused * 400);
-                economyBadgeEl.className = "opto-economy-badge is-partial";
-            } else {
-                economyBadgeEl.textContent = "همه المان‌ها استفاده شد (+۰ پاداش)";
+            if (invTotal === 0) {
+                economyBadgeEl.textContent = "تست رفلکس و کنترل فیبر نوری";
                 economyBadgeEl.className = "opto-economy-badge is-empty";
+            } else {
+                economyBadgeEl.textContent = "درگ روی حفره M6 · گام ۱۵° · باقیمانده: " + (invTotal - usedCount) + " از " + invTotal;
+                economyBadgeEl.className = usedCount < invTotal ? "opto-economy-badge" : "opto-economy-badge is-partial";
             }
         }
 
         if (toolsEl) {
             toolsEl.innerHTML = "";
+            if (!keys.length) {
+                toolsEl.innerHTML = '<div class="opto-tool-count" style="text-align:center;padding:8px;">در این مرحله المان اپتیکی فعال نیست.</div>';
+            }
             keys.forEach(function (kind) {
                 var maxCount = lvl.inventory[kind] || 0;
                 var left = maxCount - countPlaced(kind);
                 var btn = document.createElement("button");
                 btn.type = "button";
+                btn.draggable = left > 0;
+                btn.dataset.toolKind = kind;
                 btn.className = "opto-tool-btn"
                     + (!state.removeMode && state.selectedTool === kind ? " active" : "")
                     + (left <= 0 ? " is-used-up" : "");
                 btn.innerHTML = '<span class="opto-tool-ico" aria-hidden="true">' + (TOOL_ICONS[kind] || "") + "</span>"
                     + '<span class="opto-tool-meta">'
                     + '<span class="opto-tool-name">' + TOOL_NAMES[kind] + "</span>"
-                    + '<span class="opto-tool-count">باقی‌مانده: ' + left + " از " + maxCount + "</span>"
+                    + '<span class="opto-tool-count">' + (TOOL_SHORT_TAGS[kind] || "") + " · باقی‌مانده: " + left + " از " + maxCount + "</span>"
                     + "</span>";
                 btn.addEventListener("click", function () {
                     state.removeMode = false;
@@ -1525,43 +2126,79 @@
                     updateGhostPreview();
                     renderToolbar();
                 });
+                btn.addEventListener("dragstart", function (ev) {
+                    if (left <= 0) { ev.preventDefault(); return; }
+                    activeDragTool = kind;
+                    state.removeMode = false;
+                    state.selectedTool = kind;
+                    btn.classList.add("is-dragging");
+                    if (ev.dataTransfer) {
+                        ev.dataTransfer.effectAllowed = "copy";
+                        ev.dataTransfer.setData("text/plain", kind);
+                    }
+                });
+                btn.addEventListener("dragend", function () {
+                    activeDragTool = null;
+                    btn.classList.remove("is-dragging");
+                    updateGhostPreview();
+                });
                 toolsEl.appendChild(btn);
             });
         }
 
         if (toolActionsEl) {
             toolActionsEl.innerHTML = "";
-            var rotBtn = document.createElement("button");
-            rotBtn.type = "button";
-            rotBtn.className = "opto-btn";
-            rotBtn.title = "کلید میانبر R";
-            rotBtn.innerHTML = (TOOL_ICONS.rotate || "") + "<span>چرخش المان (" + state.ghostAngle + "°)</span>";
-            rotBtn.addEventListener("click", rotateActiveOptic);
-            toolActionsEl.appendChild(rotBtn);
+            if (keys.length > 0) {
+                var sel = (state.lastEditedOptic && state.placed.indexOf(state.lastEditedOptic) >= 0) ? state.lastEditedOptic : null;
+                var readout = document.createElement("div");
+                readout.className = "opto-sel-readout";
+                readout.textContent = sel
+                    ? ((TOOL_NAMES[sel.kind] || sel.kind) + (ROTATABLE_KINDS[sel.kind] ? (" · زاویه θ = " + sel.angle + "°") : ""))
+                    : ("زاویه پیش‌نمایش: θ = " + state.ghostAngle + "°");
+                toolActionsEl.appendChild(readout);
 
-            var rmBtn = document.createElement("button");
-            rmBtn.type = "button";
-            rmBtn.className = "opto-btn danger" + (state.removeMode ? " active" : "");
-            rmBtn.innerHTML = (TOOL_ICONS.remove || "") + "<span>" + (state.removeMode ? "حالت حذف: روشن" : "حذف المان") + "</span>";
-            rmBtn.addEventListener("click", function () {
-                state.removeMode = !state.removeMode;
-                updateGhostPreview();
-                renderToolbar();
-            });
-            toolActionsEl.appendChild(rmBtn);
+                var rotRow = document.createElement("div");
+                rotRow.className = "opto-rot-row";
+                var rotL = document.createElement("button");
+                rotL.type = "button";
+                rotL.className = "opto-btn";
+                rotL.title = "چرخش -15° (کلید Q)";
+                rotL.innerHTML = TOOL_ICONS.rotateL + "<span>-۱۵° (Q)</span>";
+                rotL.addEventListener("click", function () { rotateActiveOptic(-15); });
+                var rotR = document.createElement("button");
+                rotR.type = "button";
+                rotR.className = "opto-btn";
+                rotR.title = "چرخش +15° (کلید E یا R)";
+                rotR.innerHTML = TOOL_ICONS.rotateR + "<span>+۱۵° (E)</span>";
+                rotR.addEventListener("click", function () { rotateActiveOptic(15); });
+                rotRow.appendChild(rotL);
+                rotRow.appendChild(rotR);
+                toolActionsEl.appendChild(rotRow);
+
+                var rmBtn = document.createElement("button");
+                rmBtn.type = "button";
+                rmBtn.className = "opto-btn danger" + (state.removeMode ? " active" : "");
+                rmBtn.innerHTML = TOOL_ICONS.remove + "<span>" + (state.removeMode ? "حالت برداشتن: روشن" : "برگرداندن المان") + "</span>";
+                rmBtn.addEventListener("click", function () {
+                    state.removeMode = !state.removeMode;
+                    updateGhostPreview();
+                    renderToolbar();
+                });
+                toolActionsEl.appendChild(rmBtn);
+            }
 
             if (state.placed.length > 0) {
                 var clearBtn = document.createElement("button");
                 clearBtn.type = "button";
                 clearBtn.className = "opto-btn";
-                clearBtn.innerHTML = (TOOL_ICONS.clear || "") + "<span>جمع‌آوری همه</span>";
+                clearBtn.innerHTML = TOOL_ICONS.clear + "<span>جمع‌آوری همه</span>";
                 clearBtn.addEventListener("click", function () {
                     state.placed = [];
                     state.lastEditedOptic = null;
                     state.removeMode = false;
                     var invKeys = Object.keys(lvl.inventory || {});
                     if (invKeys.length) state.selectedTool = invKeys[0];
-                    playTone(320, 0.07, "triangle", 0.05);
+                    sfx.remove();
                     rebuildPlaced3D();
                     updateGhostPreview();
                     renderToolbar();
@@ -1573,28 +2210,83 @@
         if (hudElements) hudElements.textContent = usedCount + " / " + invTotal;
     }
 
+    // Canvas HTML5 Drag & Drop support
+    var canvasWrap = canvas.parentElement;
+    if (canvasWrap) {
+        canvasWrap.addEventListener("dragover", function (ev) {
+            if (!activeDragTool) return;
+            ev.preventDefault();
+            if (ev.dataTransfer) ev.dataTransfer.dropEffect = "copy";
+            state.hoverCell = pickBoardCell(ev.clientX, ev.clientY);
+            updateGhostPreview(activeDragTool);
+        });
+        canvasWrap.addEventListener("drop", function (ev) {
+            var kind = activeDragTool || (ev.dataTransfer && ev.dataTransfer.getData("text/plain"));
+            activeDragTool = null;
+            if (!kind || !TOOL_NAMES[kind]) return;
+            ev.preventDefault();
+            var cell = pickBoardCell(ev.clientX, ev.clientY);
+            if (!cell || !canPlaceCell(cell.cx, cell.cy)) {
+                updateGhostPreview();
+                return;
+            }
+            placeOpticAt(cell.cx, cell.cy, kind);
+        });
+    }
+
+    function placeOpticAt(cx, cy, kind) {
+        var lvl = LEVELS[state.levelIdx];
+        var maxCount = (lvl.inventory && lvl.inventory[kind]) || 0;
+        if (countPlaced(kind) >= maxCount || !canPlaceCell(cx, cy)) return false;
+        var opt = {
+            cx: cx,
+            cy: cy,
+            kind: kind,
+            angle: ROTATABLE_KINDS[kind] ? state.ghostAngle : 0
+        };
+        state.placed.push(opt);
+        state.lastEditedOptic = opt;
+        state.removeMode = false;
+        if (countPlaced(kind) >= maxCount) {
+            var keys = Object.keys(lvl.inventory || {});
+            var nextTool = keys.find(function (k) { return (lvl.inventory[k] || 0) - countPlaced(k) > 0; });
+            if (nextTool) state.selectedTool = nextTool;
+        }
+        sfx.snap();
+        rebuildPlaced3D();
+        updateGhostPreview();
+        renderToolbar();
+        updateHud();
+        return true;
+    }
+
     function updateHud() {
         var lvl = LEVELS[state.levelIdx];
-        var maxTimeS = getMaxTimeS(lvl);
         var elapsedS = state.elapsedMs / 1000;
-        var remainS = Math.max(0, maxTimeS - elapsedS);
         var invTotal = getInventoryTotal(lvl);
+        var totalErrors = state.laserHits + state.detectorBurns + state.overheats;
 
-        if (hudLevel) hudLevel.textContent = (state.levelIdx + 1) + " / " + LEVELS.length;
-        if (hudTime) hudTime.textContent = elapsedS.toFixed(1) + "s / " + maxTimeS + "s";
-        if (hudTimePill) {
-            hudTimePill.classList.toggle("is-warning", remainS <= 10 && remainS > 5);
-            hudTimePill.classList.toggle("is-danger", remainS <= 5);
+        if (hudLevel) hudLevel.textContent = lvl.id + " / " + LEVELS.length;
+        if (hudAttempt) hudAttempt.textContent = getAttemptLabel(lvl.id);
+        if (hudAttemptPill) {
+            var isPrac = getOfficialUsed(lvl.id) >= OFFICIAL_ATTEMPTS;
+            hudAttemptPill.classList.toggle("is-warning", isPrac);
+        }
+        if (hudTime) hudTime.textContent = elapsedS.toFixed(1) + "s";
+        if (hudHeat) hudHeat.textContent = Math.round(Math.min(100, state.heat)) + "%";
+        if (hudHeatPill) {
+            hudHeatPill.classList.toggle("is-overheat", state.overheatLock > 0);
+            hudHeatPill.classList.toggle("is-warm", state.overheatLock <= 0 && state.heat >= 68);
         }
         if (hudDetectors) {
             var litCount = Object.keys(state.detectorsLit || {}).filter(function (k) { return !!state.detectorsLit[k]; }).length;
             hudDetectors.textContent = litCount + " / " + (lvl.detectors ? lvl.detectors.length : 0);
         }
         if (hudPulses) hudPulses.textContent = String(state.pulses);
-        if (hudDeaths) hudDeaths.textContent = state.deaths + " / " + MAX_DEATHS;
-        if (hudDeathsPill) {
-            hudDeathsPill.classList.toggle("is-warning", state.deaths === 1);
-            hudDeathsPill.classList.toggle("is-danger", state.deaths >= 2);
+        if (hudErrors) hudErrors.textContent = String(totalErrors);
+        if (hudErrorsPill) {
+            hudErrorsPill.classList.toggle("is-warning", totalErrors > 0 && totalErrors < 3);
+            hudErrorsPill.classList.toggle("is-danger", totalErrors >= 3);
         }
         if (hudElements) hudElements.textContent = state.placed.length + " / " + invTotal;
         if (hudScore) hudScore.textContent = String(state.totalScore);
@@ -1612,51 +2304,30 @@
         }
     }
 
-    function showOverlay(title, desc, btnText, onBtn) {
-        if (!overlayEl) return;
-        overlayTitle.textContent = title;
-        overlayDesc.textContent = desc;
-        overlayBtn.textContent = btnText;
-        overlayBtn.onclick = onBtn;
-        overlayEl.removeAttribute("hidden");
-    }
-
-    function hideOverlay() {
-        if (overlayEl) overlayEl.setAttribute("hidden", "");
-    }
-
+    // -----------------------------------------------------------------------
+    // Live Operator Portrait & Mouse Card Telemetry
+    // -----------------------------------------------------------------------
     var opMotion = {
-        time: 0,
-        curX: 0,
-        curY: 0,
-        cursorX: 0,
-        cursorY: 0,
-        cursorActive: false,
-        pulseKick: 0,
-        alertKick: 0,
-        winKick: 0,
-        reactionTimer: null
+        time: 0, curX: 0, curY: 0, cursorX: 0, cursorY: 0, cursorActive: false,
+        pulseKick: 0, alertKick: 0, winKick: 0, reactionTimer: null
     };
 
     function setMouseTelemetry(label, moving, reaction) {
         if (mouseStateEl) mouseStateEl.textContent = label;
         if (mouseCard) {
             mouseCard.classList.toggle("is-moving", !!moving);
-            if (reaction === "pulse") {
+            if (reaction === "pulse" || reaction === "alert") {
                 mouseCard.classList.remove("is-pulse", "is-alert");
                 void mouseCard.offsetWidth;
-                mouseCard.classList.add("is-pulse");
-                setTimeout(function () { mouseCard.classList.remove("is-pulse"); }, 240);
-            } else if (reaction === "alert") {
-                mouseCard.classList.remove("is-pulse", "is-alert");
-                void mouseCard.offsetWidth;
-                mouseCard.classList.add("is-alert");
-                setTimeout(function () { mouseCard.classList.remove("is-alert"); }, 480);
+                mouseCard.classList.add(reaction === "pulse" ? "is-pulse" : "is-alert");
+                setTimeout(function () {
+                    mouseCard.classList.remove(reaction === "pulse" ? "is-pulse" : "is-alert");
+                }, reaction === "pulse" ? 240 : 520);
             }
         }
     }
 
-    function triggerOperatorReaction(kind) {
+    function triggerOperatorReaction(kind, customCaption) {
         if (!liveCam) return;
         if (opMotion.reactionTimer) clearTimeout(opMotion.reactionTimer);
         liveCam.classList.remove("is-pulse", "is-alert", "is-win");
@@ -1664,7 +2335,7 @@
         if (kind === "alert") {
             liveCam.classList.add("is-alert");
             opMotion.alertKick = 1.0;
-            if (liveCaption) liveCaption.textContent = "هشدار برخورد لیزری!";
+            if (liveCaption) liveCaption.textContent = customCaption || "هشدار خطای آزمایش!";
         } else if (kind === "win") {
             liveCam.classList.add("is-win");
             opMotion.winKick = 1.0;
@@ -1676,15 +2347,13 @@
         }
         opMotion.reactionTimer = setTimeout(function () {
             liveCam.classList.remove("is-pulse", "is-alert", "is-win");
-            if (liveCaption && !state.paused) {
+            if (liveCaption && !state.completed) {
                 liveCaption.textContent = "اپراتور آزمایشگاه • در حال رصد";
             }
-        }, kind === "alert" ? 600 : (kind === "win" ? 1400 : 280));
+        }, kind === "alert" ? 720 : (kind === "win" ? 1500 : 280));
     }
 
-    // Random natural blinking + double blink for LIVE operator portrait
     (function scheduleBlink() {
-        var delay = 2200 + Math.random() * 2800;
         setTimeout(function () {
             if (liveCam) {
                 liveCam.classList.add("is-blinking");
@@ -1699,24 +2368,40 @@
                 }, 130);
             }
             scheduleBlink();
-        }, delay);
+        }, 2200 + Math.random() * 2800);
     })();
 
-    function firePulse() {
+    function firePulse(heatDelta) {
+        if (!state.running || state.overheatLock > 0) return;
         state.pulses += 1;
         state.pulseAnims.push({ t: 0 });
+        var delta = typeof heatDelta === "number" ? heatDelta : (state.levelIdx >= 1 ? 13 : 9);
+        state.heat = Math.min(105, state.heat + delta);
+        if (state.heat >= 75 && state.heat < 100) sfx.overheatWarn();
+        if (state.heat >= 100) {
+            state.overheats += 1;
+            state.overheatLock = 1.5;
+            state.keys = {};
+            sfx.overheatTrip();
+            triggerOperatorReaction("alert", "داغ شدن فیبر نوری! (-۱۰۰)");
+            setMouseTelemetry("فیبر داغ شد! توقف ۱.۵s", false, "alert");
+            return;
+        }
         triggerOperatorReaction("pulse");
         setMouseTelemetry("دریافت پالس طلایی", true, "pulse");
-        playTone(760, 0.08, "sine", 0.05);
+        sfx.pulse();
     }
 
-    // Camera-relative keyboard movement (supports Persian & English keyboards)
+    // -----------------------------------------------------------------------
+    // Input Controls (EN/FA Keyboard + Touch D-pad + Pointer Orbit & Drag)
+    // -----------------------------------------------------------------------
     var KEY_MAP = {
         KeyW: "up", ArrowUp: "up", "ص": "up",
         KeyS: "down", ArrowDown: "down", "س": "down",
         KeyA: "left", ArrowLeft: "left", "ش": "left",
         KeyD: "right", ArrowRight: "right", "ی": "right"
     };
+
     function setFullFrame(on) {
         root.classList.toggle("is-fullframe", on);
         document.body.classList.toggle("opto-fullframe-open", on);
@@ -1726,8 +2411,8 @@
         }
         if (canvasFsBtn) {
             canvasFsBtn.classList.toggle("is-active", on);
-            var span = canvasFsBtn.querySelector("span");
-            if (span) span.textContent = on ? "خروج از فول‌فریم" : "فول‌فریم";
+            var sp = canvasFsBtn.querySelector("span");
+            if (sp) sp.textContent = on ? "خروج از فول‌فریم" : "فول‌فریم";
         }
         setTimeout(resizeRenderer, 50);
     }
@@ -1748,7 +2433,7 @@
 
     if (restartBtn) {
         restartBtn.addEventListener("click", function () {
-            loadLevel(state.levelIdx);
+            loadLevel(state.levelIdx, true);
         });
     }
 
@@ -1769,18 +2454,25 @@
             }
             return;
         }
-        if (e.code === "KeyR" || e.key === "ر" || e.key === "r" || e.key === "R") {
+        if (e.code === "KeyQ" || e.key === "ض" || e.key === "q" || e.key === "Q") {
             e.preventDefault();
-            rotateActiveOptic();
+            rotateActiveOptic(-15);
             return;
         }
+        if (e.code === "KeyE" || e.code === "KeyR" || e.key === "ث" || e.key === "ر" || e.key === "e" || e.key === "E" || e.key === "r" || e.key === "R") {
+            e.preventDefault();
+            rotateActiveOptic(15);
+            return;
+        }
+        if (!state.running) return;
         var dir = KEY_MAP[e.code] || KEY_MAP[e.key];
         if (dir) {
             if (e.code.indexOf("Arrow") === 0) e.preventDefault();
-            if (!state.keys[dir]) firePulse();
-            state.keys[dir] = true;
+            if (!state.keys[dir] && state.overheatLock <= 0) firePulse();
+            if (state.overheatLock <= 0) state.keys[dir] = true;
         }
     });
+
     window.addEventListener("keyup", function (e) {
         var tag = e.target && e.target.tagName;
         if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
@@ -1790,7 +2482,12 @@
 
     root.querySelectorAll("[data-dir]").forEach(function (btn) {
         var dir = btn.dataset.dir;
-        var down = function (ev) { ev.preventDefault(); if (!state.keys[dir]) firePulse(); state.keys[dir] = true; };
+        var down = function (ev) {
+            ev.preventDefault();
+            if (!state.running || state.overheatLock > 0) return;
+            if (!state.keys[dir]) firePulse();
+            state.keys[dir] = true;
+        };
         var up = function () { state.keys[dir] = false; };
         btn.addEventListener("mousedown", down);
         btn.addEventListener("touchstart", down, { passive: false });
@@ -1799,10 +2496,10 @@
         btn.addEventListener("touchend", up);
     });
 
-    // Camera orbit + wheel zoom + 3D Raycaster on M6 breadboard holes
     var raycaster = new THREE.Raycaster();
     var ndc = new THREE.Vector2();
     var dragState = { active: false, moved: false, sx: 0, sy: 0, stheta: 0, sphi: 0 };
+    var opticDrag = { active: false, moved: false, opt: null, sx: 0, sy: 0, origCx: 0, origCy: 0 };
 
     function updateCamera() {
         var r = state.cam.radius;
@@ -1818,22 +2515,12 @@
 
     function setZoom(nextRadius) {
         state.cam.manualZoom = true;
-        state.cam.radius = Math.max(7.5, Math.min(26, nextRadius));
+        state.cam.radius = Math.max(8.0, Math.min(28, nextRadius));
         updateCamera();
     }
 
-    if (zoomInBtn) {
-        zoomInBtn.addEventListener("click", function () {
-            setZoom(state.cam.radius - 1.5);
-        });
-    }
-
-    if (zoomOutBtn) {
-        zoomOutBtn.addEventListener("click", function () {
-            setZoom(state.cam.radius + 1.5);
-        });
-    }
-
+    if (zoomInBtn) zoomInBtn.addEventListener("click", function () { setZoom(state.cam.radius - 1.5); });
+    if (zoomOutBtn) zoomOutBtn.addEventListener("click", function () { setZoom(state.cam.radius + 1.5); });
     if (camResetBtn) {
         camResetBtn.addEventListener("click", function () {
             state.cam.theta = 0;
@@ -1846,6 +2533,7 @@
 
     function pickBoardCell(clientX, clientY) {
         var rect = canvas.getBoundingClientRect();
+        if (!rect.width || !rect.height) return null;
         ndc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
         ndc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
         raycaster.setFromCamera(ndc, camera);
@@ -1859,6 +2547,25 @@
     }
 
     canvas.addEventListener("mousedown", function (e) {
+        if (e.button === 0 && !state.removeMode && state.running) {
+            var cell = pickBoardCell(e.clientX, e.clientY);
+            if (cell) {
+                var hitOpt = state.placed.find(function (p) { return p.cx === cell.cx && p.cy === cell.cy; });
+                if (hitOpt) {
+                    opticDrag = {
+                        active: true,
+                        moved: false,
+                        opt: hitOpt,
+                        sx: e.clientX,
+                        sy: e.clientY,
+                        origCx: hitOpt.cx,
+                        origCy: hitOpt.cy
+                    };
+                    state.lastEditedOptic = hitOpt;
+                    return;
+                }
+            }
+        }
         dragState.active = true;
         dragState.moved = false;
         dragState.sx = e.clientX;
@@ -1880,7 +2587,7 @@
     function moveOrbit(clientX, clientY) {
         var dx = clientX - dragState.sx;
         var dy = clientY - dragState.sy;
-        if (Math.hypot(dx, dy) > 10) dragState.moved = true;
+        if (Math.hypot(dx, dy) > 8) dragState.moved = true;
         if (dragState.moved) {
             state.cam.theta = dragState.stheta - dx * 0.006;
             state.cam.phi = Math.max(0.45, Math.min(1.22, dragState.sphi - dy * 0.005));
@@ -1894,6 +2601,26 @@
         opMotion.cursorX = (e.clientX / vw - 0.5) * 2;
         opMotion.cursorY = (e.clientY / vh - 0.5) * 2;
         opMotion.cursorActive = true;
+
+        if (opticDrag.active && opticDrag.opt) {
+            if (Math.hypot(e.clientX - opticDrag.sx, e.clientY - opticDrag.sy) > 8) {
+                opticDrag.moved = true;
+            }
+            if (opticDrag.moved) {
+                var c = pickBoardCell(e.clientX, e.clientY);
+                if (c && canPlaceCell(c.cx, c.cy, opticDrag.opt)) {
+                    if (opticDrag.opt.cx !== c.cx || opticDrag.opt.cy !== c.cy) {
+                        opticDrag.opt.cx = c.cx;
+                        opticDrag.opt.cy = c.cy;
+                        rebuildPlaced3D();
+                    }
+                }
+                state.hoverCell = c;
+                hoverRing.visible = !!c;
+                if (c) hoverRing.position.set(toWorldX(c.cx + 0.5), 0.018, toWorldZ(c.cy + 0.5));
+            }
+            return;
+        }
         if (dragState.active) {
             moveOrbit(e.clientX, e.clientY);
             return;
@@ -1912,22 +2639,52 @@
         moveOrbit(e.touches[0].clientX, e.touches[0].clientY);
     }, { passive: true });
 
-    window.addEventListener("mouseup", function () { dragState.active = false; });
+    window.addEventListener("mouseup", function () {
+        dragState.active = false;
+        if (opticDrag.active) {
+            if (opticDrag.moved) {
+                sfx.snap();
+                renderToolbar();
+                updateGhostPreview();
+            }
+            opticDrag.active = false;
+        }
+    });
     window.addEventListener("touchend", function () { dragState.active = false; });
 
     canvas.addEventListener("wheel", function (e) {
         e.preventDefault();
+        var cell = pickBoardCell(e.clientX, e.clientY);
+        var hoveredOpt = cell && state.placed.find(function (p) { return p.cx === cell.cx && p.cy === cell.cy; });
+        if (hoveredOpt && ROTATABLE_KINDS[hoveredOpt.kind]) {
+            hoveredOpt.angle = (((hoveredOpt.angle + (e.deltaY > 0 ? 15 : -15)) % 180) + 180) % 180;
+            state.lastEditedOptic = hoveredOpt;
+            sfx.rotate();
+            rebuildPlaced3D();
+            renderToolbar();
+            return;
+        }
         setZoom(state.cam.radius + e.deltaY * 0.008);
     }, { passive: false });
 
     canvas.addEventListener("contextmenu", function (e) {
         e.preventDefault();
+        if (!state.running) return;
         var cell = pickBoardCell(e.clientX, e.clientY);
         if (!cell) return;
         var idx = state.placed.findIndex(function (p) { return p.cx === cell.cx && p.cy === cell.cy; });
-        if (idx >= 0) {
+        if (idx < 0) return;
+        var opt = state.placed[idx];
+        if (!e.shiftKey && ROTATABLE_KINDS[opt.kind]) {
+            opt.angle = (opt.angle + 15) % 180;
+            state.lastEditedOptic = opt;
+            sfx.rotate();
+            rebuildPlaced3D();
+            renderToolbar();
+        } else {
+            if (state.lastEditedOptic === opt) state.lastEditedOptic = null;
             state.placed.splice(idx, 1);
-            playTone(320, 0.06, "triangle", 0.05);
+            sfx.remove();
             rebuildPlaced3D();
             updateGhostPreview();
             renderToolbar();
@@ -1935,125 +2692,43 @@
     });
 
     canvas.addEventListener("click", function (e) {
-        if (dragState.moved || !state.running || state.paused) return;
+        if (dragState.moved || opticDrag.moved || !state.running) {
+            opticDrag.moved = false;
+            return;
+        }
         var cell = pickBoardCell(e.clientX, e.clientY);
         if (!cell || isWall(cell.cx, cell.cy)) return;
         var existing = state.placed.find(function (p) { return p.cx === cell.cx && p.cy === cell.cy; });
         if (existing) {
-            if (!state.removeMode && (existing.kind === "mirror" || existing.kind === "splitter")) {
-                existing.angle = (existing.angle + 45) % 180;
+            if (!state.removeMode && ROTATABLE_KINDS[existing.kind]) {
+                existing.angle = (existing.angle + 15) % 180;
                 state.lastEditedOptic = existing;
-                playTone(540, 0.06, "triangle", 0.05);
+                sfx.rotate();
                 rebuildPlaced3D();
-                updateGhostPreview();
-            } else {
-                if (state.lastEditedOptic === existing) state.lastEditedOptic = null;
-                state.placed = state.placed.filter(function (p) { return p !== existing; });
-                playTone(320, 0.06, "triangle", 0.05);
-                rebuildPlaced3D();
-                updateGhostPreview();
                 renderToolbar();
+            } else if (state.removeMode || !ROTATABLE_KINDS[existing.kind]) {
+                if (state.removeMode) {
+                    if (state.lastEditedOptic === existing) state.lastEditedOptic = null;
+                    state.placed = state.placed.filter(function (p) { return p !== existing; });
+                    sfx.remove();
+                    rebuildPlaced3D();
+                    updateGhostPreview();
+                    renderToolbar();
+                } else {
+                    state.lastEditedOptic = existing;
+                    rebuildPlaced3D();
+                    renderToolbar();
+                }
             }
             return;
         }
         if (state.removeMode || !state.selectedTool || !canPlaceCell(cell.cx, cell.cy)) return;
-        var lvl = LEVELS[state.levelIdx];
-        var maxCount = (lvl.inventory && lvl.inventory[state.selectedTool]) || 0;
-        if (countPlaced(state.selectedTool) >= maxCount) return;
-        var placedOpt = { cx: cell.cx, cy: cell.cy, kind: state.selectedTool, angle: state.ghostAngle };
-        state.placed.push(placedOpt);
-        state.lastEditedOptic = placedOpt;
-        if (countPlaced(state.selectedTool) >= maxCount) {
-            var keys = Object.keys(lvl.inventory || {});
-            var nextTool = keys.find(function (k) { return (lvl.inventory[k] || 0) - countPlaced(k) > 0; });
-            if (nextTool) state.selectedTool = nextTool;
-        }
-        playTone(640, 0.07, "triangle", 0.06);
-        rebuildPlaced3D();
-        updateGhostPreview();
-        renderToolbar();
+        placeOpticAt(cell.cx, cell.cy, state.selectedTool);
     });
 
-    // Ray-tracing with accurate rotated optical element hit detection & detector absorption
-    function hitOptic(px, py, opt) {
-        var ox = opt.cx + 0.5;
-        var oy = opt.cy + 0.5;
-        if (opt.kind === "mirror" || opt.kind === "splitter") {
-            var rad = opt.angle * Math.PI / 180;
-            var tx = Math.cos(rad), ty = Math.sin(rad);
-            var dx = px - ox, dy = py - oy;
-            var along = Math.abs(dx * tx + dy * ty);
-            var perp = Math.abs(-dx * ty + dy * tx);
-            return along <= 0.38 && perp <= 0.14;
-        }
-        return Math.hypot(px - ox, py - oy) <= 0.34;
-    }
-
-    function traceWarningRay(ox, oy, dx, dy, segments) {
-        var step = 0.08;
-        var x = ox, y = oy;
-        for (var i = 1; i <= 140; i++) {
-            x += dx * step;
-            y += dy * step;
-            var cx = Math.floor(x);
-            var cy = Math.floor(y);
-            if (isWall(cx, cy)) break;
-            var opt = state.placed.find(function (p) { return p.cx === cx && p.cy === cy; });
-            if (opt && hitOptic(x, y, opt) && opt.kind === "blocker") break;
-        }
-        segments.push({ x1: ox, y1: oy, x2: x, y2: y, warning: true });
-    }
-
-    function traceRay(ox, oy, dx, dy, safe, depth, segments, lit, ignoreCell) {
-        if (depth > 10) return;
-        var step = 0.06;
-        var x = ox, y = oy;
-        var startX = ox, startY = oy;
-        var lvl = LEVELS[state.levelIdx];
-
-        for (var i = 1; i <= 360; i++) {
-            x += dx * step;
-            y += dy * step;
-            var cx = Math.floor(x);
-            var cy = Math.floor(y);
-            if (isWall(cx, cy)) {
-                segments.push({ x1: startX, y1: startY, x2: x, y2: y, safe: safe });
-                return;
-            }
-            for (var d = 0; d < lvl.detectors.length; d++) {
-                var det = lvl.detectors[d];
-                if (Math.hypot(x - det.x, y - det.y) < 0.28) {
-                    lit[d] = true;
-                    segments.push({ x1: startX, y1: startY, x2: det.x, y2: det.y, safe: safe });
-                    return;
-                }
-            }
-            var key = cx + "," + cy;
-            if (key !== ignoreCell) {
-                var opt = state.placed.find(function (p) { return p.cx === cx && p.cy === cy; });
-                if (opt && hitOptic(x, y, opt)) {
-                    segments.push({ x1: startX, y1: startY, x2: cx + 0.5, y2: cy + 0.5, safe: safe });
-                    if (opt.kind === "blocker") return;
-                    if (opt.kind === "attenuator") {
-                        traceRay(cx + 0.5, cy + 0.5, dx, dy, true, depth + 1, segments, lit, key);
-                        return;
-                    }
-                    if (opt.kind === "mirror" || opt.kind === "splitter") {
-                        var rad = opt.angle * Math.PI / 180;
-                        var nx = -Math.sin(rad), ny = Math.cos(rad);
-                        var dot = dx * nx + dy * ny;
-                        var rdx = dx - 2 * dot * nx, rdy = dy - 2 * dot * ny;
-                        var norm = Math.hypot(rdx, rdy) || 1;
-                        traceRay(cx + 0.5, cy + 0.5, rdx / norm, rdy / norm, safe, depth + 1, segments, lit, key);
-                        if (opt.kind === "splitter") traceRay(cx + 0.5, cy + 0.5, dx, dy, safe, depth + 1, segments, lit, key);
-                        return;
-                    }
-                }
-            }
-        }
-        segments.push({ x1: startX, y1: startY, x2: x, y2: y, safe: safe });
-    }
-
+    // -----------------------------------------------------------------------
+    // Mouse Movement, Fiber Curve & Overheat Simulation
+    // -----------------------------------------------------------------------
     function distPointToSeg(px, py, x1, y1, x2, y2) {
         var vx = x2 - x1, vy = y2 - y1;
         var wx = px - x1, wy = py - y1;
@@ -2074,18 +2749,39 @@
     }
 
     function moveMouse(dt) {
-        var rawX = (state.keys.right ? 1 : 0) - (state.keys.left ? 1 : 0);
-        var rawZ = (state.keys.down ? 1 : 0) - (state.keys.up ? 1 : 0);
-        var len = Math.hypot(rawX, rawZ);
-        var speed = 4.1;
+        var rawX = 0, rawZ = 0;
+        if (state.overheatLock > 0) {
+            state.overheatLock = Math.max(0, state.overheatLock - dt);
+            state.heat = Math.max(25, state.heat - dt * 50);
+            if (state.overheatLock === 0) {
+                setMouseTelemetry("فیبر خنک شد • ادامه دهید", false, null);
+            }
+        } else if (state.running) {
+            rawX = (state.keys.right ? 1 : 0) - (state.keys.left ? 1 : 0);
+            rawZ = (state.keys.down ? 1 : 0) - (state.keys.up ? 1 : 0);
+        }
 
-        // Camera-relative movement direction
+        var len = Math.hypot(rawX, rawZ);
+        if (len > 0 && state.overheatLock <= 0) {
+            state.holdPulseTimer += dt;
+            if (state.holdPulseTimer >= 0.22) {
+                state.holdPulseTimer = 0;
+                firePulse(9);
+            }
+        } else {
+            state.holdPulseTimer = 0;
+            if (state.overheatLock <= 0) {
+                state.heat = Math.max(0, state.heat - dt * 26);
+            }
+        }
+
+        var speed = 4.25;
         var cosT = Math.cos(state.cam.theta);
         var sinT = Math.sin(state.cam.theta);
         var ix = rawX * cosT + rawZ * sinT;
         var iy = -rawX * sinT + rawZ * cosT;
 
-        if (len > 0) {
+        if (len > 0 && state.overheatLock <= 0) {
             ix /= len;
             iy /= len;
             state.mouse.vx += (ix * speed - state.mouse.vx) * Math.min(1, dt * 14);
@@ -2105,24 +2801,22 @@
             state.mouse.vy *= Math.max(0, 1 - dt * 14);
             state.mouse.bank *= Math.max(0, 1 - dt * 10);
             if (mouseCard && mouseCard.classList.contains("is-moving")) {
-                setMouseTelemetry("آماده به حرکت", false, null);
+                setMouseTelemetry(state.overheatLock > 0 ? "قفل حرارتی فیبر" : "آماده به حرکت", false, null);
             }
         }
 
-        // Independent X/Z sliding collision (mouse radius = 0.20, corridor = 1.0 -> 2.5x diameter!)
-        var r = 0.20;
+        // Independent X/Z collision with radius = 0.19 (diameter 0.38 <= 1.0 / 2.4 = 0.416)
+        var r = 0.19;
         var nx = state.mouse.x + state.mouse.vx * dt;
         if (!collidesWall(nx, state.mouse.y, r)) state.mouse.x = nx;
         var ny = state.mouse.y + state.mouse.vy * dt;
         if (!collidesWall(state.mouse.x, ny, r)) state.mouse.y = ny;
 
-        // Animate 3D mouse model
         mouseGroup.position.set(toWorldX(state.mouse.x), 0, toWorldZ(state.mouse.y));
         mouseGroup.rotation.y = -state.mouse.angle;
         mouseGroup.rotation.x = state.mouse.bank;
-        // Idle breathing & stride bob
         var breath = 1 + Math.sin(state.timeAcc * 3.5) * 0.035;
-        mouseBodyMesh.scale.set(1.35, 0.88 * breath, 0.92 * breath);
+        mouseBodyMesh.scale.set(1.32, 0.88 * breath, 0.90 * breath);
         var moveMag = Math.min(1, Math.hypot(state.mouse.vx, state.mouse.vy) / 2);
         legs.forEach(function (leg, idx) {
             var phase = (idx === 0 || idx === 3) ? 0 : Math.PI;
@@ -2133,7 +2827,17 @@
             seg.position.set(-0.22 - idx * 0.055, 0.12 - idx * 0.008, wave);
         });
 
-        // Update 3D flexible cyan optical fiber from launch post to mouse head implant
+        // Fiber color shifts toward fiery orange-red as temperature approaches 100%
+        if (state.overheatLock > 0 || state.heat >= 75) {
+            fiberMat.color.setHex(0xff5400);
+            fiberMat.emissive.setHex(0xff5400);
+            fiberMat.emissiveIntensity = 1.4;
+        } else {
+            fiberMat.color.setHex(0x38bdf8);
+            fiberMat.emissive.setHex(0x38bdf8);
+            fiberMat.emissiveIntensity = 1.1;
+        }
+
         var p0 = new THREE.Vector3(toWorldX(state.post.x), 0.48, toWorldZ(state.post.y));
         var p3 = new THREE.Vector3(
             toWorldX(state.mouse.x) + Math.cos(state.mouse.angle) * 0.18,
@@ -2143,7 +2847,6 @@
         var p1 = new THREE.Vector3(p0.x * 0.65 + p3.x * 0.35, 1.55, p0.z * 0.65 + p3.z * 0.35);
         var p2 = new THREE.Vector3(p0.x * 0.3 + p3.x * 0.7, 1.35, p0.z * 0.3 + p3.z * 0.7);
         currentFiberCurve = new THREE.CatmullRomCurve3([p0, p1, p2, p3]);
-
         if (fiberMesh) {
             scene.remove(fiberMesh);
             fiberMesh.geometry.dispose();
@@ -2171,14 +2874,11 @@
         var shakeX = opMotion.alertKick > 0 ? Math.sin(opMotion.time * 52) * opMotion.alertKick * 4.5 : 0;
         var nodY = opMotion.pulseKick * 2.1 + Math.sin(opMotion.time * 18) * opMotion.winKick * 3.5;
 
-        var tx = opMotion.curX * 4.6 + shakeX;
-        var ty = opMotion.curY * 2.4 + breatheY + nodY;
-        var rot = opMotion.curX * 1.7 + (shakeX * 0.35);
-
         if (liveImgWrap) {
             liveImgWrap.style.transform =
-                "translate3d(" + tx.toFixed(2) + "px, " + ty.toFixed(2) + "px, 0) "
-                + "rotate(" + rot.toFixed(2) + "deg) "
+                "translate3d(" + (opMotion.curX * 4.6 + shakeX).toFixed(2) + "px, "
+                + (opMotion.curY * 2.4 + breatheY + nodY).toFixed(2) + "px, 0) "
+                + "rotate(" + (opMotion.curX * 1.7 + shakeX * 0.35).toFixed(2) + "deg) "
                 + "scale(" + breatheScale.toFixed(4) + ")";
         }
         pupilEls.forEach(function (el) {
@@ -2188,74 +2888,58 @@
         });
     }
 
-    function computeLevelScore(lvl, payload) {
-        var difficulty = 1.0 + (lvl.id - 1) * (2.0 / 9.0);
-        var base = Math.round(1000 * difficulty);
-        var maxTimeS = getMaxTimeS(lvl);
+    // -----------------------------------------------------------------------
+    // Authoritative Formula Match + /score/ Submission
+    // -----------------------------------------------------------------------
+    function computeLevelScorePreview(lvl, payload) {
+        var par = LEVEL_PARS[lvl.id] || { parTime: 45, parPulses: 34 };
+        var mult = lvl.mult || 1.0;
+        var base = Math.round(1000 * mult);
         var elapsedS = payload.time_ms / 1000.0;
-        var speedRatio = Math.max(0, (maxTimeS - elapsedS) / maxTimeS);
-        var timeBonus = Math.round(Math.pow(speedRatio, 1.35) * (1500 + lvl.id * 200));
-        var parPulses = 10 + lvl.id * 4;
-        var pulseBonus = Math.max(0, (parPulses - payload.pulses) * 14);
+        var pTime = Math.round((1200.0 * mult) / (1.0 + Math.pow(elapsedS / par.parTime, 1.6)));
         var invTotal = getInventoryTotal(lvl);
         var unused = Math.max(0, invTotal - payload.elements_used);
-        var opticalBonus = (unused * 400) + (payload.elements_used === 0 ? 900 : 0);
-        var noDeathBonus = payload.deaths === 0 ? 350 : 0;
-        var deathPenalty = payload.deaths * 220;
-        return Math.max(100, base + timeBonus + pulseBonus + opticalBonus + noDeathBonus - deathPenalty);
+        var pOpt = Math.max(0, (par.parPulses - payload.pulses) * 8) + (unused * Math.round(220 * mult));
+        var penalties = (payload.laser_hits * 150) + (payload.detector_burns * 200) + (payload.overheats * 100);
+        return Math.max(0, base + pTime + pOpt - penalties);
     }
 
     function submitScore(lvl, onResult) {
-        var invTotal = getInventoryTotal(lvl);
-        var elementsUsed = state.placed.length;
         var payload = {
             level: lvl.id,
+            run_token: state.runToken || "",
             time_ms: Math.max(800, Math.round(state.elapsedMs)),
             pulses: Math.max(1, state.pulses),
-            deaths: state.deaths,
-            elements_used: elementsUsed,
-            optical_saved: elementsUsed < invTotal
+            laser_hits: state.laserHits,
+            detector_burns: state.detectorBurns,
+            overheats: state.overheats,
+            elements_used: state.placed.length
         };
-        var estScore = computeLevelScore(lvl, payload);
-        var prevScore = Number(state.cleared[String(lvl.id)] || 0);
-        state.cleared[String(lvl.id)] = Math.max(prevScore, estScore);
-        state.totalScore = Object.keys(state.cleared).reduce(function (sum, k) {
-            return sum + Number(state.cleared[k] || 0);
-        }, 0);
-        state.maxUnlocked = Math.min(LEVELS.length, Math.max(state.maxUnlocked, lvl.id + 1));
-        renderLevelButtons();
-        updateHud();
-
-        if (!canSave || !scoreUrl) {
-            try {
-                sessionStorage.setItem(GUEST_STORE_KEY, JSON.stringify({
-                    total_score: state.totalScore,
-                    max_level: Object.keys(state.cleared).reduce(function (m, k) { return Math.max(m, Number(k) || 0); }, 0),
-                    level_scores: state.cleared
-                }));
-            } catch (e) {}
+        var estScore = computeLevelScorePreview(lvl, payload);
+        if (!canSave || !scoreUrl || !payload.run_token) {
             if (typeof onResult === "function") onResult({ ok: false, level_score: estScore, total_score: state.totalScore });
             return;
         }
-        var csrf = (root.dataset.csrf && root.dataset.csrf !== "NOTPROVIDED" ? root.dataset.csrf : "")
-            || (document.cookie.match(/csrftoken=([^;]+)/) || [])[1]
-            || "";
         fetch(scoreUrl, {
             method: "POST",
             credentials: "same-origin",
-            headers: { "Content-Type": "application/json", "X-CSRFToken": csrf },
+            headers: { "Content-Type": "application/json", "X-CSRFToken": getCsrfToken() },
             body: JSON.stringify(payload)
         })
-            .then(function (r) { return r.ok ? r.json() : null; })
+            .then(function (r) { return r.ok ? r.json() : r.json().catch(function () { return null; }); })
             .then(function (data) {
                 if (!data || !data.ok) {
-                    if (typeof onResult === "function") onResult({ ok: false, level_score: estScore, total_score: state.totalScore });
+                    if (typeof onResult === "function") onResult(data || { ok: false, level_score: estScore, total_score: state.totalScore });
                     return;
                 }
                 if (data.level_scores) state.cleared = data.level_scores;
-                else state.cleared[String(lvl.id)] = Math.max(Number(state.cleared[String(lvl.id)] || 0), data.level_score);
                 state.totalScore = data.total_score;
-                state.maxUnlocked = Math.min(LEVELS.length, Math.max(state.maxUnlocked, lvl.id + 1));
+                state.attemptsByLevel[String(lvl.id)] = data.official_used;
+                if (data.is_official) {
+                    state.maxUnlocked = Math.min(LEVELS.length, Math.max(state.maxUnlocked, lvl.id + 1));
+                } else if (!state.cleared[String(lvl.id)] && lvl.id >= state.maxUnlocked) {
+                    state.maxUnlocked = Math.min(LEVELS.length, lvl.id + 1);
+                }
                 renderLevelButtons();
                 updateHud();
                 renderLeaderboard(data);
@@ -2266,42 +2950,75 @@
             });
     }
 
-    function renderLeaderboard(data) {
-        var top3El = document.getElementById("opto-top3-grid");
+    // -----------------------------------------------------------------------
+    // Live Leaderboard + Per-Level 1..10 Tabs + WebSocket Real-Time Stream
+    // -----------------------------------------------------------------------
+    function escapeHtml(s) {
+        var d = document.createElement("div");
+        d.textContent = String(s == null ? "" : s);
+        return d.innerHTML;
+    }
+
+    function renderBoardRows() {
+        var data = state.boardData;
         var boardBody = document.getElementById("opto-board-body");
+        var col3Head = document.getElementById("opto-board-col3");
+        if (!boardBody || !data) return;
+
+        if (state.boardTab === "all") {
+            if (col3Head) col3Head.textContent = "مرحله";
+            var rows = (data.leaderboard || []).slice(0, 20);
+            boardBody.innerHTML = rows.length ? rows.map(function (row) {
+                return '<tr>' +
+                    '<td style="color:#FFD60A;font-weight:800;">' + row.rank + '</td>' +
+                    '<td style="color:#fff;font-weight:700;">' + escapeHtml(row.name) + '</td>' +
+                    '<td style="color:#38BDF8;font-weight:700;">' + row.max_level + '</td>' +
+                    '<td style="color:#FCA5A5;font-weight:700;">' + (row.errors || 0) + '</td>' +
+                    '<td style="color:#10B981;font-weight:800;">' + row.total_score + '</td>' +
+                    '</tr>';
+            }).join("") : '<tr><td colspan="5" style="text-align:center;color:#94a3b8;">هنوز رکوردی ثبت نشده است.</td></tr>';
+        } else {
+            if (col3Head) col3Head.textContent = "زمان";
+            var lvlRows = ((data.per_level || {})[String(state.boardTab)] || []).slice(0, 20);
+            boardBody.innerHTML = lvlRows.length ? lvlRows.map(function (row) {
+                return '<tr>' +
+                    '<td style="color:#FFD60A;font-weight:800;">' + row.rank + '</td>' +
+                    '<td style="color:#fff;font-weight:700;">' + escapeHtml(row.name) + '</td>' +
+                    '<td style="color:#38BDF8;font-weight:700;">' + row.time_s + 's</td>' +
+                    '<td style="color:#FCA5A5;font-weight:700;">' + (row.errors || 0) + '</td>' +
+                    '<td style="color:#10B981;font-weight:800;">' + row.score + '</td>' +
+                    '</tr>';
+            }).join("") : '<tr><td colspan="5" style="text-align:center;color:#94a3b8;">رکوردی برای این مرحله ثبت نشده است.</td></tr>';
+        }
+    }
+
+    function renderLeaderboard(data) {
+        if (!data) return;
+        state.boardData = data;
+        var top3El = document.getElementById("opto-top3-grid");
         var rankBadge = document.getElementById("opto-my-rank-badge");
         var pageTop3 = document.getElementById("chess-page-top3-grid");
+
         if (rankBadge && data.my_rank) {
             rankBadge.textContent = "رتبه شما: #" + data.my_rank + " · " + data.my_score + " امتیاز";
         }
-        if (top3El && data.top3) {
-            var medals = ["🥇", "🥈", "🥉"];
+        if (top3El && Array.isArray(data.top3)) {
             top3El.innerHTML = [0, 1, 2].map(function (i) {
                 var row = data.top3[i];
                 var avHtml = row && row.avatar_url
                     ? '<img src="' + escapeHtml(row.avatar_url) + '" alt="' + escapeHtml(row.name) + '">'
                     : '<span>' + (row && row.name ? escapeHtml(row.name.charAt(0)) : "—") + '</span>';
-                return '<div class="opto-podium-item">' +
+                return '<div class="opto-podium-item is-updated">' +
                     '<div class="opto-podium-top">' +
                     '<div class="opto-podium-avatar">' + avHtml + '</div>' +
                     '<span class="opto-podium-medal rank-' + (i + 1) + '">' + (i + 1) + '</span>' +
                     '</div>' +
                     '<div class="opto-podium-name">' + (row ? escapeHtml(row.name) : "—") + '</div>' +
-                    '<div class="opto-podium-score">' + (row ? (row.total_score + " امتیاز · مرحله " + row.max_level) : "در انتظار رکورد") + '</div>' +
+                    '<div class="opto-podium-score">' + (row ? (row.total_score + " امتیاز · مرحله " + row.max_level + " · خطا: " + (row.errors || 0)) : "در انتظار رکورد") + '</div>' +
                     '</div>';
             }).join("");
         }
-        if (boardBody && data.leaderboard) {
-            boardBody.innerHTML = data.leaderboard.slice(0, 20).map(function (row) {
-                return '<tr>' +
-                    '<td style="color:#FFD60A;font-weight:800;">' + row.rank + '</td>' +
-                    '<td style="color:#fff;font-weight:700;">' + escapeHtml(row.name) + '</td>' +
-                    '<td style="color:#38BDF8;font-weight:700;">' + row.max_level + '</td>' +
-                    '<td style="color:#10B981;font-weight:800;">' + row.total_score + '</td>' +
-                    '</tr>';
-            }).join("");
-        }
-        if (pageTop3 && data.top3 && data.top3.length) {
+        if (pageTop3 && Array.isArray(data.top3) && data.top3.length) {
             var rankWords = ["نفر اول", "نفر دوم", "نفر سوم"];
             pageTop3.innerHTML = [1, 2, 3].map(function (rankNum, idx) {
                 var row = data.top3[idx];
@@ -2317,16 +3034,23 @@
                     '<div class="min-w-0 flex-1">' +
                     '<div class="flex items-center justify-between gap-1 mb-0.5"><span class="text-[10px] font-extrabold rank-text">' + rankWords[idx] + '</span></div>' +
                     '<h4 class="text-xs sm:text-sm font-extrabold text-white truncate">' + (row ? escapeHtml(row.name) : "هنوز اعلام نشده") + '</h4>' +
-                    (row ? '<div class="text-[10px] text-slate-300 truncate mt-0.5">' + row.total_score + ' امتیاز · مرحله ' + row.max_level + '</div>' : '') +
+                    (row ? '<div class="text-[10px] text-slate-300 truncate mt-0.5">' + row.total_score + ' امتیاز • مرحله ' + row.max_level + ' • خطا: ' + (row.errors || 0) + '</div>' : '') +
                     '</div></div>';
             }).join("");
         }
+        renderBoardRows();
     }
 
-    function escapeHtml(s) {
-        var d = document.createElement("div");
-        d.textContent = s;
-        return d.innerHTML;
+    var boardTabsEl = document.getElementById("opto-board-tabs");
+    if (boardTabsEl) {
+        boardTabsEl.querySelectorAll("[data-board-lvl]").forEach(function (tabBtn) {
+            tabBtn.addEventListener("click", function () {
+                boardTabsEl.querySelectorAll("[data-board-lvl]").forEach(function (b) { b.classList.remove("active"); });
+                tabBtn.classList.add("active");
+                state.boardTab = tabBtn.dataset.boardLvl;
+                renderBoardRows();
+            });
+        });
     }
 
     function refreshLeaderboard() {
@@ -2337,55 +3061,72 @@
             .catch(function () {});
     }
 
-    var laserRedMat = new THREE.MeshBasicMaterial({ color: 0xff4d6d });
-    var laserWarnMat = new THREE.MeshBasicMaterial({ color: 0xffd60a, transparent: true, opacity: 0.45 });
-    var laserSafeMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
-
-    function updateBeams3D(segments) {
-        while (beamGroup.children.length) {
-            var ch = beamGroup.children[0];
-            beamGroup.remove(ch);
-            ch.geometry.dispose();
+    function connectLeaderboardWs() {
+        if (typeof WebSocket === "undefined" || !wsPath) return;
+        var retry = 1500;
+        function dial() {
+            try {
+                var proto = window.location.protocol === "https:" ? "wss:" : "ws:";
+                var sock = new WebSocket(proto + "//" + window.location.host + wsPath);
+                sock.onmessage = function (ev) {
+                    try {
+                        var msg = JSON.parse(ev.data);
+                        if (msg && msg.type === "leaderboard_update") {
+                            var merged = {
+                                top3: msg.top3,
+                                leaderboard: msg.leaderboard,
+                                per_level: msg.per_level,
+                                my_rank: state.boardData ? state.boardData.my_rank : null,
+                                my_score: state.boardData ? state.boardData.my_score : state.totalScore
+                            };
+                            renderLeaderboard(merged);
+                        }
+                    } catch (e) {}
+                };
+                sock.onclose = function () {
+                    retry = Math.min(retry * 1.5, 15000);
+                    setTimeout(dial, retry);
+                };
+            } catch (e) {}
         }
-        segments.forEach(function (seg) {
-            var a = new THREE.Vector3(toWorldX(seg.x1), 0.25, toWorldZ(seg.y1));
-            var b = new THREE.Vector3(toWorldX(seg.x2), 0.25, toWorldZ(seg.y2));
-            var dist = a.distanceTo(b);
-            if (dist < 0.02) return;
-            var mat = seg.warning ? laserWarnMat : (seg.safe ? laserSafeMat : laserRedMat);
-            var radius = seg.warning ? 0.015 : 0.032;
-            var cyl = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, dist, 8), mat);
-            cyl.position.copy(a).add(b).multiplyScalar(0.5);
-            cyl.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
-            beamGroup.add(cyl);
-        });
+        dial();
+    }
+
+    // -----------------------------------------------------------------------
+    // Main Simulation Step (No Pause, No Timeout Loss, 0.5s Burnout Grace)
+    // -----------------------------------------------------------------------
+    function resetAfterHazard(reasonText) {
+        state.mouse.x = state.start.x;
+        state.mouse.y = state.start.y;
+        state.mouse.vx = 0;
+        state.mouse.vy = 0;
+        state.platesState = {};
+        state.keys = {};
+        state.detBadTimer = {};
+        if (canvas.parentElement) {
+            canvas.parentElement.classList.remove("is-hit");
+            void canvas.parentElement.offsetWidth;
+            canvas.parentElement.classList.add("is-hit");
+            setTimeout(function () { canvas.parentElement && canvas.parentElement.classList.remove("is-hit"); }, 320);
+        }
+        triggerOperatorReaction("alert", reasonText);
+        setMouseTelemetry(reasonText, false, "alert");
     }
 
     function update(dt) {
-        if (!state.running || state.paused) return;
+        updateBurnParticles(dt);
+        if (!state.running || state.completed) return;
+
+        // Live ascending timer — NO timeout loss!
         state.elapsedMs += dt * 1000;
         state.timeAcc += dt;
         if (state.warnCooldown > 0) state.warnCooldown = Math.max(0, state.warnCooldown - dt);
 
         var lvl = LEVELS[state.levelIdx];
-        var maxTimeS = getMaxTimeS(lvl);
-        if (state.elapsedMs / 1000 > maxTimeS) {
-            state.paused = true;
-            triggerOperatorReaction("alert");
-            setMouseTelemetry("پایان مهلت مجاز!", false, "alert");
-            playTone(150, 0.28, "sawtooth", 0.08);
-            showOverlay(
-                "⏰ زمان مجاز مرحله تمام شد!",
-                "سقف زمان این مرحله (" + maxTimeS + " ثانیه) به پایان رسید. هرچه سریع‌تر مرحله را تمام کنید امتیاز بیشتری می‌گیرید!",
-                "شروع مجدد مرحله ↺",
-                function () { loadLevel(state.levelIdx); }
-            );
-            updateHud();
-            return;
-        }
+
         lvl.plates.forEach(function (pl) {
             if (Math.hypot(state.mouse.x - pl.x, state.mouse.y - pl.y) < 0.45) {
-                if (!state.platesState[pl.targetGate]) playTone(880, 0.1, "sine", 0.06);
+                if (!state.platesState[pl.targetGate]) sfx.plate();
                 state.platesState[pl.targetGate] = pl.duration;
             } else if (state.platesState[pl.targetGate] > 0) {
                 state.platesState[pl.targetGate] = Math.max(0, state.platesState[pl.targetGate] - dt);
@@ -2401,15 +3142,14 @@
 
         moveMouse(dt);
 
-        // Golden pulse spheres along 3D optical fiber
+        // Pulse spheres along fiber
         while (pulseSpheres.length < state.pulseAnims.length) {
             var sp = new THREE.Mesh(pulseGeo, pulseMat);
             scene.add(sp);
             pulseSpheres.push(sp);
         }
         while (pulseSpheres.length > state.pulseAnims.length) {
-            var remSp = pulseSpheres.pop();
-            scene.remove(remSp);
+            scene.remove(pulseSpheres.pop());
         }
         for (var p = state.pulseAnims.length - 1; p >= 0; p--) {
             state.pulseAnims[p].t += dt * 3.4;
@@ -2429,51 +3169,107 @@
             shockwaveRing.material.opacity = 0;
         }
 
-        // Lasers & Ray-tracing (with strict photodiode capacitor on sweeping beams)
+        // Lasers & Ray-tracing (including Patrolling Rail + Dual Wavelength + Detectors)
         var segments = [];
-        var lit = {};
-        lvl.lasers.forEach(function (ls) {
+        var detHits = (lvl.detectors || []).map(function () { return []; });
+
+        lvl.lasers.forEach(function (ls, lIdx) {
             if (ls.gateId && state.platesState[ls.gateId] > 0) return;
             var active = true, warning = false;
-            var dx = ls.dx || 0, dy = ls.dy || 1;
-            var hitMap = {};
+            var ox = ls.x, oy = ls.y;
+            var dx = typeof ls.dx === "number" ? ls.dx : 0;
+            var dy = typeof ls.dy === "number" ? ls.dy : 0;
+
             if (ls.type === "pulsing") {
                 var cyc = (state.timeAcc + (ls.phase || 0)) % ls.period;
-                var onEnd = ls.period * ls.duty;
-                active = cyc < onEnd;
+                active = cyc < (ls.period * ls.duty);
                 warning = !active && cyc > ls.period - 0.38;
             } else if (ls.type === "sweeping") {
                 var ang = (ls.angle || 0) + state.timeAcc * (ls.speed || 1);
                 dx = Math.cos(ang); dy = Math.sin(ang);
+            } else if (ls.type === "rail") {
+                var u = 0.5 - 0.5 * Math.cos(state.timeAcc * (ls.speed || 1.2));
+                ox = ls.x + (ls.x2 - ls.x) * u;
+                oy = ls.y + (ls.y2 - ls.y) * u;
+                if (railCarriages[lIdx]) {
+                    railCarriages[lIdx].position.set(toWorldX(ox), 0, toWorldZ(oy));
+                }
             }
+
             if (active) {
-                traceRay(ls.x, ls.y, dx, dy, false, 0, segments, hitMap, null);
-                Object.keys(hitMap).forEach(function (dIdx) {
-                    if (hitMap[dIdx]) {
-                        lit[dIdx] = true;
-                        if (ls.type === "sweeping") state.detectorHold[dIdx] = 0.9;
-                    }
-                });
+                tracePacket(ox, oy, dx, dy, ls.power || 60, ls.wl || 635, ls.pol || 0, !!ls.wide, null, 0, segments, detHits, null);
+                if (ls.type === "dual") {
+                    tracePacket(ox + dx * 0.01 + dy * 0.015, oy + dy * 0.01 - dx * 0.015, dx, dy, ls.power2 || 60, ls.wl2 || 532, ls.pol || 0, !!ls.wide, null, 0, segments, detHits, null);
+                }
             } else if (warning) {
-                traceWarningRay(ls.x, ls.y, dx, dy, segments);
+                traceWarningRay(ox, oy, dx, dy, segments);
             }
         });
-        Object.keys(state.detectorHold || {}).forEach(function (dIdx) {
-            if (state.detectorHold[dIdx] > 0) {
-                if (!lit[dIdx]) lit[dIdx] = true;
-                state.detectorHold[dIdx] = Math.max(0, state.detectorHold[dIdx] - dt);
+
+        // Evaluate Detectors + 0.5s Overload / Wrong-Wavelength Grace Timer -> Burnout
+        var lit = {};
+        var anyBurned = false;
+        var anyOverloading = false;
+
+        (lvl.detectors || []).forEach(function (det, dIdx) {
+            var hits = detHits[dIdx] || [];
+            var hasBad = hits.some(function (h) {
+                return h.wl !== det.wl
+                    || h.power > det.targetPower + det.tolPower + 1e-4
+                    || (det.needsFocus && !h.focused);
+            });
+            var hasGood = hits.some(function (h) {
+                return h.wl === det.wl
+                    && Math.abs(h.power - det.targetPower) <= det.tolPower + 1e-4
+                    && (!det.needsFocus || h.focused);
+            });
+
+            var dm = detectorMeshes[dIdx];
+            if (hasBad) {
+                anyOverloading = true;
+                state.detBadTimer[dIdx] = (state.detBadTimer[dIdx] || 0) + dt;
+                if (dm) {
+                    var blink = Math.floor(state.timeAcc * 14) % 2 === 0;
+                    dm.domeMat.color.setHex(blink ? 0xef4444 : 0xf59e0b);
+                    dm.domeMat.emissive.setHex(blink ? 0xef4444 : 0xf59e0b);
+                    dm.warnRingMat.opacity = 0.85;
+                }
+                if (state.detBadTimer[dIdx] >= 0.50 && !anyBurned) {
+                    anyBurned = true;
+                    state.detectorBurns += 1;
+                    spawnBurnParticles(det.x, det.y);
+                    sfx.burnout();
+                    resetAfterHazard("سوختن دتکتور! (-۲۰۰ امتیاز)");
+                }
+            } else {
+                state.detBadTimer[dIdx] = Math.max(0, (state.detBadTimer[dIdx] || 0) - dt * 2.5);
+                if (hasGood) {
+                    if (!state.detectorsLit[dIdx]) sfx.detLock();
+                    lit[dIdx] = true;
+                }
+                if (dm) {
+                    dm.warnRingMat.opacity = 0;
+                    dm.domeMat.color.setHex(lit[dIdx] ? 0x10b981 : 0x475569);
+                    dm.domeMat.emissive.setHex(lit[dIdx] ? 0x10b981 : 0x0f172a);
+                }
             }
         });
+
+        if (anyOverloading && !anyBurned) {
+            state.detTickAccum += dt;
+            if (state.detTickAccum >= 0.14) {
+                state.detTickAccum = 0;
+                sfx.overloadTick();
+            }
+        } else {
+            state.detTickAccum = 0;
+        }
+
         state.detectorsLit = lit;
-        detectorMeshes.forEach(function (mat, idx) {
-            var on = !!lit[idx];
-            mat.color.setHex(on ? 0x10b981 : 0x475569);
-            mat.emissive.setHex(on ? 0x10b981 : 0x0f172a);
-        });
         updateBeams3D(segments);
 
-        // Exit ring glow & rotation
-        var allDetectorsLit = lvl.detectors.every(function (_, idx) { return !!lit[idx]; });
+        // Exit ring glow
+        var allDetectorsLit = (lvl.detectors || []).every(function (_, idx) { return !!lit[idx]; });
         if (exitRingMesh && exitGlowMat) {
             exitRingMesh.rotation.y += dt * 1.6;
             exitRingMesh.rotation.x = Math.sin(state.timeAcc * 2) * 0.2;
@@ -2481,76 +3277,68 @@
             exitGlowMat.emissive.setHex(allDetectorsLit ? 0x10b981 : 0xef4444);
         }
 
-        // Strict laser collision check (max 3 hits)
-        for (var s = 0; s < segments.length; s++) {
-            var seg = segments[s];
-            if (seg.warning || seg.safe) continue;
-            if (distPointToSeg(state.mouse.x, state.mouse.y, seg.x1, seg.y1, seg.x2, seg.y2) < 0.23) {
-                state.deaths += 1;
-                triggerOperatorReaction("alert");
-                if (canvas.parentElement) {
-                    canvas.parentElement.classList.remove("is-hit");
-                    void canvas.parentElement.offsetWidth;
-                    canvas.parentElement.classList.add("is-hit");
-                    setTimeout(function () { canvas.parentElement && canvas.parentElement.classList.remove("is-hit"); }, 280);
+        // Strict Laser Collision -> Immediate Mouse Reset & Error Counter (-150)
+        if (!anyBurned) {
+            for (var s = 0; s < segments.length; s++) {
+                var seg = segments[s];
+                if (seg.warning || seg.power < 1) continue;
+                if (distPointToSeg(state.mouse.x, state.mouse.y, seg.x1, seg.y1, seg.x2, seg.y2) < 0.21) {
+                    state.laserHits += 1;
+                    sfx.laserHit();
+                    resetAfterHazard("برخورد با پرتو لیزر! (-۱۵۰ امتیاز)");
+                    break;
                 }
-                playTone(170, 0.22, "sawtooth", 0.08);
-                if (state.deaths >= MAX_DEATHS) {
-                    state.paused = true;
-                    setMouseTelemetry("توقف آزمایش (۳ برخورد)", false, "alert");
-                    showOverlay(
-                        "⚠ نقض پروتکل ایمنی لیزر!",
-                        "حداکثر تعداد برخورد مجاز (" + MAX_DEATHS + " بار) پر شد. مرحله باید با رعایت قوانین از نو آغاز شود.",
-                        "شروع مجدد مرحله ↺",
-                        function () { loadLevel(state.levelIdx); }
-                    );
-                    updateHud();
-                    return;
-                }
-                setMouseTelemetry("برخورد " + state.deaths + " از " + MAX_DEATHS + " (-۲۲۰ امتیاز)", false, "alert");
-                state.mouse.x = state.start.x;
-                state.mouse.y = state.start.y;
-                state.mouse.vx = 0;
-                state.mouse.vy = 0;
-                break;
             }
         }
 
-        // Exit check (warns if detectors not lit yet)
+        // Exit Check
         var exitDist = Math.hypot(state.mouse.x - state.exit.x, state.mouse.y - state.exit.y);
         if (!allDetectorsLit && exitDist < 0.52 && state.warnCooldown <= 0) {
             state.warnCooldown = 1.6;
-            setMouseTelemetry("ابتدا سنسورها را روشن کنید!", true, "alert");
-            playTone(260, 0.14, "square", 0.04);
+            setMouseTelemetry("قفل نوری دتکتورها باز نیست!", true, "alert");
+            sfx.overheatWarn();
         }
         if (allDetectorsLit && exitDist < 0.48) {
-            state.paused = true;
+            state.running = false;
+            state.completed = true;
+            state.keys = {};
             triggerOperatorReaction("win");
-            setMouseTelemetry("رسیدن به اتاقک سبز!", false, "pulse");
-            playTone(523, 0.12, "sine", 0.07);
-            setTimeout(function () { playTone(659, 0.12, "sine", 0.07); }, 100);
-            setTimeout(function () { playTone(784, 0.22, "sine", 0.08); }, 200);
+            setMouseTelemetry("رسیدن به اتاقک خروجی!", false, "pulse");
+            sfx.win();
             var elapsedSec = (state.elapsedMs / 1000).toFixed(1);
             var hasNext = state.levelIdx + 1 < LEVELS.length;
             showOverlay(
                 "مرحله " + lvl.id + " با موفقیت تکمیل شد!",
-                "زمان: " + elapsedSec + " ثانیه · پالس‌ها: " + state.pulses + " · در حال ثبت امتیاز...",
-                hasNext ? "مرحله بعدی ←" : "شروع مجدد از مرحله ۱",
-                function () { loadLevel(hasNext ? state.levelIdx + 1 : 0); }
+                "زمان: " + elapsedSec + " ثانیه · پالس‌ها: " + state.pulses + " · در حال ثبت امتیاز در سرور...",
+                hasNext ? "مرحله بعدی ←" : "تکرار از مرحله ۱",
+                function () { loadLevel(hasNext ? state.levelIdx + 1 : 0, false); }
             );
             submitScore(lvl, function (res) {
                 if (!overlayDesc) return;
                 if (res && res.ok) {
-                    var rankPart = res.my_rank ? (" · رتبه: #" + res.my_rank) : "";
                     var b = res.breakdown || {};
-                    var detailParts = ["زمان: " + elapsedSec + "s"];
-                    if (b.time_bonus) detailParts.push("سرعت: +" + b.time_bonus);
-                    if (b.optical_bonus) detailParts.push("صرفه‌جویی المان: +" + b.optical_bonus);
-                    if (b.death_penalty) detailParts.push("جریمه برخورد: -" + b.death_penalty);
-                    else if (b.no_death_bonus) detailParts.push("بدون برخورد: +" + b.no_death_bonus);
-                    overlayDesc.textContent = "امتیاز مرحله: +" + res.level_score + " (" + detailParts.join(" · ") + ") | مجموع: " + res.total_score + rankPart;
+                    var modeTag = res.is_official
+                        ? ("ثبت رسمی (تلاش " + res.official_used + " از " + res.official_max + ")")
+                        : "تمرین آزاد (۲ تلاش رسمی قبلاً ثبت شده)";
+                    var detailParts = [
+                        "پایه: " + (b.base || 0),
+                        "سرعت: +" + (b.time_bonus || 0),
+                        "بهره‌وری: +" + (b.opt_bonus || 0)
+                    ];
+                    if (b.laser_penalty) detailParts.push("لیزر: -" + b.laser_penalty);
+                    if (b.burn_penalty) detailParts.push("سوختن دتکتور: -" + b.burn_penalty);
+                    if (b.overheat_penalty) detailParts.push("داغی فیبر: -" + b.overheat_penalty);
+                    var rankPart = res.my_rank ? (" · رتبه: #" + res.my_rank) : "";
+                    overlayDesc.textContent = modeTag + " | امتیاز مرحله: " + res.level_score + " (" + detailParts.join(" · ") + ") | مجموع رسمی: " + res.total_score + rankPart;
                 } else {
-                    overlayDesc.textContent = "امتیاز تمرینی: +" + (res ? res.level_score : 0) + " | مجموع: " + state.totalScore + " (برای ثبت رسمی در جدول برترین‌ها وارد شوید)";
+                    overlayDesc.textContent = "خطا در ثبت سرور (" + (res && res.error ? res.error : "شبکه") + ") · امتیاز تخمینی: " + computeLevelScorePreview(lvl, {
+                        time_ms: state.elapsedMs,
+                        pulses: Math.max(1, state.pulses),
+                        elements_used: state.placed.length,
+                        laser_hits: state.laserHits,
+                        detector_burns: state.detectorBurns,
+                        overheats: state.overheats
+                    });
                 }
             });
         }
@@ -2565,9 +3353,7 @@
         var h = Math.max(1, canvas.clientHeight || (wrap ? wrap.clientHeight : 500));
         var dpr = Math.min(window.devicePixelRatio || 1, w < 720 ? 1.5 : 2);
         if (w !== lastW || h !== lastH || dpr !== lastDpr) {
-            lastW = w;
-            lastH = h;
-            lastDpr = dpr;
+            lastW = w; lastH = h; lastDpr = dpr;
             renderer.setPixelRatio(dpr);
             renderer.setSize(w, h, false);
             camera.aspect = w / h;
@@ -2593,8 +3379,9 @@
     window.addEventListener("resize", resizeRenderer);
     resizeRenderer();
     updateCamera();
-    loadLevel(0);
+    loadLevel(0, false);
     refreshLeaderboard();
-    setInterval(refreshLeaderboard, 12000);
+    connectLeaderboardWs();
+    setInterval(refreshLeaderboard, 18000);
     requestAnimationFrame(loop);
 })();

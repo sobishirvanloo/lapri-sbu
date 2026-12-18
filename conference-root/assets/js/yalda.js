@@ -263,3 +263,72 @@
   byId('puzzle-reset').addEventListener('click', () => loadOpticalPuzzle(currentPuzzleId));
   loadOpticalPuzzle(1);
 })();
+
+// Real-Time WebSocket Top-3 Podium Updater on Landing Page
+(() => {
+  'use strict';
+  const podiumGrid = document.getElementById('chess-top3-grid');
+  if (!podiumGrid || typeof WebSocket === 'undefined') return;
+  const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+  const wsUrl = `${proto}//${window.location.host}/ws/opto-maze/`;
+  let socket = null;
+  let retryDelay = 1500;
+
+  function renderPodium(top3) {
+    if (!Array.isArray(top3) || top3.length === 0) return;
+    const rankLabels = ['رتبه اول', 'رتبه دوم', 'رتبه سوم'];
+    const cards = Array.from(podiumGrid.children);
+    for (let i = 0; i < 3; i++) {
+      const winner = top3[i];
+      const card = cards[i];
+      if (!winner || !card) continue;
+      const avatarBox = card.querySelector('.w-14.h-14');
+      if (avatarBox) {
+        avatarBox.replaceChildren();
+        if (winner.avatar_url) {
+          const img = document.createElement('img');
+          img.className = 'w-full h-full rounded-full object-cover';
+          img.src = winner.avatar_url;
+          img.alt = winner.name || '';
+          avatarBox.appendChild(img);
+        } else {
+          avatarBox.textContent = (winner.name || '—').slice(0, 1);
+        }
+      }
+      const rankRing = card.querySelector('.rank-ring');
+      if (rankRing) rankRing.textContent = String(winner.rank || i + 1);
+      const rankText = card.querySelector('.rank-text');
+      if (rankText && rankLabels[i]) rankText.textContent = rankLabels[i];
+      const nameEl = card.querySelector('h4');
+      if (nameEl) nameEl.textContent = winner.name || '—';
+      const detailEl = card.querySelector('h4 + div');
+      if (detailEl) {
+        detailEl.textContent = `${winner.total_score || 0} امتیاز • مرحله ${winner.max_level || 1} • خطا: ${winner.errors || 0}`;
+      }
+      card.classList.remove('animate-pulse');
+      void card.offsetWidth;
+      card.classList.add('animate-pulse');
+      setTimeout(() => card.classList.remove('animate-pulse'), 900);
+    }
+  }
+
+  function connect() {
+    try {
+      socket = new WebSocket(wsUrl);
+      socket.onmessage = ev => {
+        try {
+          const data = JSON.parse(ev.data);
+          if (data && data.type === 'leaderboard_update' && Array.isArray(data.top3)) {
+            renderPodium(data.top3);
+          }
+        } catch {}
+      };
+      socket.onclose = () => {
+        retryDelay = Math.min(retryDelay * 1.6, 15000);
+        setTimeout(connect, retryDelay);
+      };
+    } catch {}
+  }
+
+  connect();
+})();

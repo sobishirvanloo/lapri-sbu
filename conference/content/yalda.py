@@ -2,9 +2,14 @@
 import hashlib
 import json
 import math
+import time
 from io import BytesIO
 from pathlib import Path
 from types import SimpleNamespace
+from uuid import uuid4
+
+from asgiref.sync import async_to_sync
+from channels.layers import get_channel_layer
 
 from django import forms
 from django.contrib import messages
@@ -31,8 +36,9 @@ from content.views import (
     published_yalda_event,
     published_yalda_sections,
 )
+from content.opto_consumers import OPTO_MAZE_GROUP
 from content.yalda_copy import YALDA_COPY, resolve_copy
-from content.yalda_models import OptoMazeScore, YaldaEntry, YaldaField, YaldaSignup
+from content.yalda_models import OptoMazeAttempt, OptoMazeScore, YaldaEntry, YaldaField, YaldaSignup
 
 PHOTO_KEYS = ('golden', 'yalda')
 MAX_BYTES = 4 * 1024 * 1024
@@ -176,7 +182,7 @@ def _decorate(section, user, copy):
             leaders[rank] = SimpleNamespace(
                 rank=rank,
                 name=full_name,
-                detail=f'{rec.total_score} امتیاز · مرحله {rec.max_level}',
+                detail=f'{rec.total_score} امتیاز · مرحله {rec.max_level} · {rec.total_errors} خطا',
                 background='',
                 avatar_url=_leader_avatar_url(rec.user),
             )
@@ -411,12 +417,19 @@ def chess(request):
     if request.method == 'GET':
         ctx = _context(request, section)
         user_rec = None
+        attempt_counts = {}
         if request.user.is_authenticated and request.user.is_active:
             user_rec = OptoMazeScore.objects.filter(user=request.user).first()
+            attempt_counts = {
+                str(row['level']): row['c']
+                for row in OptoMazeAttempt.objects.filter(user=request.user, is_official=True)
+                .values('level').annotate(c=Count('id'))
+            }
         ctx['maze_progress'] = {
             'total_score': user_rec.total_score if user_rec else 0,
             'max_level': user_rec.max_level if user_rec else 0,
             'level_scores': user_rec.level_scores if user_rec else {},
+            'attempts': attempt_counts,
         }
         ctx['maze_leaderboard'] = _maze_leaderboard_data(request.user)
         return render(request, 'content/yalda_chess.html', ctx)
@@ -600,6 +613,7 @@ def _maze_leaderboard_data(user=None):
             'name': name,
             'total_score': rec.total_score,
             'max_level': rec.max_level,
+            'errors': rec.total_errors,
             'best_time_s': round(rec.best_time_ms / 1000.0, 1) if rec.best_time_ms else 0,
             'avatar_url': _leader_avatar_url(rec.user) if idx <= 3 else '',
         }
@@ -607,7 +621,60 @@ def _maze_leaderboard_data(user=None):
         if user and user.is_authenticated and rec.user_id == user.pk:
             my_rank = idx
             my_score = rec.total_score
-    return {'top3': board[:3], 'leaderboard': board, 'my_rank': my_rank, 'my_score': my_score}
+
+    per_level = {str(lvl): [] for lvl in range(1, 11)}
+    official_attempts = (
+        OptoMazeAttempt.objects.select_related('user')
+        .filter(is_official=True, score__gt=0)
+        .order_by('level', '-score', 'time_ms', 'pk')
+    )
+    seen_per_level = {lvl: set() for lvl in range(1, 11)}
+    for att in official_attempts:
+        lvl = att.level
+        if lvl not in seen_per_level or att.user_id in seen_per_level[lvl] or len(per_level[str(lvl)]) >= 20:
+            continue
+        seen_per_level[lvl].add(att.user_id)
+        rank = len(per_level[str(lvl)]) + 1
+        per_level[str(lvl)].append({
+            'rank': rank,
+            'name': att.user.get_full_name().strip() or att.user.username,
+            'score': att.score,
+            'time_s': round(att.time_ms / 1000.0, 1) if att.time_ms else 0,
+            'errors': att.laser_hits + att.detector_burns + att.overheats,
+        })
+
+    my_attempts = {}
+    if user and user.is_authenticated:
+        my_attempts = {
+            str(r['level']): r['c']
+            for r in OptoMazeAttempt.objects.filter(user=user, is_official=True)
+            .values('level').annotate(c=Count('id'))
+        }
+
+    return {
+        'top3': board[:3],
+        'leaderboard': board,
+        'per_level': per_level,
+        'my_rank': my_rank,
+        'my_score': my_score,
+        'my_attempts': my_attempts,
+    }
+
+
+def _broadcast_maze_leaderboard():
+    layer = get_channel_layer()
+    if layer is None:
+        return
+    data = _maze_leaderboard_data(None)
+    async_to_sync(layer.group_send)(
+        OPTO_MAZE_GROUP,
+        {
+            'type': 'leaderboard_update',
+            'top3': data['top3'],
+            'leaderboard': data['leaderboard'],
+            'per_level': data['per_level'],
+        },
+    )
 
 
 @require_GET
@@ -616,15 +683,55 @@ def chess_leaderboard(request):
     return JsonResponse(_maze_leaderboard_data(request.user))
 
 
-MAZE_LEVEL_INVENTORIES = {
-    1: 2, 2: 2, 3: 2, 4: 3, 5: 3,
-    6: 3, 7: 4, 8: 3, 9: 4, 10: 4,
+MAZE_LEVEL_SPECS = {
+    1:  {'mult': 1.0, 'inv': 0, 'par_time_s': 25, 'par_pulses': 24, 'min_time_ms': 1500},
+    2:  {'mult': 1.2, 'inv': 0, 'par_time_s': 32, 'par_pulses': 28, 'min_time_ms': 1800},
+    3:  {'mult': 1.4, 'inv': 0, 'par_time_s': 38, 'par_pulses': 34, 'min_time_ms': 2200},
+    4:  {'mult': 1.6, 'inv': 1, 'par_time_s': 36, 'par_pulses': 30, 'min_time_ms': 1800},
+    5:  {'mult': 1.9, 'inv': 1, 'par_time_s': 44, 'par_pulses': 34, 'min_time_ms': 2000},
+    6:  {'mult': 2.3, 'inv': 2, 'par_time_s': 55, 'par_pulses': 38, 'min_time_ms': 2400},
+    7:  {'mult': 2.7, 'inv': 4, 'par_time_s': 65, 'par_pulses': 42, 'min_time_ms': 2600},
+    8:  {'mult': 3.1, 'inv': 3, 'par_time_s': 75, 'par_pulses': 46, 'min_time_ms': 2800},
+    9:  {'mult': 3.5, 'inv': 3, 'par_time_s': 85, 'par_pulses': 50, 'min_time_ms': 3000},
+    10: {'mult': 4.2, 'inv': 8, 'par_time_s': 105, 'par_pulses': 60, 'min_time_ms': 3500},
 }
-MAZE_MAX_DEATHS = 3
+OPTO_RUN_SALT = 'opto-maze-run-v2'
+OPTO_OFFICIAL_ATTEMPTS = 2
 
 
-def _maze_max_time_s(level):
-    return 22 + level * 9
+@require_POST
+@login_required(login_url='student:login')
+def chess_start(request):
+    if not request.user.is_active:
+        raise PermissionDenied
+    section = _section('chess', chess=True)
+    _ensure_unlocked(published_yalda_event().first(), section)
+    try:
+        payload = json.loads(request.body.decode('utf-8') or '{}')
+        level = int(payload.get('level', 0))
+    except (UnicodeDecodeError, json.JSONDecodeError, TypeError, ValueError):
+        return JsonResponse({'ok': False, 'error': 'invalid_level'}, status=400)
+    if level not in MAZE_LEVEL_SPECS:
+        return JsonResponse({'ok': False, 'error': 'invalid_level'}, status=400)
+
+    official_used = OptoMazeAttempt.objects.filter(
+        user=request.user, level=level, is_official=True
+    ).count()
+    token_payload = {
+        'u': request.user.pk,
+        'l': level,
+        't0': time.time(),
+        'jti': uuid4().hex,
+    }
+    run_token = signing.dumps(token_payload, salt=OPTO_RUN_SALT)
+    return JsonResponse({
+        'ok': True,
+        'run_token': run_token,
+        'level': level,
+        'official_used': official_used,
+        'official_max': OPTO_OFFICIAL_ATTEMPTS,
+        'is_practice': official_used >= OPTO_OFFICIAL_ATTEMPTS,
+    })
 
 
 @require_POST
@@ -641,45 +748,61 @@ def chess_score(request):
 
     try:
         level = int(payload.get('level', 0))
-        time_ms = int(payload.get('time_ms', 0))
         pulses = int(payload.get('pulses', 0))
-        deaths = int(payload.get('deaths', 0))
+        laser_hits = int(payload.get('laser_hits', payload.get('deaths', 0)))
+        detector_burns = int(payload.get('detector_burns', 0))
+        overheats = int(payload.get('overheats', 0))
+        elements_used = int(payload.get('elements_used', MAZE_LEVEL_SPECS.get(level, {}).get('inv', 0)))
+        client_time_ms = int(payload.get('time_ms', 0))
     except (TypeError, ValueError):
         return JsonResponse({'ok': False, 'error': 'invalid_numbers'}, status=400)
 
-    if not (1 <= level <= 10) or pulses < 1 or pulses > 500 or deaths < 0:
+    if level not in MAZE_LEVEL_SPECS:
+        return JsonResponse({'ok': False, 'error': 'out_of_range'}, status=400)
+    spec = MAZE_LEVEL_SPECS[level]
+    if (
+        pulses < 1 or pulses > 5000
+        or laser_hits < 0 or laser_hits > 500
+        or detector_burns < 0 or detector_burns > 500
+        or overheats < 0 or overheats > 500
+        or elements_used < 0 or elements_used > spec['inv']
+    ):
         return JsonResponse({'ok': False, 'error': 'out_of_range'}, status=400)
 
-    max_time_s = _maze_max_time_s(level)
-    if time_ms < 800 or time_ms > max_time_s * 1000:
-        return JsonResponse({'ok': False, 'error': 'time_limit_exceeded'}, status=400)
-    if deaths >= MAZE_MAX_DEATHS:
-        return JsonResponse({'ok': False, 'error': 'max_deaths_exceeded'}, status=400)
+    raw_token = str(payload.get('run_token', '') or '').strip()
+    if not raw_token:
+        return JsonResponse({'ok': False, 'error': 'missing_run_token'}, status=400)
+    try:
+        token_data = signing.loads(raw_token, salt=OPTO_RUN_SALT, max_age=7200)
+    except signing.SignatureExpired:
+        return JsonResponse({'ok': False, 'error': 'expired_run_token'}, status=400)
+    except signing.BadSignature:
+        return JsonResponse({'ok': False, 'error': 'invalid_run_token'}, status=400)
 
-    inv_total = MAZE_LEVEL_INVENTORIES[level]
-    if 'elements_used' in payload:
-        try:
-            elements_used = int(payload.get('elements_used'))
-        except (TypeError, ValueError):
-            return JsonResponse({'ok': False, 'error': 'invalid_elements'}, status=400)
-        if not (0 <= elements_used <= inv_total):
-            return JsonResponse({'ok': False, 'error': 'invalid_elements'}, status=400)
-    else:
-        optical_saved = bool(payload.get('optical_saved', False))
-        elements_used = max(0, inv_total - 1) if optical_saved else inv_total
+    if (
+        not isinstance(token_data, dict)
+        or token_data.get('u') != request.user.pk
+        or token_data.get('l') != level
+        or not token_data.get('jti')
+    ):
+        return JsonResponse({'ok': False, 'error': 'token_mismatch'}, status=403)
 
-    difficulty = 1.0 + (level - 1) * (2.0 / 9.0)
-    base = round(1000 * difficulty)
+    server_elapsed_ms = int(max(0.0, (time.time() - float(token_data.get('t0', 0))) * 1000))
+    if server_elapsed_ms < spec['min_time_ms']:
+        return JsonResponse({'ok': False, 'error': 'too_fast'}, status=400)
+    # Authoritative duration prevents both fast-clock spoofing and artificial shrinkage
+    time_ms = max(server_elapsed_ms, client_time_ms if client_time_ms <= server_elapsed_ms + 3000 else server_elapsed_ms)
+
+    # Exact score formula (no timeout loss; inverse speed bonus + optical efficiency - penalties)
+    mult = spec['mult']
+    base = round(1000 * mult)
     elapsed_s = time_ms / 1000.0
-    speed_ratio = max(0.0, (max_time_s - elapsed_s) / max_time_s)
-    time_bonus = round((speed_ratio ** 1.35) * (1500 + level * 200))
-    par_pulses = 10 + level * 4
-    pulse_bonus = max(0, (par_pulses - pulses) * 14)
-    unused_elements = max(0, inv_total - elements_used)
-    optical_bonus = (unused_elements * 400) + (900 if elements_used == 0 else 0)
-    no_death_bonus = 350 if deaths == 0 else 0
-    death_penalty = deaths * 220
-    level_score = max(100, base + time_bonus + pulse_bonus + optical_bonus + no_death_bonus - death_penalty)
+    p_time = round((1200.0 * mult) / (1.0 + (elapsed_s / spec['par_time_s']) ** 1.6))
+    unused_elements = max(0, spec['inv'] - elements_used)
+    p_opt = max(0, (spec['par_pulses'] - pulses) * 8) + (unused_elements * round(220 * mult))
+    penalties = (laser_hits * 150) + (detector_burns * 200) + (overheats * 100)
+    level_score = max(0, base + p_time + p_opt - penalties)
+    run_jti = str(token_data['jti'])[:64]
 
     with transaction.atomic():
         get_object_or_404(User.objects.select_for_update(), pk=request.user.pk, is_active=True)
@@ -688,35 +811,71 @@ def chess_score(request):
             YaldaSection.objects.select_for_update(), pk=section.pk, key=section.key, is_published=True
         )
         _ensure_unlocked(yalda_block, locked_section)
+
+        if OptoMazeAttempt.objects.select_for_update().filter(run_jti=run_jti).exists():
+            return JsonResponse({'ok': False, 'error': 'replay_detected'}, status=400)
+
+        official_count = OptoMazeAttempt.objects.select_for_update().filter(
+            user=request.user, level=level, is_official=True
+        ).count()
+        total_count = OptoMazeAttempt.objects.filter(user=request.user, level=level).count()
+        is_official = official_count < OPTO_OFFICIAL_ATTEMPTS
+        attempt_number = (official_count + 1) if is_official else (total_count + 1)
+
+        OptoMazeAttempt.objects.create(
+            user=request.user,
+            level=level,
+            attempt_number=attempt_number,
+            is_official=is_official,
+            score=level_score,
+            time_ms=time_ms,
+            pulses=pulses,
+            laser_hits=laser_hits,
+            detector_burns=detector_burns,
+            overheats=overheats,
+            elements_used=elements_used,
+            run_jti=run_jti,
+        )
+
         record, _ = OptoMazeScore.objects.select_for_update().get_or_create(user=request.user)
-        scores = dict(record.level_scores or {})
-        prev = int(scores.get(str(level), 0))
-        if level_score > prev:
-            scores[str(level)] = level_score
-        record.level_scores = scores
-        record.total_score = sum(int(v) for v in scores.values())
-        record.max_level = max([int(k) for k in scores.keys()] or [0])
-        if record.best_time_ms == 0 or time_ms < record.best_time_ms:
-            record.best_time_ms = time_ms
-        record.save()
+        if is_official:
+            scores = dict(record.level_scores or {})
+            prev = int(scores.get(str(level), 0))
+            if level_score > prev:
+                scores[str(level)] = level_score
+            record.level_scores = scores
+            record.total_score = sum(int(v) for v in scores.values())
+            record.max_level = max([int(k) for k in scores.keys()] or [0])
+            if record.best_time_ms == 0 or time_ms < record.best_time_ms:
+                record.best_time_ms = time_ms
+            # Compute cumulative official errors across the user's official runs
+            official_user_attempts = OptoMazeAttempt.objects.filter(user=request.user, is_official=True)
+            record.total_errors = sum(
+                a.laser_hits + a.detector_burns + a.overheats for a in official_user_attempts
+            )
+            record.save()
+            transaction.on_commit(_broadcast_maze_leaderboard)
 
     return JsonResponse({
         'ok': True,
         'level_score': level_score,
-        'best_level_score': int(record.level_scores.get(str(level), level_score)),
-        'level_scores': record.level_scores,
+        'is_official': is_official,
+        'is_practice': not is_official,
+        'attempt_number': attempt_number,
+        'official_used': official_count + (1 if is_official else 0),
+        'official_max': OPTO_OFFICIAL_ATTEMPTS,
+        'best_level_score': int((record.level_scores or {}).get(str(level), 0)),
+        'level_scores': record.level_scores or {},
         'total_score': record.total_score,
         'max_level': record.max_level,
         'breakdown': {
             'base': base,
-            'time_bonus': time_bonus,
-            'pulse_bonus': pulse_bonus,
-            'optical_bonus': optical_bonus,
-            'no_death_bonus': no_death_bonus,
-            'death_penalty': death_penalty,
-            'elements_used': elements_used,
-            'unused_elements': unused_elements,
-            'max_time_s': max_time_s,
+            'time_bonus': p_time,
+            'opt_bonus': p_opt,
+            'laser_penalty': laser_hits * 150,
+            'burn_penalty': detector_burns * 200,
+            'overheat_penalty': overheats * 100,
+            'time_ms': time_ms,
         },
         **_maze_leaderboard_data(request.user),
     })
