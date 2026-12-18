@@ -1,0 +1,195 @@
+{% extends 'content/base_public.html' %}
+{% block title %}رده‌بندی ۵۰ نفر برتر | {% if yalda_event.title or copy.festival.page_title %}{{ yalda_event.title|default:copy.festival.page_title }} | {% endif %}{{ site_settings.short_title }}{% endblock %}
+{% block extra_head %}
+<link rel="stylesheet" href="/assets/css/yalda-utilities.css">
+<link rel="stylesheet" href="/assets/css/yalda.css?v=7">
+<link rel="stylesheet" href="/assets/css/opto_maze.css?v=14">
+{% endblock %}
+{% block content %}
+<div id="yalda" dir="rtl" class="bg-[#000814] min-h-screen py-12 sm:py-16">
+  <div class="opto-page-shell">
+
+    <div class="opto-topbar">
+      <div>
+        <div class="opto-topbar-badge">
+          <span>جدول رسمی رقابت کارشناسی ارشد · Top 50</span>
+        </div>
+        <h1>رده‌بندی ۵۰ نفر برتر هزارتوی اپتوژنتیک</h1>
+        <p>مشاهده امتیازات رسمی، زمان ثبت‌شده، مجموع خطاها و نشان‌های افتخار آزمایشگاهی (به‌روزرسانی زنده)</p>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <a href="{% url 'content:yalda_chess' %}" class="opto-back-btn" style="border-color:rgba(56,189,248,0.5);">
+          <span>ورود به بازی ←</span>
+        </a>
+        <a href="{% url 'content:yalda' %}#optical-chess-section" class="opto-back-btn">
+          <span>{{ copy.shared.back|default:"بازگشت" }}</span>
+        </a>
+      </div>
+    </div>
+
+    {% if standings_data.my_rank %}
+    <div class="opto-panel-card" style="padding:14px 20px;">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-3 text-xs sm:text-sm font-extrabold text-white">
+          <span class="px-3 py-1 rounded-full bg-[#38BDF8]/15 border border-[#38BDF8]/50 text-[#38BDF8]">رتبه فعلی شما: #{{ standings_data.my_rank }}</span>
+          <span class="text-[#10B981]">امتیاز کل: {{ standings_data.my_score }}</span>
+          <span class="text-slate-300">مرحله: {{ standings_data.my_max_level }} / 10</span>
+          <span class="text-rose-300">خطاها: {{ standings_data.my_errors }}</span>
+        </div>
+        {% if standings_data.my_badge_items %}
+        <div class="opto-badge-row">
+          {% for b in standings_data.my_badge_items %}
+          <span class="opto-lab-badge opto-badge-{{ b.slug }}" title="{{ b.title }}">{{ b.label }}</span>
+          {% endfor %}
+        </div>
+        {% endif %}
+      </div>
+    </div>
+    {% endif %}
+
+    <!-- سکوی زنده ۳ نفر اول -->
+    <div class="opto-panel-card">
+      <div class="opto-panel-head">
+        <h3>🏆 سکوی افتخار ۳ نفر اول</h3>
+        <span class="opto-live-tag">به‌روزرسانی لحظه‌ای WebSocket</span>
+      </div>
+      <div id="standings-top3-grid" class="opto-podium-grid">
+        {% for row in standings_data.top3 %}
+        <div class="opto-podium-item">
+          <div class="opto-podium-top">
+            <div class="opto-podium-avatar">
+              {% if row.avatar_url %}<img src="{{ row.avatar_url }}" alt="{{ row.name }}">{% else %}<span>{{ row.name|first|default:"—" }}</span>{% endif %}
+            </div>
+            <span class="opto-podium-medal rank-{{ row.rank }}">{{ row.rank }}</span>
+          </div>
+          <div class="opto-podium-name">{{ row.name }}</div>
+          <div class="opto-podium-score">{{ row.total_score }} امتیاز · مرحله {{ row.max_level }} · خطا: {{ row.errors }}</div>
+          {% if row.badge_items %}
+          <div class="opto-badge-row justify-center mt-2">
+            {% for b in row.badge_items %}
+            <span class="opto-lab-badge opto-badge-{{ b.slug }}" title="{{ b.title }}">{{ b.label }}</span>
+            {% endfor %}
+          </div>
+          {% endif %}
+        </div>
+        {% empty %}
+        <p class="text-xs text-slate-300" style="grid-column:1/-1;text-align:center;">هنوز رکوردی ثبت نشده است؛ اولین نفر باشید!</p>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- جدول کامل ۵۰ نفر برتر (کلی و تفکیک هر مرحله ۱ تا ۱۰) -->
+    <div class="opto-panel-card">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <h3 class="text-base sm:text-lg font-extrabold text-[#FFD60A] m-0">
+          {% if active_level == 'all' %}جدول رده‌بندی ۵۰ نفر برتر (امتیاز کل){% else %}۵۰ نفر برتر مرحله {{ active_level }}{% endif %}
+        </h3>
+        <div class="opto-board-tabs">
+          <a href="{% url 'content:yalda_chess_standings' %}" class="opto-board-tab{% if active_level == 'all' %} active{% endif %}" style="text-decoration:none;">جدول کل (۵۰)</a>
+          {% for lvl in level_range %}
+          <a href="?level={{ lvl }}" class="opto-board-tab{% if active_level == lvl %} active{% endif %}" style="text-decoration:none;">م {{ lvl }}</a>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="opto-board-scroll">
+        <table class="opto-board-table">
+          <thead>
+            <tr>
+              <th>رتبه</th>
+              <th>بازیکن</th>
+              <th>{% if active_level == 'all' %}مرحله{% else %}زمان (ثانیه){% endif %}</th>
+              <th>خطاها</th>
+              <th>نشان‌های افتخار</th>
+              <th>امتیاز</th>
+            </tr>
+          </thead>
+          <tbody id="standings-board-body">
+            {% for row in standings_rows %}
+            <tr>
+              <td style="color:#FFD60A;font-weight:900;">#{{ row.rank }}</td>
+              <td>
+                <div class="flex items-center gap-2.5">
+                  <div class="w-8 h-8 rounded-full bg-[#003566] border border-[#38BDF8]/50 flex items-center justify-center text-white text-xs font-extrabold overflow-hidden shrink-0">
+                    {% if row.avatar_url %}<img src="{{ row.avatar_url }}" alt="{{ row.name }}" class="w-full h-full object-cover">{% else %}{{ row.name|first|default:"—" }}{% endif %}
+                  </div>
+                  <span class="text-white font-bold">{{ row.name }}</span>
+                </div>
+              </td>
+              <td style="color:#38BDF8;font-weight:700;">
+                {% if active_level == 'all' %}{{ row.max_level }} / 10{% else %}{{ row.time_s }}s{% endif %}
+              </td>
+              <td style="color:#FCA5A5;font-weight:700;">{{ row.errors|default:0 }}</td>
+              <td>
+                <div class="opto-badge-row">
+                  {% for b in row.badge_items %}
+                  <span class="opto-lab-badge opto-badge-{{ b.slug }}" title="{{ b.title }}">{{ b.label }}</span>
+                  {% empty %}
+                  <span class="text-slate-500 text-[10px]">—</span>
+                  {% endfor %}
+                </div>
+              </td>
+              <td style="color:#10B981;font-weight:900;">
+                {% if active_level == 'all' %}{{ row.total_score }}{% else %}{{ row.score }}{% endif %}
+              </td>
+            </tr>
+            {% empty %}
+            <tr>
+              <td colspan="6" style="text-align:center;color:#94a3b8;padding:24px;">رکوردی در این بخش ثبت نشده است.</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+{% if active_level == 'all' %}
+<script>
+(() => {
+  const top3El = document.getElementById('standings-top3-grid');
+  const bodyEl = document.getElementById('standings-board-body');
+  if (!top3El || !bodyEl || typeof WebSocket === 'undefined') return;
+  const esc = s => { const d = document.createElement('div'); d.textContent = String(s ?? ''); return d.innerHTML; };
+  const badgeHtml = items => (items || []).map(b =>
+    `<span class="opto-lab-badge opto-badge-${esc(b.slug)}" title="${esc(b.title)}">${esc(b.label)}</span>`
+  ).join('');
+  const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  const sock = new WebSocket(`${proto}//${location.host}/ws/opto-maze/`);
+  sock.onmessage = ev => {
+    try {
+      const msg = JSON.parse(ev.data);
+      if (msg.type !== 'leaderboard_update') return;
+      if (Array.isArray(msg.top3)) {
+        top3El.innerHTML = msg.top3.map((row, idx) => `
+          <div class="opto-podium-item is-updated">
+            <div class="opto-podium-top">
+              <div class="opto-podium-avatar">${row.avatar_url ? `<img src="${esc(row.avatar_url)}" alt="${esc(row.name)}">` : `<span>${esc((row.name || '—').charAt(0))}</span>`}</div>
+              <span class="opto-podium-medal rank-${idx+1}">${idx+1}</span>
+            </div>
+            <div class="opto-podium-name">${esc(row.name)}</div>
+            <div class="opto-podium-score">${row.total_score} امتیاز · مرحله ${row.max_level} · خطا: ${row.errors || 0}</div>
+            ${row.badge_items && row.badge_items.length ? `<div class="opto-badge-row justify-center mt-2">${badgeHtml(row.badge_items)}</div>` : ''}
+          </div>
+        `).join('');
+      }
+      if (Array.isArray(msg.leaderboard)) {
+        bodyEl.innerHTML = msg.leaderboard.slice(0, 50).map(row => `
+          <tr>
+            <td style="color:#FFD60A;font-weight:900;">#${row.rank}</td>
+            <td><div class="flex items-center gap-2.5"><div class="w-8 h-8 rounded-full bg-[#003566] border border-[#38BDF8]/50 flex items-center justify-center text-white text-xs font-extrabold overflow-hidden shrink-0">${row.avatar_url ? `<img src="${esc(row.avatar_url)}" class="w-full h-full object-cover">` : esc((row.name || '—').charAt(0))}</div><span class="text-white font-bold">${esc(row.name)}</span></div></td>
+            <td style="color:#38BDF8;font-weight:700;">${row.max_level} / 10</td>
+            <td style="color:#FCA5A5;font-weight:700;">${row.errors || 0}</td>
+            <td><div class="opto-badge-row">${badgeHtml(row.badge_items) || '<span class="text-slate-500 text-[10px]">—</span>'}</div></td>
+            <td style="color:#10B981;font-weight:900;">${row.total_score}</td>
+          </tr>
+        `).join('');
+      }
+    } catch {}
+  };
+})();
+</script>
+{% endif %}
+{% endblock %}

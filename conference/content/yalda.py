@@ -2,6 +2,7 @@
 import hashlib
 import json
 import math
+import secrets
 import time
 from io import BytesIO
 from pathlib import Path
@@ -185,9 +186,12 @@ def _decorate(section, user, copy):
                 detail=f'{rec.total_score} امتیاز · مرحله {rec.max_level} · {rec.total_errors} خطا',
                 background='',
                 avatar_url=_leader_avatar_url(rec.user),
+                badge_items=_serialize_badges(rec.badges),
             )
-    section.leaders = [leaders.get(i) or SimpleNamespace(rank=i, name='', detail='', background='', avatar_url='')
-                       for i in range(1, 4)]
+    section.leaders = [
+        leaders.get(i) or SimpleNamespace(rank=i, name='', detail='', background='', avatar_url='', badge_items=[])
+        for i in range(1, 4)
+    ]
     return section
 
 
@@ -418,8 +422,10 @@ def chess(request):
         ctx = _context(request, section)
         user_rec = None
         attempt_counts = {}
+        my_badges = []
         if request.user.is_authenticated and request.user.is_active:
             user_rec = OptoMazeScore.objects.filter(user=request.user).first()
+            my_badges = list(user_rec.badges or []) if user_rec else []
             attempt_counts = {
                 str(row['level']): row['c']
                 for row in OptoMazeAttempt.objects.filter(user=request.user, is_official=True)
@@ -428,10 +434,17 @@ def chess(request):
         ctx['maze_progress'] = {
             'total_score': user_rec.total_score if user_rec else 0,
             'max_level': user_rec.max_level if user_rec else 0,
+            'total_errors': user_rec.total_errors if user_rec else 0,
             'level_scores': user_rec.level_scores if user_rec else {},
             'attempts': attempt_counts,
+            'badges': my_badges,
+            'badge_items': _serialize_badges(my_badges),
+            'player_name': (
+                (request.user.get_full_name().strip() or request.user.username)
+                if request.user.is_authenticated and request.user.is_active else ''
+            ),
         }
-        ctx['maze_leaderboard'] = _maze_leaderboard_data(request.user)
+        ctx['maze_leaderboard'] = _maze_leaderboard_data(request.user, limit=50)
         return render(request, 'content/yalda_chess.html', ctx)
     return _signup(request, section)
 
@@ -601,13 +614,130 @@ def leader_avatar(request, token):
     return response
 
 
-def _maze_leaderboard_data(user=None):
-    rows = list(OptoMazeScore.objects.select_related('user').filter(total_score__gt=0)[:100])
+LAB_BADGE_ORDER = ('flawless', 'sniper', 'risk_taker')
+LAB_BADGE_META = {
+    'flawless': {'slug': 'flawless', 'label': '✨ بدون خطا', 'title': 'عبور با صفر خطا (لیزر، دتکتور و فیبر) · +۱۵٪ امتیاز'},
+    'sniper': {'slug': 'sniper', 'label': '🎯 تک‌تیرانداز فوتونی', 'title': 'قفل دتکتور در اولین برخورد بدون آلارم ۰.۵ ثانیه · +۱۰٪ امتیاز'},
+    'risk_taker': {'slug': 'risk_taker', 'label': '⚡ ریسک‌پذیر', 'title': 'عبور از مسیر کوتاه و مرگبار در مراحل ۶ تا ۱۰'},
+}
+
+MAZE_LEVEL_VARIANTS = {
+    5: [
+        {'power': 45, 'target': 45, 'tol': 4},
+        {'power': 50, 'target': 50, 'tol': 5},
+        {'power': 60, 'target': 60, 'tol': 5},
+    ],
+    6: [
+        {'power': 55, 'target': 55, 'tol': 5},
+        {'power': 60, 'target': 60, 'tol': 6},
+        {'power': 75, 'target': 75, 'tol': 6},
+    ],
+    7: [
+        {'power': 100, 'target': 16, 'tol': 2.0},
+        {'power': 120, 'target': 19, 'tol': 2.0},
+        {'power': 200, 'target': 10, 'tol': 1.8},
+        {'power': 250, 'target': 8,  'tol': 1.5},
+        {'power': 500, 'target': 8,  'tol': 1.5},
+    ],
+    8: [
+        {'power': 80,  'pol': 0,  'd2_target': 40, 'd2_tol': 3, 'd1_target': 30, 'd1_tol': 2},
+        {'power': 80,  'pol': 0,  'd2_target': 40, 'd2_tol': 3, 'd1_target': 20, 'd1_tol': 2},
+        {'power': 100, 'pol': 15, 'd2_target': 50, 'd2_tol': 3, 'd1_target': 25, 'd1_tol': 2},
+        {'power': 120, 'pol': 30, 'd2_target': 60, 'd2_tol': 4, 'd1_target': 15, 'd1_tol': 2},
+    ],
+    9: [
+        {'p_red': 60, 'p_green': 60, 'target': 60, 'tol': 6},
+        {'p_red': 75, 'p_green': 75, 'target': 75, 'tol': 6},
+        {'p_red': 90, 'p_green': 90, 'target': 90, 'tol': 7},
+    ],
+    10: [
+        {'p_red': 80,  'pol': 0,  'd_red_target': 30, 'd_red_tol': 2, 'p_green': 100, 'd_green_target': 16, 'd_green_tol': 2},
+        {'p_red': 80,  'pol': 0,  'd_red_target': 20, 'd_red_tol': 2, 'p_green': 100, 'd_green_target': 32, 'd_green_tol': 3},
+        {'p_red': 100, 'pol': 15, 'd_red_target': 25, 'd_red_tol': 2, 'p_green': 120, 'd_green_target': 19, 'd_green_tol': 2},
+        {'p_red': 120, 'pol': 30, 'd_red_target': 15, 'd_red_tol': 2, 'p_green': 60,  'd_green_target': 30, 'd_green_tol': 3},
+    ],
+}
+
+ALLOWED_REPLAY_OPTICS = frozenset({
+    'mirror', 'prism', 'nd_03', 'nd_05', 'nd_10', 'polarizer', 'splitter', 'dichroic', 'lens',
+})
+
+
+def _serialize_badges(slugs):
+    seen = {str(s) for s in (slugs or [])}
+    return [dict(LAB_BADGE_META[k]) for k in LAB_BADGE_ORDER if k in seen]
+
+
+def _pick_level_variant(level):
+    choices = MAZE_LEVEL_VARIANTS.get(level)
+    if not choices:
+        return 0, {}
+    idx = secrets.randbelow(len(choices))
+    return idx, dict(choices[idx])
+
+
+def _sanitize_replay(raw):
+    if not isinstance(raw, dict):
+        return {}
+    raw_frames = raw.get('frames')
+    if not isinstance(raw_frames, list) or not raw_frames:
+        return {}
+    frames = []
+    for item in raw_frames[:650]:
+        if not isinstance(item, dict):
+            continue
+        try:
+            t_val = round(max(0.0, min(3600.0, float(item.get('t', 0)))), 2)
+            x_val = round(max(0.0, min(16.0, float(item.get('x', 1.5)))), 2)
+            y_val = round(max(0.0, min(10.0, float(item.get('y', 1.5)))), 2)
+            a_val = round(max(-6.3, min(6.3, float(item.get('a', 0.0)))), 2)
+        except (TypeError, ValueError):
+            continue
+        frames.append({'t': t_val, 'x': x_val, 'y': y_val, 'a': a_val})
+    if not frames:
+        return {}
+
+    optics = []
+    raw_optics = raw.get('optics')
+    if isinstance(raw_optics, list):
+        for ev in raw_optics[:120]:
+            if not isinstance(ev, dict) or not isinstance(ev.get('placed'), list):
+                continue
+            try:
+                t_val = round(max(0.0, min(3600.0, float(ev.get('t', 0)))), 2)
+            except (TypeError, ValueError):
+                continue
+            placed_clean = []
+            for p in ev['placed'][:10]:
+                if not isinstance(p, dict):
+                    continue
+                kind = str(p.get('kind', ''))
+                if kind not in ALLOWED_REPLAY_OPTICS:
+                    continue
+                try:
+                    cx = int(p.get('cx', 0))
+                    cy = int(p.get('cy', 0))
+                    ang = int(p.get('angle', 0)) % 180
+                except (TypeError, ValueError):
+                    continue
+                if 0 <= cx < 16 and 0 <= cy < 10:
+                    placed_clean.append({'cx': cx, 'cy': cy, 'kind': kind, 'angle': ang})
+            optics.append({'t': t_val, 'placed': placed_clean})
+    return {'frames': frames, 'optics': optics}
+
+
+def _maze_leaderboard_data(user=None, limit=50, per_level_limit=20):
+    rows = list(OptoMazeScore.objects.select_related('user').filter(total_score__gt=0)[:limit])
     board = []
     my_rank = None
     my_score = 0
+    my_badges = []
+    my_max_level = 0
+    my_errors = 0
+    my_level_scores = {}
     for idx, rec in enumerate(rows, 1):
         name = rec.user.get_full_name().strip() or rec.user.username
+        b_list = list(rec.badges or [])
         item = {
             'rank': idx,
             'name': name,
@@ -615,14 +745,32 @@ def _maze_leaderboard_data(user=None):
             'max_level': rec.max_level,
             'errors': rec.total_errors,
             'best_time_s': round(rec.best_time_ms / 1000.0, 1) if rec.best_time_ms else 0,
+            'badges': b_list,
+            'badge_items': _serialize_badges(b_list),
             'avatar_url': _leader_avatar_url(rec.user) if idx <= 3 else '',
         }
         board.append(item)
         if user and user.is_authenticated and rec.user_id == user.pk:
             my_rank = idx
             my_score = rec.total_score
+            my_badges = b_list
+            my_max_level = rec.max_level
+            my_errors = rec.total_errors
+            my_level_scores = dict(rec.level_scores or {})
+
+    if user and user.is_authenticated and my_rank is None:
+        my_rec = OptoMazeScore.objects.filter(user=user, total_score__gt=0).first()
+        if my_rec:
+            better = OptoMazeScore.objects.filter(total_score__gt=my_rec.total_score).count()
+            my_rank = better + 1
+            my_score = my_rec.total_score
+            my_badges = list(my_rec.badges or [])
+            my_max_level = my_rec.max_level
+            my_errors = my_rec.total_errors
+            my_level_scores = dict(my_rec.level_scores or {})
 
     per_level = {str(lvl): [] for lvl in range(1, 11)}
+    replay_available = {str(lvl): False for lvl in range(1, 11)}
     official_attempts = (
         OptoMazeAttempt.objects.select_related('user')
         .filter(is_official=True, score__gt=0)
@@ -631,16 +779,23 @@ def _maze_leaderboard_data(user=None):
     seen_per_level = {lvl: set() for lvl in range(1, 11)}
     for att in official_attempts:
         lvl = att.level
-        if lvl not in seen_per_level or att.user_id in seen_per_level[lvl] or len(per_level[str(lvl)]) >= 20:
+        if lvl not in seen_per_level:
+            continue
+        if isinstance(att.replay_data, dict) and att.replay_data.get('frames'):
+            replay_available[str(lvl)] = True
+        if att.user_id in seen_per_level[lvl] or len(per_level[str(lvl)]) >= per_level_limit:
             continue
         seen_per_level[lvl].add(att.user_id)
         rank = len(per_level[str(lvl)]) + 1
+        a_badges = list(att.badges or [])
         per_level[str(lvl)].append({
             'rank': rank,
             'name': att.user.get_full_name().strip() or att.user.username,
             'score': att.score,
             'time_s': round(att.time_ms / 1000.0, 1) if att.time_ms else 0,
             'errors': att.laser_hits + att.detector_burns + att.overheats,
+            'badges': a_badges,
+            'badge_items': _serialize_badges(a_badges),
         })
 
     my_attempts = {}
@@ -655,8 +810,14 @@ def _maze_leaderboard_data(user=None):
         'top3': board[:3],
         'leaderboard': board,
         'per_level': per_level,
+        'replay_available': replay_available,
         'my_rank': my_rank,
         'my_score': my_score,
+        'my_badges': my_badges,
+        'my_badge_items': _serialize_badges(my_badges),
+        'my_max_level': my_max_level,
+        'my_errors': my_errors,
+        'my_level_scores': my_level_scores,
         'my_attempts': my_attempts,
     }
 
@@ -665,7 +826,7 @@ def _broadcast_maze_leaderboard():
     layer = get_channel_layer()
     if layer is None:
         return
-    data = _maze_leaderboard_data(None)
+    data = _maze_leaderboard_data(None, limit=50, per_level_limit=20)
     async_to_sync(layer.group_send)(
         OPTO_MAZE_GROUP,
         {
@@ -673,6 +834,7 @@ def _broadcast_maze_leaderboard():
             'top3': data['top3'],
             'leaderboard': data['leaderboard'],
             'per_level': data['per_level'],
+            'replay_available': data['replay_available'],
         },
     )
 
@@ -680,7 +842,22 @@ def _broadcast_maze_leaderboard():
 @require_GET
 def chess_leaderboard(request):
     _section('chess', chess=True)
-    return JsonResponse(_maze_leaderboard_data(request.user))
+    return JsonResponse(_maze_leaderboard_data(request.user, limit=50))
+
+
+@require_GET
+def chess_standings(request):
+    section = _section('chess', chess=True)
+    ctx = _context(request, section)
+    raw_lvl = request.GET.get('level', 'all')
+    active_level = int(raw_lvl) if raw_lvl.isdigit() and 1 <= int(raw_lvl) <= 10 else 'all'
+    board_data = _maze_leaderboard_data(request.user, limit=50, per_level_limit=50)
+    rows = board_data['leaderboard'] if active_level == 'all' else board_data['per_level'].get(str(active_level), [])
+    ctx['standings_data'] = board_data
+    ctx['standings_rows'] = rows
+    ctx['active_level'] = active_level
+    ctx['level_range'] = range(1, 11)
+    return render(request, 'content/yalda_standings.html', ctx)
 
 
 MAZE_LEVEL_SPECS = {
@@ -717,20 +894,72 @@ def chess_start(request):
     official_used = OptoMazeAttempt.objects.filter(
         user=request.user, level=level, is_official=True
     ).count()
+    variant_index, variant_data = _pick_level_variant(level)
     token_payload = {
         'u': request.user.pk,
         'l': level,
         't0': time.time(),
         'jti': uuid4().hex,
+        'vi': variant_index,
+        'vp': variant_data,
     }
     run_token = signing.dumps(token_payload, salt=OPTO_RUN_SALT)
     return JsonResponse({
         'ok': True,
         'run_token': run_token,
         'level': level,
+        'variant_index': variant_index,
+        'variant': variant_data,
         'official_used': official_used,
         'official_max': OPTO_OFFICIAL_ATTEMPTS,
         'is_practice': official_used >= OPTO_OFFICIAL_ATTEMPTS,
+    })
+
+
+@require_GET
+@login_required(login_url='student:login')
+def chess_replay(request, level):
+    if not request.user.is_active:
+        raise PermissionDenied
+    section = _section('chess', chess=True)
+    _ensure_unlocked(published_yalda_event().first(), section)
+    if level not in MAZE_LEVEL_SPECS:
+        return JsonResponse({'ok': False, 'error': 'invalid_level'}, status=400)
+
+    official_used = OptoMazeAttempt.objects.filter(
+        user=request.user, level=level, is_official=True
+    ).count()
+    if official_used < OPTO_OFFICIAL_ATTEMPTS and not request.user.is_staff:
+        return JsonResponse({
+            'ok': False,
+            'error': 'complete_two_attempts_first',
+            'official_used': official_used,
+            'official_max': OPTO_OFFICIAL_ATTEMPTS,
+        }, status=403)
+
+    champ = None
+    for cand in (
+        OptoMazeAttempt.objects.select_related('user')
+        .filter(level=level, is_official=True, score__gt=0)
+        .order_by('-score', 'time_ms', 'pk')
+    ):
+        if isinstance(cand.replay_data, dict) and cand.replay_data.get('frames'):
+            champ = cand
+            break
+    if not champ:
+        return JsonResponse({'ok': False, 'error': 'replay_not_available'}, status=404)
+
+    return JsonResponse({
+        'ok': True,
+        'level': level,
+        'champion_name': champ.user.get_full_name().strip() or champ.user.username,
+        'score': champ.score,
+        'time_s': round(champ.time_ms / 1000.0, 1),
+        'badges': list(champ.badges or []),
+        'badge_items': _serialize_badges(champ.badges),
+        'variant_index': champ.variant_index,
+        'variant': dict(champ.variant_payload or {}),
+        'replay_data': champ.replay_data,
     })
 
 
@@ -793,7 +1022,7 @@ def chess_score(request):
     # Authoritative duration prevents both fast-clock spoofing and artificial shrinkage
     time_ms = max(server_elapsed_ms, client_time_ms if client_time_ms <= server_elapsed_ms + 3000 else server_elapsed_ms)
 
-    # Exact score formula (no timeout loss; inverse speed bonus + optical efficiency - penalties)
+    # Exact score formula (no timeout loss; inverse speed bonus + optical efficiency - penalties + lab badges multiplier)
     mult = spec['mult']
     base = round(1000 * mult)
     elapsed_s = time_ms / 1000.0
@@ -801,8 +1030,23 @@ def chess_score(request):
     unused_elements = max(0, spec['inv'] - elements_used)
     p_opt = max(0, (spec['par_pulses'] - pulses) * 8) + (unused_elements * round(220 * mult))
     penalties = (laser_hits * 150) + (detector_burns * 200) + (overheats * 100)
-    level_score = max(0, base + p_time + p_opt - penalties)
+    raw_subtotal = max(0, base + p_time + p_opt - penalties)
+
+    badges = []
+    if laser_hits == 0 and detector_burns == 0 and overheats == 0:
+        badges.append('flawless')
+    if level >= 5 and detector_burns == 0 and bool(payload.get('first_shot_sniper')):
+        badges.append('sniper')
+    if level >= 6 and bool(payload.get('took_risk_path')):
+        badges.append('risk_taker')
+
+    flawless_bonus = round(raw_subtotal * 0.15) if 'flawless' in badges else 0
+    sniper_bonus = round(raw_subtotal * 0.10) if 'sniper' in badges else 0
+    level_score = max(0, raw_subtotal + flawless_bonus + sniper_bonus)
     run_jti = str(token_data['jti'])[:64]
+    variant_index = int(token_data.get('vi', 0) or 0)
+    variant_payload = token_data.get('vp') if isinstance(token_data.get('vp'), dict) else {}
+    replay_clean = _sanitize_replay(payload.get('replay_data'))
 
     with transaction.atomic():
         get_object_or_404(User.objects.select_for_update(), pk=request.user.pk, is_active=True)
@@ -834,6 +1078,10 @@ def chess_score(request):
             detector_burns=detector_burns,
             overheats=overheats,
             elements_used=elements_used,
+            variant_index=variant_index,
+            variant_payload=variant_payload,
+            badges=badges,
+            replay_data=replay_clean,
             run_jti=run_jti,
         )
 
@@ -848,11 +1096,17 @@ def chess_score(request):
             record.max_level = max([int(k) for k in scores.keys()] or [0])
             if record.best_time_ms == 0 or time_ms < record.best_time_ms:
                 record.best_time_ms = time_ms
-            # Compute cumulative official errors across the user's official runs
-            official_user_attempts = OptoMazeAttempt.objects.filter(user=request.user, is_official=True)
+            official_user_attempts = list(
+                OptoMazeAttempt.objects.filter(user=request.user, is_official=True)
+            )
             record.total_errors = sum(
                 a.laser_hits + a.detector_burns + a.overheats for a in official_user_attempts
             )
+            earned_set = set()
+            for a in official_user_attempts:
+                for b in (a.badges or []):
+                    earned_set.add(b)
+            record.badges = [b for b in LAB_BADGE_ORDER if b in earned_set]
             record.save()
             transaction.on_commit(_broadcast_maze_leaderboard)
 
@@ -868,6 +1122,10 @@ def chess_score(request):
         'level_scores': record.level_scores or {},
         'total_score': record.total_score,
         'max_level': record.max_level,
+        'total_errors': record.total_errors,
+        'badges': badges,
+        'badge_items': _serialize_badges(badges),
+        'variant_index': variant_index,
         'breakdown': {
             'base': base,
             'time_bonus': p_time,
@@ -875,7 +1133,10 @@ def chess_score(request):
             'laser_penalty': laser_hits * 150,
             'burn_penalty': detector_burns * 200,
             'overheat_penalty': overheats * 100,
+            'raw_subtotal': raw_subtotal,
+            'flawless_bonus': flawless_bonus,
+            'sniper_bonus': sniper_bonus,
             'time_ms': time_ms,
         },
-        **_maze_leaderboard_data(request.user),
+        **_maze_leaderboard_data(request.user, limit=50),
     })

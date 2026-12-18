@@ -18,6 +18,13 @@
     {% endif %}
     {% if winner.name or section.words.pending %}<h4 class="text-xs sm:text-sm font-extrabold text-white truncate">{{ winner.name|default:section.words.pending }}</h4>{% endif %}
     {% if winner.detail %}<div class="text-[10px] text-slate-300 truncate mt-0.5">{{ winner.detail }}</div>{% endif %}
+    {% if winner.badge_items %}
+    <div class="opto-badge-row mt-1.5">
+      {% for b in winner.badge_items %}
+      <span class="opto-lab-badge opto-badge-{{ b.slug }}" title="{{ b.title }}">{{ b.label }}</span>
+      {% endfor %}
+    </div>
+    {% endif %}
   </div>
 </div>
 {% endfor %}

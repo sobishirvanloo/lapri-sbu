@@ -2,8 +2,8 @@
 {% block title %}{% if yalda_event.title or copy.festival.page_title %}{{ yalda_event.title|default:copy.festival.page_title }} | {% endif %}{{ site_settings.short_title }}{% endblock %}
 {% block extra_head %}
 <link rel="stylesheet" href="/assets/css/yalda-utilities.css">
-<link rel="stylesheet" href="/assets/css/yalda.css?v=5">
-<script defer src="/assets/js/yalda.js?v=5"></script>
+<link rel="stylesheet" href="/assets/css/yalda.css?v=7">
+<script defer src="/assets/js/yalda.js?v=7"></script>
 {% endblock %}
 {% block content %}
 <div id="yalda" dir="rtl">
@@ -156,6 +156,12 @@
           </div>
           {% endif %}
           <div id="chess-top3-grid" class="grid grid-cols-1 md:grid-cols-3 gap-5">{% include 'content/yalda_leaders.html' %}</div>
+          <div class="mt-5 flex justify-end">
+            <a href="{% url 'content:yalda_chess_standings' %}" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#000814] hover:bg-[#003566] border border-[#38BDF8]/40 text-xs font-extrabold text-[#38BDF8] transition">
+              <span>مشاهده لیست کامل ۵۰ نفر برتر و نشان‌های افتخار</span>
+              <span>←</span>
+            </a>
+          </div>
         </div>
 
       </div>

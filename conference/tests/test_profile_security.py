@@ -533,3 +533,91 @@ class HeaderProfileAvatarSecurityTests(TestCase):
         self.assertNotContains(other_resp, "انار نوری")
         self.assertNotContains(other_resp, "09121112233")
         self.assertContains(other_resp, "نور دوم")
+
+    def test_golden_features_variants_badges_replay_and_top50_standings(self):
+        # 1. Seed 50 players to verify dedicated /standings/ displays all 50 cleanly without leaking rank-4+ avatars
+        for i in range(1, 52):
+            u = make_user(f"top50_u{i}", User.Roles.STUDENT, first_name="کاربر", last_name=f"شماره{i}")
+            OptoMazeScore.objects.create(
+                user=u,
+                total_score=6000 - i * 10,
+                max_level=9,
+                total_errors=i % 3,
+                badges=["flawless", "sniper"] if i <= 3 else ["risk_taker"],
+            )
+
+        standings_all = self.client.get("/quantum-yalda/opto-mouse-maze/standings/")
+        self.assertEqual(standings_all.status_code, 200)
+        html = standings_all.content.decode("utf-8")
+        self.assertContains(standings_all, "شماره50")
+        self.assertNotContains(standings_all, "شماره51")
+        self.assertContains(standings_all, "✨ بدون خطا")
+        self.assertContains(standings_all, "🎯 تک‌تیرانداز فوتونی")
+
+        # 2. Smart per-attempt randomization + badges multiplier + replay 2-attempt lock
+        champ = make_user("replay_champ", User.Roles.STUDENT, first_name="کاوه", last_name="احمدی")
+        challenger = make_user("replay_challenger", User.Roles.STUDENT, first_name="نگین", last_name="راد")
+
+        self.client.force_login(champ)
+        with patch("content.yalda.time.time", return_value=1000.0):
+            s1 = self.client.post("/quantum-yalda/opto-mouse-maze/start/", data='{"level":7}', content_type="application/json")
+            self.assertEqual(s1.status_code, 200)
+            s1_json = s1.json()
+            self.assertIn("variant", s1_json)
+            self.assertIn("power", s1_json["variant"])
+            tok_c = s1_json["run_token"]
+
+        sample_replay = {
+            "frames": [{"t": 0.0, "x": 1.5, "y": 1.5, "a": 0.0}, {"t": 12.0, "x": 14.5, "y": 8.5, "a": 0.0}],
+            "optics": [{"t": 1.5, "placed": [{"cx": 4, "cy": 3, "kind": "nd_03", "angle": 0}, {"cx": 9, "cy": 3, "kind": "mirror", "angle": 135}]}],
+        }
+        with patch("content.yalda.time.time", return_value=1012.0):
+            r_win = self.client.post(
+                "/quantum-yalda/opto-mouse-maze/score/",
+                data=json.dumps({
+                    "level": 7,
+                    "run_token": tok_c,
+                    "time_ms": 12000,
+                    "pulses": 16,
+                    "laser_hits": 0,
+                    "detector_burns": 0,
+                    "overheats": 0,
+                    "elements_used": 2,
+                    "first_shot_sniper": True,
+                    "took_risk_path": True,
+                    "replay_data": sample_replay,
+                }),
+                content_type="application/json",
+            )
+        self.assertEqual(r_win.status_code, 200)
+        wj = r_win.json()
+        self.assertEqual(wj["badges"], ["flawless", "sniper", "risk_taker"])
+        self.assertGreater(wj["breakdown"]["flawless_bonus"], 0)
+        self.assertGreater(wj["breakdown"]["sniper_bonus"], 0)
+        self.assertTrue(wj["replay_available"]["7"])
+
+        # Challenger has 0 official attempts on Level 7 -> Replay endpoint MUST reject with 403!
+        self.client.force_login(challenger)
+        locked0 = self.client.get("/quantum-yalda/opto-mouse-maze/replay/7/")
+        self.assertEqual(locked0.status_code, 403)
+        self.assertEqual(locked0.json()["error"], "complete_two_attempts_first")
+
+        # After 1st official attempt on Level 7 -> STILL 403!
+        self._start_and_submit(7, 25.0, pulses=20, elements_used=3)
+        locked1 = self.client.get("/quantum-yalda/opto-mouse-maze/replay/7/")
+        self.assertEqual(locked1.status_code, 403)
+
+        # After 2nd official attempt on Level 7 -> Replay UNLOCKS cleanly (200) returning champion's run!
+        self._start_and_submit(7, 24.0, pulses=18, elements_used=3)
+        unlocked = self.client.get("/quantum-yalda/opto-mouse-maze/replay/7/")
+        self.assertEqual(unlocked.status_code, 200)
+        uj = unlocked.json()
+        self.assertTrue(uj["ok"])
+        self.assertEqual(uj["champion_name"], "کاوه احمدی")
+        self.assertEqual(len(uj["replay_data"]["frames"]), 2)
+        self.assertEqual(uj["replay_data"]["optics"][0]["placed"][0]["kind"], "nd_03")
+
+        # Stage-specific standings page shows Level 7 champions cleanly
+        st7 = self.client.get("/quantum-yalda/opto-mouse-maze/standings/?level=7")
+        self.assertEqual(st7.status_code, 200)
+        self.assertContains(st7, "کاوه احمدی")

@@ -305,6 +305,28 @@
       if (detailEl) {
         detailEl.textContent = `${winner.total_score || 0} امتیاز • مرحله ${winner.max_level || 1} • خطا: ${winner.errors || 0}`;
       }
+      const metaCol = card.querySelector('.min-w-0');
+      if (metaCol) {
+        let badgeRow = metaCol.querySelector('.opto-badge-row');
+        const badges = Array.isArray(winner.badge_items) ? winner.badge_items : [];
+        if (badges.length > 0) {
+          if (!badgeRow) {
+            badgeRow = document.createElement('div');
+            badgeRow.className = 'opto-badge-row mt-1.5';
+            metaCol.appendChild(badgeRow);
+          }
+          badgeRow.replaceChildren();
+          badges.forEach(b => {
+            const sp = document.createElement('span');
+            sp.className = `opto-lab-badge opto-badge-${b.slug || 'flawless'}`;
+            sp.title = b.title || '';
+            sp.textContent = b.label || '';
+            badgeRow.appendChild(sp);
+          });
+        } else if (badgeRow) {
+          badgeRow.remove();
+        }
+      }
       card.classList.remove('animate-pulse');
       void card.offsetWidth;
       card.classList.add('animate-pulse');

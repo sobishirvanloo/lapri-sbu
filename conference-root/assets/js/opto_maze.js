@@ -21,10 +21,23 @@
     var briefSpecsEl = document.getElementById("opto-brief-specs");
     var briefWarnEl = document.getElementById("opto-brief-warning");
     var briefStartBtn = document.getElementById("opto-brief-start-btn");
+    var briefReplayBtn = document.getElementById("opto-brief-replay-btn");
+    var replayBarEl = document.getElementById("opto-replay-bar");
+    var replayLabelEl = document.getElementById("opto-replay-label");
+    var replayExitBtn = document.getElementById("opto-replay-exit-btn");
     var overlayEl = document.getElementById("opto-overlay");
     var overlayTitle = document.getElementById("opto-overlay-title");
+    var overlayBadgesEl = document.getElementById("opto-overlay-badges");
     var overlayDesc = document.getElementById("opto-overlay-desc");
     var overlayBtn = document.getElementById("opto-overlay-btn");
+    var shareReportBtn = document.getElementById("opto-share-report-btn");
+    var openReportBtn = document.getElementById("opto-report-open-btn");
+    var tableReplayBtn = document.getElementById("opto-table-replay-btn");
+    var reportModalEl = document.getElementById("opto-report-modal");
+    var reportImgEl = document.getElementById("opto-report-img");
+    var reportDlEl = document.getElementById("opto-report-download");
+    var reportShareNativeBtn = document.getElementById("opto-report-share");
+    var reportCloseBtn = document.getElementById("opto-report-close");
     var levelBarEl = document.getElementById("opto-level-bar");
     var toolsEl = document.getElementById("opto-tools");
     var toolActionsEl = document.getElementById("opto-tool-actions");
@@ -43,6 +56,7 @@
     var hudErrorsPill = document.getElementById("hud-errors-pill");
     var hudElements = document.getElementById("hud-elements");
     var hudScore = document.getElementById("hud-score");
+    var hudIrPill = document.getElementById("hud-ir-pill");
     var hudGatePill = document.getElementById("hud-gate-pill");
     var hudGate = document.getElementById("hud-gate");
 
@@ -58,7 +72,9 @@
     var startUrl = root.dataset.startUrl || "";
     var scoreUrl = root.dataset.scoreUrl || "";
     var leaderboardUrl = root.dataset.leaderboardUrl || "";
+    var replayUrlTpl = root.dataset.replayUrlTpl || "";
     var wsPath = root.dataset.wsUrl || "/ws/opto-maze/";
+    var wsConnected = false;
     var canSave = root.dataset.authenticated === "1";
     if (!canSave) return;
 
@@ -490,6 +506,7 @@
         "label": "Target: 60 ± 6 mW"
       }
     ],
+    "riskZone": { "x1": 12, "y1": 6, "x2": 14, "y2": 7 },
     "inventory": {
       "prism": 1,
       "mirror": 1
@@ -561,6 +578,7 @@
         "label": "Target: 16 ± 2 mW"
       }
     ],
+    "riskZone": { "x1": 6, "y1": 6, "x2": 8, "y2": 6 },
     "inventory": {
       "nd_03": 1,
       "nd_05": 1,
@@ -639,6 +657,7 @@
         "label": "Target: 40 ± 3 mW"
       }
     ],
+    "riskZone": { "x1": 11, "y1": 5, "x2": 14, "y2": 6 },
     "inventory": {
       "splitter": 1,
       "polarizer": 1,
@@ -649,7 +668,7 @@
     "id": 9,
     "mult": 3.5,
     "name": "تفکیک طول موج و کانون عدسی",
-    "hint": "λ₁ = 635 nm (۶۰ mW) + λ₂ = 532 nm (۶۰ mW) · f = 4 M6",
+    "hint": "λ₁ = 635 nm (۶۰ mW) + λ₂ = 532 nm (۶۰ mW) + 1064nm IR · f = 4 M6",
     "map": [
       "################",
       "#S.#...........#",
@@ -695,6 +714,19 @@
         "power": 70,
         "wl": 635,
         "pol": 0
+      },
+      {
+        "type": "pulsing",
+        "x": 12.5,
+        "y": 6.5,
+        "dx": 1,
+        "dy": 0,
+        "period": 1.65,
+        "duty": 0.45,
+        "phase": 0.3,
+        "power": 80,
+        "wl": 1064,
+        "pol": 0
       }
     ],
     "plates": [],
@@ -709,6 +741,7 @@
         "label": "λ=532nm · Focus Required"
       }
     ],
+    "riskZone": { "x1": 13, "y1": 6, "x2": 14, "y2": 6 },
     "inventory": {
       "dichroic": 1,
       "lens": 1,
@@ -719,11 +752,11 @@
     "id": 10,
     "mult": 4.2,
     "name": "فینال استاد فوتونیک",
-    "hint": "635nm (۸۰mW, ۰°) + 532nm (۱۰۰mW, Wide) · f = 4 M6",
+    "hint": "635nm (۸۰mW, ۰°) + 532nm (۱۰۰mW, Wide) + 1064nm IR · f = 4 M6",
     "map": [
       "################",
       "#S.#...........#",
-      "#..#..........D#",
+      "#.............D#",
       "#..#...........#",
       "#.###..........#",
       "#..........D...#",
@@ -781,6 +814,19 @@
         "power": 75,
         "wl": 635,
         "pol": 0
+      },
+      {
+        "type": "pulsing",
+        "x": 6.5,
+        "y": 8.5,
+        "dx": 0,
+        "dy": -1,
+        "period": 1.55,
+        "duty": 0.45,
+        "phase": 0.4,
+        "power": 85,
+        "wl": 1064,
+        "pol": 0
       }
     ],
     "plates": [],
@@ -803,6 +849,7 @@
         "label": "635nm · 30±2mW"
       }
     ],
+    "riskZone": { "x1": 12, "y1": 5, "x2": 12, "y2": 6 },
     "inventory": {
       "dichroic": 1,
       "splitter": 1,
@@ -891,11 +938,18 @@
 
     var state = {
         levelIdx: 0,
+        activeLvl: null,
         maxUnlocked: Math.max(1, Math.min(LEVELS.length, (savedState.max_level || 0) + 1)),
         totalScore: savedState.total_score || 0,
+        totalErrors: savedState.total_errors || 0,
         cleared: savedState.level_scores || {},
         attemptsByLevel: savedState.attempts || savedState.my_attempts || {},
+        badges: savedState.badges || [],
+        badgeItems: savedState.badge_items || [],
+        playerName: savedState.player_name || "",
         runToken: "",
+        variantIndex: 0,
+        variantData: null,
         mouse: { x: 1.5, y: 1.5, vx: 0, vy: 0, angle: 0, stride: 0, bank: 0 },
         start: { x: 1.5, y: 1.5 },
         exit: { x: 14.5, y: 8.5 },
@@ -905,6 +959,7 @@
         removeMode: false,
         ghostAngle: 45,
         hoverCell: null,
+        irCursorWorld: null,
         lastEditedOptic: null,
         platesState: {},
         pulses: 0,
@@ -915,6 +970,17 @@
         heat: 0,
         overheatLock: 0,
         holdPulseTimer: 0,
+        anyOverloadWarned: false,
+        tookRiskPath: false,
+        replayFrames: [],
+        replayOptics: [],
+        replaySampleAcc: 0,
+        replayMode: false,
+        replayData: null,
+        replayCursor: 0,
+        replayOpticIdx: 0,
+        replayDuration: 0,
+        replayChampName: "",
         elapsedMs: 0,
         timeAcc: 0,
         running: false,
@@ -930,6 +996,10 @@
         boardData: null,
         cam: { theta: 0, phi: 0.62, radius: 13.8, manualZoom: false }
     };
+
+    function getCurrentLvl() {
+        return state.activeLvl || LEVELS[state.levelIdx];
+    }
 
     function getDefaultRadius(aspect) {
         var tanHalf = Math.tan((42 * Math.PI / 180) / 2);
@@ -1106,9 +1176,28 @@
     ghostGroup.visible = false;
     scene.add(ghostGroup);
 
+    // Interactive 1064nm Infrared Phosphor Sensor Card (follows cursor over M6 bench)
+    var IR_CARD_RADIUS = 1.65;
+    var irCardGroup = new THREE.Group();
+    var irCardFill = new THREE.Mesh(
+        new THREE.CircleGeometry(IR_CARD_RADIUS, 36),
+        new THREE.MeshBasicMaterial({ color: 0x39ff14, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide })
+    );
+    irCardFill.rotation.x = -Math.PI / 2;
+    irCardGroup.add(irCardFill);
+    var irCardRing = new THREE.Mesh(
+        new THREE.RingGeometry(IR_CARD_RADIUS - 0.06, IR_CARD_RADIUS, 36),
+        new THREE.MeshBasicMaterial({ color: 0x39ff14, transparent: true, opacity: 0.82, side: THREE.DoubleSide })
+    );
+    irCardRing.rotation.x = -Math.PI / 2;
+    irCardGroup.add(irCardRing);
+    irCardGroup.position.y = 0.045;
+    irCardGroup.visible = false;
+    scene.add(irCardGroup);
+
     function canPlaceCell(cx, cy, ignoreOpt) {
         if (isWall(cx, cy)) return false;
-        var lvl = LEVELS[state.levelIdx];
+        var lvl = getCurrentLvl();
         var ch = lvl.map[cy][cx];
         if (ch === "S" || ch === "E" || ch === "D" || ch === "P") return false;
         if (lvl.lasers.some(function (ls) { return Math.floor(ls.x) === cx && Math.floor(ls.y) === cy; })) return false;
@@ -1140,7 +1229,7 @@
             ghostGroup.visible = false;
             return;
         }
-        var lvl = LEVELS[state.levelIdx];
+        var lvl = getCurrentLvl();
         var maxCount = activeKind ? ((lvl.inventory && lvl.inventory[activeKind]) || 0) : 0;
         var left = activeKind ? (maxCount - countPlaced(activeKind)) : 0;
         if (!activeKind || left <= 0) {
@@ -1350,7 +1439,7 @@
         detectorMeshes = [];
         railCarriages = {};
 
-        var lvl = LEVELS[state.levelIdx];
+        var lvl = getCurrentLvl();
         var wallMat = new THREE.MeshStandardMaterial({ color: 0x001d3d, metalness: 0.5, roughness: 0.38 });
         var wallTrimMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.5 });
 
@@ -1510,6 +1599,19 @@
 
     function rebuildPlaced3D() {
         while (placedGroup.children.length) placedGroup.remove(placedGroup.children[0]);
+        if (state.running && !state.replayMode) {
+            var snap = state.placed.map(function (o) {
+                return { cx: o.cx, cy: o.cy, kind: o.kind, angle: o.angle || 0 };
+            });
+            var lastOpt = state.replayOptics[state.replayOptics.length - 1];
+            var snapJson = JSON.stringify(snap);
+            if ((!lastOpt || JSON.stringify(lastOpt.placed) !== snapJson) && state.replayOptics.length < 115) {
+                state.replayOptics.push({
+                    t: Number((state.elapsedMs / 1000).toFixed(2)),
+                    placed: snap
+                });
+            }
+        }
         state.placed.forEach(function (opt) {
             var grp = new THREE.Group();
             grp.position.set(toWorldX(opt.cx + 0.5), 0, toWorldZ(opt.cy + 0.5));
@@ -1636,7 +1738,7 @@
     // -----------------------------------------------------------------------
     function isWall(cx, cy) {
         if (cy < 0 || cy >= ROWS || cx < 0 || cx >= COLS) return true;
-        return LEVELS[state.levelIdx].map[cy][cx] === "#";
+        return getCurrentLvl().map[cy][cx] === "#";
     }
 
     function refractSnell(dx, dy, nx, ny, n1, n2) {
@@ -1746,7 +1848,7 @@
         var visualStartY = (depth === 0) ? (oy - dy * 0.25) : oy;
         var f0 = focusRem;
         var remF = focusRem;
-        var lvl = LEVELS[state.levelIdx];
+        var lvl = getCurrentLvl();
 
         for (var i = 1; i <= 500; i++) {
             x += dx * step;
@@ -1838,7 +1940,7 @@
         pushSegment(segments, visualStartX, visualStartY, x, y, wl, power, wide, f0, remF);
     }
 
-    function traceWarningRay(ox, oy, dx, dy, segments) {
+    function traceWarningRay(ox, oy, dx, dy, wl, segments) {
         var step = 0.08;
         var x = ox, y = oy;
         var sx = Math.floor(ox), sy = Math.floor(oy);
@@ -1851,15 +1953,33 @@
                 break;
             }
         }
-        segments.push({ x1: ox, y1: oy, x2: x, y2: y, warning: true, wl: 635, power: 0 });
+        segments.push({ x1: ox, y1: oy, x2: x, y2: y, warning: true, wl: wl || 635, power: 0 });
     }
 
     // -----------------------------------------------------------------------
-    // 3D Beam Rendering (Red 635nm, Green 532nm, Tapered Lens Waist, Warn)
+    // 3D Beam Rendering (Red 635nm, Green 532nm, Phosphor IR 1064nm Reveal)
     // -----------------------------------------------------------------------
     var matWarn = new THREE.MeshBasicMaterial({ color: 0xffd60a, transparent: true, opacity: 0.45 });
     var matRed = new THREE.MeshBasicMaterial({ color: 0xff1e4d });
     var matGreen = new THREE.MeshBasicMaterial({ color: 0x10b981 });
+    var matIRPhosphor = new THREE.MeshBasicMaterial({ color: 0x39ff14 });
+    var matIREndDot = new THREE.MeshBasicMaterial({ color: 0x84cc16, transparent: true, opacity: 0.72 });
+
+    function clipSegmentToCircle(x1, y1, x2, y2, cx, cy, r) {
+        var dx = x2 - x1, dy = y2 - y1;
+        var fx = x1 - cx, fy = y1 - cy;
+        var a = dx * dx + dy * dy;
+        if (a < 1e-8) return null;
+        var b = 2 * (fx * dx + fy * dy);
+        var c = (fx * fx + fy * fy) - r * r;
+        var disc = b * b - 4 * a * c;
+        if (disc <= 0) return null;
+        var sd = Math.sqrt(disc);
+        var t1 = Math.max(0, (-b - sd) / (2 * a));
+        var t2 = Math.min(1, (-b + sd) / (2 * a));
+        if (t2 <= t1 + 0.002) return null;
+        return { x1: x1 + dx * t1, y1: y1 + dy * t1, x2: x1 + dx * t2, y2: y1 + dy * t2 };
+    }
 
     function beamRadiusAt(seg, fRem) {
         if (!seg.wide) return 0.032;
@@ -1868,24 +1988,44 @@
         return 0.014 + 0.044 * ratio;
     }
 
+    function addBeamCylinder(x1, y1, x2, y2, rStart, rEnd, mat) {
+        var a = new THREE.Vector3(toWorldX(x1), 0.25, toWorldZ(y1));
+        var b = new THREE.Vector3(toWorldX(x2), 0.25, toWorldZ(y2));
+        var dist = a.distanceTo(b);
+        if (dist < 0.02) return;
+        var cyl = new THREE.Mesh(new THREE.CylinderGeometry(rEnd, rStart, dist, 8), mat);
+        cyl.position.copy(a).add(b).multiplyScalar(0.5);
+        cyl.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
+        beamGroup.add(cyl);
+    }
+
     function updateBeams3D(segments) {
         while (beamGroup.children.length) {
             var ch = beamGroup.children[0];
             beamGroup.remove(ch);
             ch.geometry.dispose();
         }
+        var irSpot = state.irCursorWorld;
         segments.forEach(function (seg) {
-            var a = new THREE.Vector3(toWorldX(seg.x1), 0.25, toWorldZ(seg.y1));
-            var b = new THREE.Vector3(toWorldX(seg.x2), 0.25, toWorldZ(seg.y2));
-            var dist = a.distanceTo(b);
-            if (dist < 0.02) return;
+            if (seg.wl === 1064) {
+                // 1064nm IR beam is invisible in air; scatter spot marks wall terminus & IR card reveals local beam in phosphor green!
+                if (!seg.warning) {
+                    var dot = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), matIREndDot);
+                    dot.position.set(toWorldX(seg.x2 - (seg.x2 - seg.x1) * 0.04), 0.25, toWorldZ(seg.y2 - (seg.y2 - seg.y1) * 0.04));
+                    beamGroup.add(dot);
+                }
+                if (irSpot) {
+                    var clipped = clipSegmentToCircle(seg.x1, seg.y1, seg.x2, seg.y2, irSpot.gx, irSpot.gy, IR_CARD_RADIUS);
+                    if (clipped) {
+                        addBeamCylinder(clipped.x1, clipped.y1, clipped.x2, clipped.y2, seg.warning ? 0.015 : 0.036, seg.warning ? 0.015 : 0.036, seg.warning ? matWarn : matIRPhosphor);
+                    }
+                }
+                return;
+            }
             var mat = seg.warning ? matWarn : (seg.wl === 532 ? matGreen : matRed);
             var rStart = seg.warning ? 0.015 : beamRadiusAt(seg, seg.fStart);
             var rEnd = seg.warning ? 0.015 : beamRadiusAt(seg, seg.fEnd);
-            var cyl = new THREE.Mesh(new THREE.CylinderGeometry(rEnd, rStart, dist, 8), mat);
-            cyl.position.copy(a).add(b).multiplyScalar(0.5);
-            cyl.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
-            beamGroup.add(cyl);
+            addBeamCylinder(seg.x1, seg.y1, seg.x2, seg.y2, rStart, rEnd, mat);
         });
     }
 
@@ -1916,6 +2056,73 @@
         overlayEl.removeAttribute("hidden");
     }
 
+    function applyVariantToActiveLevel(lvl, v) {
+        if (!lvl || !v || !Object.keys(v).length) return;
+        if (lvl.id === 5 && lvl.lasers[0] && lvl.detectors[0]) {
+            lvl.lasers[0].power = v.power;
+            lvl.detectors[0].targetPower = v.target;
+            lvl.detectors[0].tolPower = v.tol;
+            lvl.detectors[0].label = "Target: " + v.target + " ± " + v.tol + " mW";
+            lvl.hint = "لیزر چرخان + فتودتکتور قفل (" + v.power + " mW)";
+        } else if (lvl.id === 6 && lvl.lasers[0] && lvl.detectors[0]) {
+            lvl.lasers[0].power = v.power;
+            lvl.detectors[0].targetPower = v.target;
+            lvl.detectors[0].tolPower = v.tol;
+            lvl.detectors[0].label = "Target: " + v.target + " ± " + v.tol + " mW";
+            lvl.hint = "P₀ = " + v.power + " mW · λ = 635 nm · n₁ = 1.0, n₂ = 1.5";
+        } else if (lvl.id === 7 && lvl.lasers[0] && lvl.detectors[0]) {
+            lvl.lasers[0].power = v.power;
+            lvl.detectors[0].targetPower = v.target;
+            lvl.detectors[0].tolPower = v.tol;
+            lvl.detectors[0].label = "Target: " + v.target + " ± " + v.tol + " mW";
+            lvl.hint = "P₀ = " + v.power + " mW · λ = 635 nm · فیلترهای OD = 0.3, 0.5, 1.0";
+        } else if (lvl.id === 8 && lvl.lasers[0] && lvl.detectors.length >= 2) {
+            lvl.lasers[0].power = v.power;
+            lvl.lasers[0].pol = v.pol;
+            lvl.detectors[0].targetPower = v.d1_target;
+            lvl.detectors[0].tolPower = v.d1_tol;
+            lvl.detectors[0].label = "Target: " + v.d1_target + " ± " + v.d1_tol + " mW";
+            lvl.detectors[1].targetPower = v.d2_target;
+            lvl.detectors[1].tolPower = v.d2_tol;
+            lvl.detectors[1].label = "Target: " + v.d2_target + " ± " + v.d2_tol + " mW";
+            lvl.hint = "P₀ = " + v.power + " mW · λ = 635 nm · قطبش " + v.pol + "°";
+        } else if (lvl.id === 9 && lvl.lasers[0] && lvl.detectors[0]) {
+            lvl.lasers[0].power = v.p_red;
+            lvl.lasers[0].power2 = v.p_green;
+            lvl.detectors[0].targetPower = v.target;
+            lvl.detectors[0].tolPower = v.tol;
+            lvl.detectors[0].label = "λ=532nm · " + v.target + "±" + v.tol + "mW · Focus";
+            lvl.hint = "λ₁ = 635 nm (" + v.p_red + " mW) + λ₂ = 532 nm (" + v.p_green + " mW) + 1064nm IR · f = 4 M6";
+        } else if (lvl.id === 10 && lvl.lasers[0] && lvl.detectors.length >= 2) {
+            lvl.lasers[0].power = v.p_red;
+            lvl.lasers[0].pol = v.pol;
+            lvl.lasers[0].power2 = v.p_green;
+            lvl.detectors[0].targetPower = v.d_green_target;
+            lvl.detectors[0].tolPower = v.d_green_tol;
+            lvl.detectors[0].label = "532nm · " + v.d_green_target + "±" + v.d_green_tol + "mW · Focus";
+            lvl.detectors[1].targetPower = v.d_red_target;
+            lvl.detectors[1].tolPower = v.d_red_tol;
+            lvl.detectors[1].label = "635nm · " + v.d_red_target + "±" + v.d_red_tol + "mW";
+            lvl.hint = "635nm (" + v.p_red + "mW, " + v.pol + "°) + 532nm (" + v.p_green + "mW, Wide) + 1064nm IR · f = 4 M6";
+        }
+    }
+
+    function updateBriefingReplayBtn(lvl) {
+        if (!briefReplayBtn) return;
+        var used = getOfficialUsed(lvl.id);
+        var hasReplay = !!(state.boardData && state.boardData.replay_available && state.boardData.replay_available[String(lvl.id)]);
+        if (used < OFFICIAL_ATTEMPTS) {
+            briefReplayBtn.disabled = true;
+            briefReplayBtn.textContent = "🔒 تماشای بازپخش نفر اول (پس از اتمام ۲ تلاش امتیازی)";
+        } else if (!hasReplay) {
+            briefReplayBtn.disabled = false;
+            briefReplayBtn.textContent = "🎬 تماشای بازپخش نفر اول (بررسی سرور)";
+        } else {
+            briefReplayBtn.disabled = false;
+            briefReplayBtn.textContent = "🎬 تماشای بازپخش حرکت نفر اول ←";
+        }
+    }
+
     function showBriefing(lvl) {
         if (!briefingEl) {
             beginRun(lvl);
@@ -1936,17 +2143,67 @@
             var invList = Object.keys(lvl.inventory || {}).map(function (k) {
                 return (TOOL_NAMES[k] || k) + " ×" + lvl.inventory[k];
             }).join(" | ");
-            briefSpecsEl.textContent = lvl.hint + (invList ? ("  ||  موجودی: " + invList) : "");
+            briefSpecsEl.textContent = (lvl.id >= 5 ? "اعداد آزمایش در هر تلاش منحصربه‌فرد انتخاب می‌شود · " : "") + lvl.hint + (invList ? ("  ||  موجودی: " + invList) : "");
         }
         if (briefWarnEl) {
             if (lvl.detectors && lvl.detectors.length > 0) briefWarnEl.removeAttribute("hidden");
             else briefWarnEl.setAttribute("hidden", "");
         }
+        updateBriefingReplayBtn(lvl);
         briefingEl.removeAttribute("hidden");
     }
 
     function hideBriefing() {
         if (briefingEl) briefingEl.setAttribute("hidden", "");
+    }
+
+    function startReplay(levelId) {
+        if (!replayUrlTpl) return;
+        var url = replayUrlTpl.replace("__LEVEL__", String(levelId));
+        fetch(url, { credentials: "same-origin" })
+            .then(function (r) { return r.json().catch(function () { return null; }); })
+            .then(function (data) {
+                if (!data || !data.ok || !data.replay_data || !Array.isArray(data.replay_data.frames) || !data.replay_data.frames.length) {
+                    var msg = (data && data.error === "complete_two_attempts_first")
+                        ? "برای جلوگیری از لو رفتن جواب، بازپخش تنها پس از تکمیل ۲ تلاش امتیازی شما باز می‌شود."
+                        : "هنوز بازپخشی برای نفر اول این مرحله ثبت نشده است.";
+                    if (briefSpecsEl && briefingEl && !briefingEl.hasAttribute("hidden")) {
+                        briefSpecsEl.textContent = msg;
+                    } else {
+                        setMouseTelemetry(msg, false, "alert");
+                    }
+                    return;
+                }
+                loadLevel(levelId - 1, true, { skipStartApi: true });
+                hideBriefing();
+                hideOverlay();
+                state.running = false;
+                state.replayMode = true;
+                state.replayData = data.replay_data;
+                state.replayCursor = 0;
+                state.replayOpticIdx = 0;
+                state.replayChampName = data.champion_name || "رکورددار";
+                state.replayDuration = data.replay_data.frames[data.replay_data.frames.length - 1].t || 1;
+                if (data.variant) {
+                    applyVariantToActiveLevel(state.activeLvl, data.variant);
+                    buildLevel3D();
+                }
+                if (levelHintEl) levelHintEl.textContent = "🎬 بازپخش رکورد " + state.replayChampName + " — " + state.activeLvl.hint;
+                if (replayBarEl) replayBarEl.removeAttribute("hidden");
+                if (replayLabelEl) replayLabelEl.textContent = "🎬 بازپخش نفر اول: " + state.replayChampName + " (" + data.score + " امتیاز · " + data.time_s + "s)";
+            })
+            .catch(function () {});
+    }
+
+    if (briefReplayBtn) {
+        briefReplayBtn.addEventListener("click", function () {
+            startReplay(getCurrentLvl().id);
+        });
+    }
+    if (replayExitBtn) {
+        replayExitBtn.addEventListener("click", function () {
+            loadLevel(state.levelIdx, false);
+        });
     }
 
     function beginRun(lvl) {
@@ -1966,6 +2223,13 @@
                 if (data && data.ok && data.run_token && LEVELS[state.levelIdx].id === lvl.id) {
                     state.runToken = data.run_token;
                     state.attemptsByLevel[String(lvl.id)] = data.official_used;
+                    state.variantIndex = Number(data.variant_index || 0);
+                    state.variantData = data.variant || {};
+                    applyVariantToActiveLevel(state.activeLvl, state.variantData);
+                    buildLevel3D();
+                    if (levelHintEl) {
+                        levelHintEl.textContent = "🔬 مرحله " + state.activeLvl.id + " (" + state.activeLvl.name + ") — " + state.activeLvl.hint + " | ضریب سختی ×" + state.activeLvl.mult.toFixed(1);
+                    }
                     updateHud();
                 }
             })
@@ -1974,13 +2238,14 @@
 
     if (briefStartBtn) {
         briefStartBtn.addEventListener("click", function () {
-            beginRun(LEVELS[state.levelIdx]);
+            beginRun(getCurrentLvl());
         });
     }
 
-    function loadLevel(idx, skipBriefing) {
+    function loadLevel(idx, skipBriefing, opts) {
         state.levelIdx = idx;
-        var lvl = LEVELS[idx];
+        state.activeLvl = JSON.parse(JSON.stringify(LEVELS[idx]));
+        var lvl = state.activeLvl;
         var invKeys = Object.keys(lvl.inventory || {});
         state.placed = [];
         state.selectedTool = invKeys.length ? invKeys[0] : null;
@@ -1997,6 +2262,15 @@
         state.heat = 0;
         state.overheatLock = 0;
         state.holdPulseTimer = 0;
+        state.anyOverloadWarned = false;
+        state.tookRiskPath = false;
+        state.replayFrames = [];
+        state.replayOptics = [];
+        state.replaySampleAcc = 0;
+        state.replayMode = false;
+        state.replayData = null;
+        state.replayCursor = 0;
+        state.replayOpticIdx = 0;
         state.elapsedMs = 0;
         state.timeAcc = 0;
         state.completed = false;
@@ -2007,6 +2281,10 @@
         state.shockwave = 0;
         state.warnCooldown = 0;
         state.runToken = "";
+        state.variantIndex = 0;
+        state.variantData = {};
+        if (replayBarEl) replayBarEl.setAttribute("hidden", "");
+        if (overlayBadgesEl) overlayBadgesEl.setAttribute("hidden", "");
 
         for (var y = 0; y < ROWS; y++) {
             for (var x = 0; x < COLS; x++) {
@@ -2032,8 +2310,13 @@
         updateBeams3D([]);
         updateHud();
         setMouseTelemetry("آماده به حرکت", false, null);
-        if (skipBriefing) beginRun(lvl);
-        else showBriefing(lvl);
+        if (skipBriefing) {
+            hideBriefing();
+            hideOverlay();
+            if (!opts || !opts.skipStartApi) beginRun(lvl);
+        } else {
+            showBriefing(lvl);
+        }
     }
 
     function renderLevelButtons() {
@@ -2261,10 +2544,11 @@
     }
 
     function updateHud() {
-        var lvl = LEVELS[state.levelIdx];
+        var lvl = getCurrentLvl();
         var elapsedS = state.elapsedMs / 1000;
         var invTotal = getInventoryTotal(lvl);
         var totalErrors = state.laserHits + state.detectorBurns + state.overheats;
+        var hasIR = (lvl.lasers || []).some(function (ls) { return ls.wl === 1064; });
 
         if (hudLevel) hudLevel.textContent = lvl.id + " / " + LEVELS.length;
         if (hudAttempt) hudAttempt.textContent = getAttemptLabel(lvl.id);
@@ -2290,6 +2574,10 @@
         }
         if (hudElements) hudElements.textContent = state.placed.length + " / " + invTotal;
         if (hudScore) hudScore.textContent = String(state.totalScore);
+        if (hudIrPill) {
+            if (hasIR) hudIrPill.removeAttribute("hidden");
+            else hudIrPill.setAttribute("hidden", "");
+        }
         if (hudGatePill && hudGate) {
             var maxGate = 0;
             Object.keys(state.platesState || {}).forEach(function (g) {
@@ -2531,7 +2819,7 @@
         });
     }
 
-    function pickBoardCell(clientX, clientY) {
+    function pickBoardPoint(clientX, clientY) {
         var rect = canvas.getBoundingClientRect();
         if (!rect.width || !rect.height) return null;
         ndc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
@@ -2540,10 +2828,31 @@
         var hits = raycaster.intersectObject(tableTop, false);
         if (!hits.length) return null;
         var pt = hits[0].point;
-        var cx = Math.floor(pt.x + COLS / 2);
-        var cy = Math.floor(pt.z + ROWS / 2);
+        var gx = pt.x + COLS / 2;
+        var gy = pt.z + ROWS / 2;
+        var cx = Math.floor(gx);
+        var cy = Math.floor(gy);
         if (cx < 0 || cx >= COLS || cy < 0 || cy >= ROWS) return null;
-        return { cx: cx, cy: cy };
+        return { cx: cx, cy: cy, gx: gx, gy: gy, wx: pt.x, wz: pt.z };
+    }
+
+    function pickBoardCell(clientX, clientY) {
+        var p = pickBoardPoint(clientX, clientY);
+        return p ? { cx: p.cx, cy: p.cy } : null;
+    }
+
+    function updateIrCardCursor(clientX, clientY) {
+        var lvl = getCurrentLvl();
+        var hasIR = (lvl.lasers || []).some(function (ls) { return ls.wl === 1064; });
+        var pt = hasIR ? pickBoardPoint(clientX, clientY) : null;
+        if (hasIR && pt) {
+            state.irCursorWorld = { gx: pt.gx, gy: pt.gy };
+            irCardGroup.position.set(pt.wx, 0.045, pt.wz);
+            irCardGroup.visible = true;
+        } else {
+            state.irCursorWorld = null;
+            irCardGroup.visible = false;
+        }
     }
 
     canvas.addEventListener("mousedown", function (e) {
@@ -2601,6 +2910,7 @@
         opMotion.cursorX = (e.clientX / vw - 0.5) * 2;
         opMotion.cursorY = (e.clientY / vh - 0.5) * 2;
         opMotion.cursorActive = true;
+        updateIrCardCursor(e.clientX, e.clientY);
 
         if (opticDrag.active && opticDrag.opt) {
             if (Math.hypot(e.clientX - opticDrag.sx, e.clientY - opticDrag.sy) > 8) {
@@ -2631,11 +2941,14 @@
 
     canvas.addEventListener("mouseleave", function () {
         state.hoverCell = null;
+        state.irCursorWorld = null;
+        irCardGroup.visible = false;
         updateGhostPreview();
     });
 
     canvas.addEventListener("touchmove", function (e) {
         if (!dragState.active || e.touches.length !== 1) return;
+        updateIrCardCursor(e.touches[0].clientX, e.touches[0].clientY);
         moveOrbit(e.touches[0].clientX, e.touches[0].clientY);
     }, { passive: true });
 
@@ -2889,8 +3202,178 @@
     }
 
     // -----------------------------------------------------------------------
-    // Authoritative Formula Match + /score/ Submission
+    // Authoritative Formula Match + Badges + Shareable Lab Report + /score/
     // -----------------------------------------------------------------------
+    var BADGE_INFO = {
+        flawless: { slug: "flawless", label: "✨ بدون خطا", title: "عبور با صفر خطا (+۱۵٪)" },
+        sniper: { slug: "sniper", label: "🎯 تک‌تیرانداز فوتونی", title: "قفل بدون هشدار ۰.۵ ثانیه (+۱۰٪)" },
+        risk_taker: { slug: "risk_taker", label: "⚡ ریسک‌پذیر", title: "مسیر کوتاه و مرگبار" }
+    };
+
+    function renderBadgesHtml(badgeItemsOrSlugs) {
+        if (!Array.isArray(badgeItemsOrSlugs) || !badgeItemsOrSlugs.length) return "";
+        return '<div class="opto-badge-row">' + badgeItemsOrSlugs.map(function (b) {
+            var info = typeof b === "string" ? (BADGE_INFO[b] || { slug: b, label: b, title: "" }) : b;
+            return '<span class="opto-lab-badge opto-badge-' + escapeHtml(info.slug || "flawless") + '" title="' + escapeHtml(info.title || "") + '">' + escapeHtml(info.label || "") + '</span>';
+        }).join("") + '</div>';
+    }
+
+    function openLabReportModal() {
+        var c = document.createElement("canvas");
+        c.width = 1080;
+        c.height = 760;
+        var ctx = c.getContext("2d");
+
+        // Deep Quantum Navy Certificate Background
+        var bg = ctx.createLinearGradient(0, 0, 1080, 760);
+        bg.addColorStop(0, "#000814");
+        bg.addColorStop(0.55, "#001d3d");
+        bg.addColorStop(1, "#000f24");
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, 1080, 760);
+
+        // Glowing border frame
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 4;
+        ctx.strokeRect(24, 24, 1032, 712);
+        ctx.strokeStyle = "rgba(255, 214, 10, 0.45)";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(36, 36, 1008, 688);
+
+        // Header Banner
+        ctx.textAlign = "right";
+        ctx.fillStyle = "#38bdf8";
+        ctx.font = "bold 20px sans-serif";
+        ctx.fillText("ICOP 2026 • LASER & PLASMA RESEARCH INSTITUTE (SBU)", 1004, 86);
+
+        ctx.fillStyle = "#ffd60a";
+        ctx.font = "bold 36px sans-serif";
+        ctx.fillText("گزارش آزمایشگاه فوتونیک — هزارتوی اپتوژنتیک", 1004, 134);
+
+        // Player Name & Rank
+        var bd = state.boardData || {};
+        var name = state.playerName || "پژوهشگر اپتیک";
+        var rankTxt = bd.my_rank ? ("#" + bd.my_rank) : "ثبت‌نشده";
+        var maxLvl = Math.max(bd.my_max_level || 0, Object.keys(state.cleared || {}).reduce(function (m, k) { return Math.max(m, Number(k) || 0); }, 0));
+        var errCount = bd.my_errors != null ? bd.my_errors : state.totalErrors;
+
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "bold 30px sans-serif";
+        ctx.fillText("آزمایشگر: " + name, 1004, 200);
+
+        // 4 Summary Metric Cards
+        var metrics = [
+            { label: "امتیاز کل رسمی", val: String(state.totalScore), color: "#10b981" },
+            { label: "رتبه در جدول", val: rankTxt, color: "#ffd60a" },
+            { label: "مراحل تکمیل‌شده", val: maxLvl + " / 10", color: "#38bdf8" },
+            { label: "مجموع خطاهای رسمی", val: String(errCount || 0), color: "#fb7185" }
+        ];
+        metrics.forEach(function (m, i) {
+            var x = 768 - i * 242;
+            ctx.fillStyle = "rgba(0, 53, 102, 0.55)";
+            ctx.strokeStyle = "rgba(56, 189, 248, 0.4)";
+            ctx.lineWidth = 2;
+            ctx.fillRect(x, 232, 224, 118);
+            ctx.strokeRect(x, 232, 224, 118);
+            ctx.textAlign = "center";
+            ctx.fillStyle = "#cbd5e1";
+            ctx.font = "bold 17px sans-serif";
+            ctx.fillText(m.label, x + 112, 268);
+            ctx.fillStyle = m.color;
+            ctx.font = "bold 34px monospace";
+            ctx.fillText(m.val, x + 112, 320);
+        });
+
+        // Level Score Grid (1..10)
+        ctx.textAlign = "right";
+        ctx.fillStyle = "#bae6fd";
+        ctx.font = "bold 20px sans-serif";
+        ctx.fillText("نتایج مراحل ۱ تا ۱۰ (بالاترین رکورد ۲ تلاش رسمی):", 1004, 396);
+        for (var l = 1; l <= 10; l++) {
+            var row = l <= 5 ? 0 : 1;
+            var col = (l - 1) % 5;
+            var bx = 810 - col * 188;
+            var by = 418 + row * 78;
+            var sc = Number((state.cleared || {})[String(l)] || 0);
+            ctx.fillStyle = sc > 0 ? "rgba(16, 185, 129, 0.16)" : "rgba(15, 23, 42, 0.72)";
+            ctx.strokeStyle = sc > 0 ? "#10b981" : "#334155";
+            ctx.lineWidth = 1.5;
+            ctx.fillRect(bx, by, 174, 62);
+            ctx.strokeRect(bx, by, 174, 62);
+            ctx.textAlign = "center";
+            ctx.fillStyle = "#cbd5e1";
+            ctx.font = "bold 15px sans-serif";
+            ctx.fillText("مرحله " + l, bx + 87, by + 24);
+            ctx.fillStyle = sc > 0 ? "#34d399" : "#64748b";
+            ctx.font = "bold 20px monospace";
+            ctx.fillText(sc > 0 ? String(sc) : "—", bx + 87, by + 50);
+        }
+
+        // Earned Badges Strip
+        ctx.textAlign = "right";
+        ctx.fillStyle = "#ffd60a";
+        ctx.font = "bold 20px sans-serif";
+        ctx.fillText("نشان‌های افتخار آزمایشگاهی:", 1004, 616);
+        var bSlugs = (state.badges && state.badges.length) ? state.badges : [];
+        if (!bSlugs.length) {
+            ctx.fillStyle = "#94a3b8";
+            ctx.font = "bold 18px sans-serif";
+            ctx.fillText("هنوز نشانی کسب نشده — مراحل ۵ تا ۱۰ را بدون خطا یا از مسیر سریع ثبت کنید.", 1004, 654);
+        } else {
+            var CANVAS_BADGE_LABELS = {
+                flawless: "نشان بدون خطا (+۱۵٪)",
+                sniper: "تک‌تیرانداز فوتونی (+۱۰٪)",
+                risk_taker: "نشان ریسک‌پذیر"
+            };
+            bSlugs.forEach(function (slug, bi) {
+                var label = CANVAS_BADGE_LABELS[slug] || (BADGE_INFO[slug] ? BADGE_INFO[slug].label : slug);
+                var bx = 740 - bi * 310;
+                ctx.fillStyle = "rgba(255, 214, 10, 0.16)";
+                ctx.strokeStyle = "#ffd60a";
+                ctx.lineWidth = 2;
+                ctx.fillRect(bx, 632, 290, 44);
+                ctx.strokeRect(bx, 632, 290, 44);
+                ctx.textAlign = "center";
+                ctx.fillStyle = "#ffd60a";
+                ctx.font = "bold 18px Vazirmatn, sans-serif";
+                ctx.fillText(label, bx + 145, 661);
+            });
+        }
+
+        ctx.textAlign = "left";
+        ctx.fillStyle = "#64748b";
+        ctx.font = "bold 15px monospace";
+        ctx.fillText("Opto-Mouse Maze Pro · Validated Lab Certificate", 54, 704);
+
+        var dataUrl = c.toDataURL("image/png");
+        if (reportImgEl) reportImgEl.src = dataUrl;
+        if (reportDlEl) reportDlEl.href = dataUrl;
+        if (reportShareNativeBtn) {
+            reportShareNativeBtn.onclick = function () {
+                if (navigator.share && c.toBlob) {
+                    c.toBlob(function (blob) {
+                        if (!blob) return;
+                        var file = new File([blob], "photonics-lab-report.png", { type: "image/png" });
+                        navigator.share({
+                            title: "کارنامه آزمایشگاه فوتونیک — هزارتوی اپتوژنتیک",
+                            text: name + " | امتیاز: " + state.totalScore + " | رتبه: " + rankTxt,
+                            files: [file]
+                        }).catch(function () {});
+                    }, "image/png");
+                } else if (reportDlEl) {
+                    reportDlEl.click();
+                }
+            };
+        }
+        if (reportModalEl) reportModalEl.removeAttribute("hidden");
+    }
+
+    if (shareReportBtn) shareReportBtn.addEventListener("click", openLabReportModal);
+    if (openReportBtn) openReportBtn.addEventListener("click", openLabReportModal);
+    if (reportCloseBtn) reportCloseBtn.addEventListener("click", function () {
+        if (reportModalEl) reportModalEl.setAttribute("hidden", "");
+    });
+
     function computeLevelScorePreview(lvl, payload) {
         var par = LEVEL_PARS[lvl.id] || { parTime: 45, parPulses: 34 };
         var mult = lvl.mult || 1.0;
@@ -2901,7 +3384,11 @@
         var unused = Math.max(0, invTotal - payload.elements_used);
         var pOpt = Math.max(0, (par.parPulses - payload.pulses) * 8) + (unused * Math.round(220 * mult));
         var penalties = (payload.laser_hits * 150) + (payload.detector_burns * 200) + (payload.overheats * 100);
-        return Math.max(0, base + pTime + pOpt - penalties);
+        var raw = Math.max(0, base + pTime + pOpt - penalties);
+        var multBonus = 1.0
+            + (payload.laser_hits === 0 && payload.detector_burns === 0 && payload.overheats === 0 ? 0.15 : 0)
+            + (payload.first_shot_sniper && lvl.id >= 5 && payload.detector_burns === 0 ? 0.10 : 0);
+        return Math.max(0, Math.round(raw * multBonus));
     }
 
     function submitScore(lvl, onResult) {
@@ -2913,7 +3400,13 @@
             laser_hits: state.laserHits,
             detector_burns: state.detectorBurns,
             overheats: state.overheats,
-            elements_used: state.placed.length
+            elements_used: state.placed.length,
+            first_shot_sniper: (lvl.detectors && lvl.detectors.length > 0 && state.detectorBurns === 0 && !state.anyOverloadWarned),
+            took_risk_path: !!state.tookRiskPath,
+            replay_data: {
+                frames: state.replayFrames.slice(0, 620),
+                optics: state.replayOptics.slice(0, 115)
+            }
         };
         var estScore = computeLevelScorePreview(lvl, payload);
         if (!canSave || !scoreUrl || !payload.run_token) {
@@ -2934,7 +3427,10 @@
                 }
                 if (data.level_scores) state.cleared = data.level_scores;
                 state.totalScore = data.total_score;
+                if (typeof data.total_errors === "number") state.totalErrors = data.total_errors;
                 state.attemptsByLevel[String(lvl.id)] = data.official_used;
+                if (Array.isArray(data.my_badges)) state.badges = data.my_badges;
+                if (Array.isArray(data.my_badge_items)) state.badgeItems = data.my_badge_items;
                 if (data.is_official) {
                     state.maxUnlocked = Math.min(LEVELS.length, Math.max(state.maxUnlocked, lvl.id + 1));
                 } else if (!state.cleared[String(lvl.id)] && lvl.id >= state.maxUnlocked) {
@@ -2959,10 +3455,31 @@
         return d.innerHTML;
     }
 
+    function updateTableReplayButton() {
+        if (!tableReplayBtn) return;
+        if (state.boardTab === "all") {
+            tableReplayBtn.setAttribute("hidden", "");
+            return;
+        }
+        var lid = Number(state.boardTab);
+        var used = getOfficialUsed(lid);
+        var avail = !!(state.boardData && state.boardData.replay_available && state.boardData.replay_available[String(lid)]);
+        if (avail) {
+            tableReplayBtn.removeAttribute("hidden");
+            tableReplayBtn.textContent = used >= OFFICIAL_ATTEMPTS
+                ? ("🎬 بازپخش نفر اول م " + lid)
+                : ("🔒 بازپخش م " + lid + " (نیازمند ۲ تلاش)");
+            tableReplayBtn.onclick = function () { startReplay(lid); };
+        } else {
+            tableReplayBtn.setAttribute("hidden", "");
+        }
+    }
+
     function renderBoardRows() {
         var data = state.boardData;
         var boardBody = document.getElementById("opto-board-body");
         var col3Head = document.getElementById("opto-board-col3");
+        updateTableReplayButton();
         if (!boardBody || !data) return;
 
         if (state.boardTab === "all") {
@@ -2974,9 +3491,10 @@
                     '<td style="color:#fff;font-weight:700;">' + escapeHtml(row.name) + '</td>' +
                     '<td style="color:#38BDF8;font-weight:700;">' + row.max_level + '</td>' +
                     '<td style="color:#FCA5A5;font-weight:700;">' + (row.errors || 0) + '</td>' +
+                    '<td>' + (renderBadgesHtml(row.badge_items) || '<span style="color:#64748b;">—</span>') + '</td>' +
                     '<td style="color:#10B981;font-weight:800;">' + row.total_score + '</td>' +
                     '</tr>';
-            }).join("") : '<tr><td colspan="5" style="text-align:center;color:#94a3b8;">هنوز رکوردی ثبت نشده است.</td></tr>';
+            }).join("") : '<tr><td colspan="6" style="text-align:center;color:#94a3b8;">هنوز رکوردی ثبت نشده است.</td></tr>';
         } else {
             if (col3Head) col3Head.textContent = "زمان";
             var lvlRows = ((data.per_level || {})[String(state.boardTab)] || []).slice(0, 20);
@@ -2986,9 +3504,10 @@
                     '<td style="color:#fff;font-weight:700;">' + escapeHtml(row.name) + '</td>' +
                     '<td style="color:#38BDF8;font-weight:700;">' + row.time_s + 's</td>' +
                     '<td style="color:#FCA5A5;font-weight:700;">' + (row.errors || 0) + '</td>' +
+                    '<td>' + (renderBadgesHtml(row.badge_items) || '<span style="color:#64748b;">—</span>') + '</td>' +
                     '<td style="color:#10B981;font-weight:800;">' + row.score + '</td>' +
                     '</tr>';
-            }).join("") : '<tr><td colspan="5" style="text-align:center;color:#94a3b8;">رکوردی برای این مرحله ثبت نشده است.</td></tr>';
+            }).join("") : '<tr><td colspan="6" style="text-align:center;color:#94a3b8;">رکوردی برای این مرحله ثبت نشده است.</td></tr>';
         }
     }
 
@@ -3008,6 +3527,10 @@
                 var avHtml = row && row.avatar_url
                     ? '<img src="' + escapeHtml(row.avatar_url) + '" alt="' + escapeHtml(row.name) + '">'
                     : '<span>' + (row && row.name ? escapeHtml(row.name.charAt(0)) : "—") + '</span>';
+                var badgesHtml = (row && Array.isArray(row.badge_items) && row.badge_items.length)
+                    ? '<div class="opto-badge-row justify-center mt-1.5">' + row.badge_items.map(function (b) {
+                        return '<span class="opto-lab-badge opto-badge-' + escapeHtml(b.slug) + '" title="' + escapeHtml(b.title) + '">' + escapeHtml(b.label) + '</span>';
+                    }).join("") + '</div>' : "";
                 return '<div class="opto-podium-item is-updated">' +
                     '<div class="opto-podium-top">' +
                     '<div class="opto-podium-avatar">' + avHtml + '</div>' +
@@ -3015,6 +3538,7 @@
                     '</div>' +
                     '<div class="opto-podium-name">' + (row ? escapeHtml(row.name) : "—") + '</div>' +
                     '<div class="opto-podium-score">' + (row ? (row.total_score + " امتیاز · مرحله " + row.max_level + " · خطا: " + (row.errors || 0)) : "در انتظار رکورد") + '</div>' +
+                    badgesHtml +
                     '</div>';
             }).join("");
         }
@@ -3026,6 +3550,8 @@
                 var circleInner = row && row.avatar_url
                     ? '<img class="w-full h-full rounded-full object-cover" src="' + escapeHtml(row.avatar_url) + '" alt="' + escapeHtml(row.name) + '">'
                     : firstChar;
+                var bRow = (row && Array.isArray(row.badge_items) && row.badge_items.length)
+                    ? ('<div class="mt-1.5">' + renderBadgesHtml(row.badge_items) + '</div>') : '';
                 return '<div data-rank="' + rankNum + '" class="p-4 rounded-2xl bg-[#000814] border-2 rank-border flex items-center gap-3.5 shadow-lg">' +
                     '<div class="relative shrink-0">' +
                     '<div class="w-14 h-14 rounded-full bg-[#003566] border-2 rank-border flex items-center justify-center text-white font-extrabold text-sm overflow-hidden">' + circleInner + '</div>' +
@@ -3035,9 +3561,11 @@
                     '<div class="flex items-center justify-between gap-1 mb-0.5"><span class="text-[10px] font-extrabold rank-text">' + rankWords[idx] + '</span></div>' +
                     '<h4 class="text-xs sm:text-sm font-extrabold text-white truncate">' + (row ? escapeHtml(row.name) : "هنوز اعلام نشده") + '</h4>' +
                     (row ? '<div class="text-[10px] text-slate-300 truncate mt-0.5">' + row.total_score + ' امتیاز • مرحله ' + row.max_level + ' • خطا: ' + (row.errors || 0) + '</div>' : '') +
+                    bRow +
                     '</div></div>';
             }).join("");
         }
+        updateBriefingReplayBtn(getCurrentLvl());
         renderBoardRows();
     }
 
@@ -3068,6 +3596,10 @@
             try {
                 var proto = window.location.protocol === "https:" ? "wss:" : "ws:";
                 var sock = new WebSocket(proto + "//" + window.location.host + wsPath);
+                sock.onopen = function () {
+                    wsConnected = true;
+                    retry = 1500;
+                };
                 sock.onmessage = function (ev) {
                     try {
                         var msg = JSON.parse(ev.data);
@@ -3076,6 +3608,7 @@
                                 top3: msg.top3,
                                 leaderboard: msg.leaderboard,
                                 per_level: msg.per_level,
+                                replay_available: msg.replay_available,
                                 my_rank: state.boardData ? state.boardData.my_rank : null,
                                 my_score: state.boardData ? state.boardData.my_score : state.totalScore
                             };
@@ -3083,7 +3616,9 @@
                         }
                     } catch (e) {}
                 };
+                sock.onerror = function () { wsConnected = false; };
                 sock.onclose = function () {
+                    wsConnected = false;
                     retry = Math.min(retry * 1.5, 15000);
                     setTimeout(dial, retry);
                 };
@@ -3093,7 +3628,7 @@
     }
 
     // -----------------------------------------------------------------------
-    // Main Simulation Step (No Pause, No Timeout Loss, 0.5s Burnout Grace)
+    // Main Simulation Step (Live + Replay Mode + Badges + 1064nm IR Reveals)
     // -----------------------------------------------------------------------
     function resetAfterHazard(reasonText) {
         state.mouse.x = state.start.x;
@@ -3113,63 +3648,7 @@
         setMouseTelemetry(reasonText, false, "alert");
     }
 
-    function update(dt) {
-        updateBurnParticles(dt);
-        if (!state.running || state.completed) return;
-
-        // Live ascending timer — NO timeout loss!
-        state.elapsedMs += dt * 1000;
-        state.timeAcc += dt;
-        if (state.warnCooldown > 0) state.warnCooldown = Math.max(0, state.warnCooldown - dt);
-
-        var lvl = LEVELS[state.levelIdx];
-
-        lvl.plates.forEach(function (pl) {
-            if (Math.hypot(state.mouse.x - pl.x, state.mouse.y - pl.y) < 0.45) {
-                if (!state.platesState[pl.targetGate]) sfx.plate();
-                state.platesState[pl.targetGate] = pl.duration;
-            } else if (state.platesState[pl.targetGate] > 0) {
-                state.platesState[pl.targetGate] = Math.max(0, state.platesState[pl.targetGate] - dt);
-            }
-            var pm = plateMeshes[pl.targetGate];
-            if (pm) {
-                var active = (state.platesState[pl.targetGate] || 0) > 0;
-                pm.mat.color.setHex(active ? 0x10b981 : 0xffd60a);
-                pm.mat.emissive.setHex(active ? 0x10b981 : 0xffc300);
-                pm.mesh.position.y = active ? 0.012 : 0.03;
-            }
-        });
-
-        moveMouse(dt);
-
-        // Pulse spheres along fiber
-        while (pulseSpheres.length < state.pulseAnims.length) {
-            var sp = new THREE.Mesh(pulseGeo, pulseMat);
-            scene.add(sp);
-            pulseSpheres.push(sp);
-        }
-        while (pulseSpheres.length > state.pulseAnims.length) {
-            scene.remove(pulseSpheres.pop());
-        }
-        for (var p = state.pulseAnims.length - 1; p >= 0; p--) {
-            state.pulseAnims[p].t += dt * 3.4;
-            if (state.pulseAnims[p].t > 1) {
-                state.pulseAnims.splice(p, 1);
-                state.shockwave = 1.0;
-            } else if (currentFiberCurve && pulseSpheres[p]) {
-                pulseSpheres[p].position.copy(currentFiberCurve.getPointAt(state.pulseAnims[p].t));
-            }
-        }
-        if (state.shockwave > 0) {
-            state.shockwave = Math.max(0, state.shockwave - dt * 3.2);
-            shockwaveRing.material.opacity = state.shockwave;
-            var sc = 1 + (1 - state.shockwave) * 1.8;
-            shockwaveRing.scale.set(sc, sc, 1);
-        } else {
-            shockwaveRing.material.opacity = 0;
-        }
-
-        // Lasers & Ray-tracing (including Patrolling Rail + Dual Wavelength + Detectors)
+    function stepOpticsAndHazards(dt, lvl) {
         var segments = [];
         var detHits = (lvl.detectors || []).map(function () { return []; });
 
@@ -3202,11 +3681,10 @@
                     tracePacket(ox + dx * 0.01 + dy * 0.015, oy + dy * 0.01 - dx * 0.015, dx, dy, ls.power2 || 60, ls.wl2 || 532, ls.pol || 0, !!ls.wide, null, 0, segments, detHits, null);
                 }
             } else if (warning) {
-                traceWarningRay(ox, oy, dx, dy, segments);
+                traceWarningRay(ox, oy, dx, dy, ls.wl || 635, segments);
             }
         });
 
-        // Evaluate Detectors + 0.5s Overload / Wrong-Wavelength Grace Timer -> Burnout
         var lit = {};
         var anyBurned = false;
         var anyOverloading = false;
@@ -3225,8 +3703,9 @@
             });
 
             var dm = detectorMeshes[dIdx];
-            if (hasBad) {
+            if (hasBad && !state.replayMode) {
                 anyOverloading = true;
+                state.anyOverloadWarned = true;
                 state.detBadTimer[dIdx] = (state.detBadTimer[dIdx] || 0) + dt;
                 if (dm) {
                     var blink = Math.floor(state.timeAcc * 14) % 2 === 0;
@@ -3244,7 +3723,7 @@
             } else {
                 state.detBadTimer[dIdx] = Math.max(0, (state.detBadTimer[dIdx] || 0) - dt * 2.5);
                 if (hasGood) {
-                    if (!state.detectorsLit[dIdx]) sfx.detLock();
+                    if (!state.detectorsLit[dIdx] && !state.replayMode) sfx.detLock();
                     lit[dIdx] = true;
                 }
                 if (dm) {
@@ -3255,7 +3734,7 @@
             }
         });
 
-        if (anyOverloading && !anyBurned) {
+        if (anyOverloading && !anyBurned && !state.replayMode) {
             state.detTickAccum += dt;
             if (state.detTickAccum >= 0.14) {
                 state.detTickAccum = 0;
@@ -3267,6 +3746,135 @@
 
         state.detectorsLit = lit;
         updateBeams3D(segments);
+        return { segments: segments, lit: lit, anyBurned: anyBurned };
+    }
+
+    function updateReplayPlayback(dt, lvl) {
+        state.elapsedMs += dt * 1000;
+        state.timeAcc += dt;
+        var tSec = state.elapsedMs / 1000;
+        var rd = state.replayData || {};
+        var frames = rd.frames || [];
+        var optics = rd.optics || [];
+
+        while (state.replayOpticIdx < optics.length && optics[state.replayOpticIdx].t <= tSec) {
+            state.placed = (optics[state.replayOpticIdx].placed || []).map(function (o) {
+                return { cx: o.cx, cy: o.cy, kind: o.kind, angle: o.angle || 0 };
+            });
+            rebuildPlaced3D();
+            state.replayOpticIdx += 1;
+        }
+
+        if (frames.length) {
+            while (state.replayCursor + 1 < frames.length && frames[state.replayCursor + 1].t <= tSec) {
+                state.replayCursor += 1;
+            }
+            var fA = frames[state.replayCursor];
+            var fB = frames[Math.min(frames.length - 1, state.replayCursor + 1)];
+            var alpha = (fB.t > fA.t) ? Math.min(1, Math.max(0, (tSec - fA.t) / (fB.t - fA.t))) : 0;
+            state.mouse.x = fA.x + (fB.x - fA.x) * alpha;
+            state.mouse.y = fA.y + (fB.y - fA.y) * alpha;
+            state.mouse.angle = fA.a + (fB.a - fA.a) * alpha;
+            state.mouse.vx = fB.t > fA.t ? (fB.x - fA.x) / (fB.t - fA.t) : 0;
+            state.mouse.vy = fB.t > fA.t ? (fB.y - fA.y) / (fB.t - fA.t) : 0;
+        }
+
+        state.running = false;
+        moveMouse(dt);
+        stepOpticsAndHazards(dt, lvl);
+        updateHud();
+
+        if (tSec > state.replayDuration + 1.1) {
+            loadLevel(state.levelIdx, false);
+        }
+    }
+
+    function update(dt) {
+        updateBurnParticles(dt);
+        var lvl = getCurrentLvl();
+        if (state.replayMode) {
+            updateReplayPlayback(dt, lvl);
+            return;
+        }
+        if (!state.running || state.completed) return;
+
+        // Live ascending timer — NO timeout loss!
+        state.elapsedMs += dt * 1000;
+        state.timeAcc += dt;
+        if (state.warnCooldown > 0) state.warnCooldown = Math.max(0, state.warnCooldown - dt);
+
+        lvl.plates.forEach(function (pl) {
+            if (Math.hypot(state.mouse.x - pl.x, state.mouse.y - pl.y) < 0.45) {
+                if (!state.platesState[pl.targetGate]) sfx.plate();
+                state.platesState[pl.targetGate] = pl.duration;
+            } else if (state.platesState[pl.targetGate] > 0) {
+                state.platesState[pl.targetGate] = Math.max(0, state.platesState[pl.targetGate] - dt);
+            }
+            var pm = plateMeshes[pl.targetGate];
+            if (pm) {
+                var active = (state.platesState[pl.targetGate] || 0) > 0;
+                pm.mat.color.setHex(active ? 0x10b981 : 0xffd60a);
+                pm.mat.emissive.setHex(active ? 0x10b981 : 0xffc300);
+                pm.mesh.position.y = active ? 0.012 : 0.03;
+            }
+        });
+
+        moveMouse(dt);
+
+        // Dual-Path Risk Shortcut Tracking (Stages 6..10)
+        if (lvl.riskZone && !state.tookRiskPath) {
+            var mcx = Math.floor(state.mouse.x), mcy = Math.floor(state.mouse.y);
+            var rz = lvl.riskZone;
+            if (mcx >= rz.x1 && mcx <= rz.x2 && mcy >= rz.y1 && mcy <= rz.y2) {
+                state.tookRiskPath = true;
+            }
+        }
+
+        // Compact Replay Frame Sampling (every 0.15s)
+        state.replaySampleAcc += dt;
+        if (state.replayFrames.length === 0 || state.replaySampleAcc >= 0.15) {
+            state.replaySampleAcc = 0;
+            if (state.replayFrames.length < 620) {
+                state.replayFrames.push({
+                    t: Number((state.elapsedMs / 1000).toFixed(2)),
+                    x: Number(state.mouse.x.toFixed(2)),
+                    y: Number(state.mouse.y.toFixed(2)),
+                    a: Number(state.mouse.angle.toFixed(2))
+                });
+            }
+        }
+
+        // Pulse spheres along fiber
+        while (pulseSpheres.length < state.pulseAnims.length) {
+            var sp = new THREE.Mesh(pulseGeo, pulseMat);
+            scene.add(sp);
+            pulseSpheres.push(sp);
+        }
+        while (pulseSpheres.length > state.pulseAnims.length) {
+            scene.remove(pulseSpheres.pop());
+        }
+        for (var p = state.pulseAnims.length - 1; p >= 0; p--) {
+            state.pulseAnims[p].t += dt * 3.4;
+            if (state.pulseAnims[p].t > 1) {
+                state.pulseAnims.splice(p, 1);
+                state.shockwave = 1.0;
+            } else if (currentFiberCurve && pulseSpheres[p]) {
+                pulseSpheres[p].position.copy(currentFiberCurve.getPointAt(state.pulseAnims[p].t));
+            }
+        }
+        if (state.shockwave > 0) {
+            state.shockwave = Math.max(0, state.shockwave - dt * 3.2);
+            shockwaveRing.material.opacity = state.shockwave;
+            var sc = 1 + (1 - state.shockwave) * 1.8;
+            shockwaveRing.scale.set(sc, sc, 1);
+        } else {
+            shockwaveRing.material.opacity = 0;
+        }
+
+        var stepRes = stepOpticsAndHazards(dt, lvl);
+        var segments = stepRes.segments;
+        var lit = stepRes.lit;
+        var anyBurned = stepRes.anyBurned;
 
         // Exit ring glow
         var allDetectorsLit = (lvl.detectors || []).every(function (_, idx) { return !!lit[idx]; });
@@ -3302,6 +3910,14 @@
             state.running = false;
             state.completed = true;
             state.keys = {};
+            if (state.replayFrames.length < 620) {
+                state.replayFrames.push({
+                    t: Number((state.elapsedMs / 1000).toFixed(2)),
+                    x: Number(state.mouse.x.toFixed(2)),
+                    y: Number(state.mouse.y.toFixed(2)),
+                    a: Number(state.mouse.angle.toFixed(2))
+                });
+            }
             triggerOperatorReaction("win");
             setMouseTelemetry("رسیدن به اتاقک خروجی!", false, "pulse");
             sfx.win();
@@ -3325,9 +3941,17 @@
                         "سرعت: +" + (b.time_bonus || 0),
                         "بهره‌وری: +" + (b.opt_bonus || 0)
                     ];
+                    if (b.flawless_bonus) detailParts.push("بدون خطا: +" + b.flawless_bonus);
+                    if (b.sniper_bonus) detailParts.push("تک‌تیرانداز: +" + b.sniper_bonus);
                     if (b.laser_penalty) detailParts.push("لیزر: -" + b.laser_penalty);
                     if (b.burn_penalty) detailParts.push("سوختن دتکتور: -" + b.burn_penalty);
                     if (b.overheat_penalty) detailParts.push("داغی فیبر: -" + b.overheat_penalty);
+                    if (overlayBadgesEl && Array.isArray(res.badge_items) && res.badge_items.length) {
+                        overlayBadgesEl.innerHTML = res.badge_items.map(function (bg) {
+                            return '<span class="opto-lab-badge opto-badge-' + escapeHtml(bg.slug) + '">' + escapeHtml(bg.label) + '</span>';
+                        }).join("");
+                        overlayBadgesEl.removeAttribute("hidden");
+                    }
                     var rankPart = res.my_rank ? (" · رتبه: #" + res.my_rank) : "";
                     overlayDesc.textContent = modeTag + " | امتیاز مرحله: " + res.level_score + " (" + detailParts.join(" · ") + ") | مجموع رسمی: " + res.total_score + rankPart;
                 } else {
@@ -3382,6 +4006,6 @@
     loadLevel(0, false);
     refreshLeaderboard();
     connectLeaderboardWs();
-    setInterval(refreshLeaderboard, 18000);
+    setInterval(function () { if (!wsConnected) refreshLeaderboard(); }, 18000);
     requestAnimationFrame(loop);
 })();

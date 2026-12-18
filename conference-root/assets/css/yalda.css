@@ -191,3 +191,11 @@
 #yalda .opto-landing-op { width: 48px; height: 48px; border-radius: 12px; object-fit: cover; border: 2px solid #38bdf8; }
 #yalda .opto-landing-mouse { width: 156px; height: 156px; object-fit: contain; }
 #yalda .opto-landing-foot { font-size: 11px; font-weight: 800; color: #001d3d; }
+#yalda .opto-badge-row { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+#yalda .opto-lab-badge {
+  display: inline-flex; align-items: center; padding: 2px 7px; border-radius: 999px;
+  font-size: 9.5px; font-weight: 800; line-height: 1.4; white-space: nowrap;
+}
+#yalda .opto-badge-flawless { background: rgba(16,185,129,0.18); border: 1px solid rgba(52,211,153,0.55); color: #34d399; }
+#yalda .opto-badge-sniper { background: rgba(255,214,10,0.16); border: 1px solid rgba(255,214,10,0.55); color: #ffd60a; }
+#yalda .opto-badge-risk_taker { background: rgba(244,63,94,0.18); border: 1px solid rgba(251,113,133,0.55); color: #fb7185; }

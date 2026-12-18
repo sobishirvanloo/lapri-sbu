@@ -2,11 +2,11 @@
 {% block title %}{% if copy.chess.page_title %}{{ copy.chess.page_title }} | {% endif %}{% if yalda_event.title or copy.festival.page_title %}{{ yalda_event.title|default:copy.festival.page_title }} | {% endif %}{{ site_settings.short_title }}{% endblock %}
 {% block extra_head %}
 <link rel="stylesheet" href="/assets/css/yalda-utilities.css">
-<link rel="stylesheet" href="/assets/css/yalda.css?v=6">
-<link rel="stylesheet" href="/assets/css/opto_maze.css?v=12">
-<script defer src="/assets/js/yalda.js?v=6"></script>
+<link rel="stylesheet" href="/assets/css/yalda.css?v=7">
+<link rel="stylesheet" href="/assets/css/opto_maze.css?v=14">
+<script defer src="/assets/js/yalda.js?v=7"></script>
 <script defer src="/assets/js/vendor/three.min.js"></script>
-<script defer src="/assets/js/opto_maze.js?v=11"></script>
+<script defer src="/assets/js/opto_maze.js?v=13"></script>
 {% endblock %}
 {% block content %}
 <div id="yalda" dir="rtl">
@@ -45,6 +45,8 @@
            data-start-url="{% url 'content:yalda_chess_start' %}"
            data-score-url="{% url 'content:yalda_chess_score' %}"
            data-leaderboard-url="{% url 'content:yalda_chess_leaderboard' %}"
+           data-replay-url-tpl="/quantum-yalda/opto-mouse-maze/replay/__LEVEL__/"
+           data-standings-url="{% url 'content:yalda_chess_standings' %}"
            data-ws-url="/ws/opto-maze/"
            data-mirror-label="{{ copy.board.mirror_label }}"
            data-hit="{{ copy.board.hit }}">
@@ -75,6 +77,7 @@
               <span class="opto-pill" id="hud-errors-pill">خطاها: <strong id="hud-errors">0</strong></span>
               <span class="opto-pill">المان‌ها: <strong id="hud-elements">0 / 0</strong></span>
               <span class="opto-pill">امتیاز کل: <strong id="hud-score">0</strong></span>
+              <span class="opto-pill opto-ir-pill" id="hud-ir-pill" hidden>💳 کارت IR 1064nm فعال (موس روی میز)</span>
               <span class="opto-pill opto-gate-pill" id="hud-gate-pill" hidden>دروازه زرد: <strong id="hud-gate">0.0s</strong></span>
             </div>
           </div>
@@ -130,6 +133,11 @@
             </button>
             <span class="opto-cam-hint">درگ المان روی حفره M6 · چرخش ۱۵°: کلیک / راست‌کلیک / اسکرول / Q·E·R · حرکت: WASD / جهت‌نما</span>
 
+            <div id="opto-replay-bar" class="opto-replay-bar" hidden>
+              <span id="opto-replay-label">🎬 بازپخش رکورددار</span>
+              <button type="button" id="opto-replay-exit-btn" class="opto-btn">خروج از بازپخش ✕</button>
+            </div>
+
             <!-- پنل قوانین و هشدار پیش از شروع هر مرحله -->
             <div id="opto-briefing" class="opto-overlay-msg opto-briefing" hidden>
               <div class="opto-overlay-card opto-brief-card">
@@ -143,17 +151,24 @@
                   ⚠ روی دتکتورها فقط عدد هدف نمایش داده می‌شود. برخورد پرتو با توان بیش از حد یا طول موج اشتباه بیش از ۰.۵ ثانیه باعث سوختن دتکتور و ریست فوری مرحله می‌شود.
                 </div>
                 <p class="opto-brief-rules">
-                  می‌توانید هر مرحله را به‌تعداد نامحدود برای تمرین بازی کنید، اما فقط <strong>۲ تلاش موفق اول</strong> شما در جدول امتیازات ثبت و قفل می‌شود. بازی بدون توقف (Real-Time) است و محدودیت زمانی باخت ندارد.
+                  می‌توانید هر مرحله را به‌تعداد نامحدود برای تمرین بازی کنید، اما فقط <strong>۲ تلاش موفق اول</strong> شما در جدول امتیازات ثبت و قفل می‌شود. برای مراحل ۵ تا ۱۰ اعداد آزمایش در هر تلاش اختصاصی است. بازی بدون توقف (Real-Time) بوده و محدودیت زمانی باخت ندارد.
                 </p>
-                <button type="button" id="opto-brief-start-btn" class="opto-btn primary">شروع آزمایش ←</button>
+                <div class="flex flex-col gap-2">
+                  <button type="button" id="opto-brief-start-btn" class="opto-btn primary">شروع آزمایش ←</button>
+                  <button type="button" id="opto-brief-replay-btn" class="opto-btn opto-replay-lock-btn" disabled>🔒 تماشای بازپخش نفر اول (پس از اتمام ۲ تلاش امتیازی)</button>
+                </div>
               </div>
             </div>
 
             <div id="opto-overlay" class="opto-overlay-msg" hidden>
               <div class="opto-overlay-card">
                 <h3 id="opto-overlay-title"></h3>
+                <div id="opto-overlay-badges" class="opto-badge-row justify-center mb-3" hidden></div>
                 <p id="opto-overlay-desc"></p>
-                <button type="button" id="opto-overlay-btn" class="opto-btn primary"></button>
+                <div class="flex flex-wrap justify-center gap-2">
+                  <button type="button" id="opto-overlay-btn" class="opto-btn primary"></button>
+                  <button type="button" id="opto-share-report-btn" class="opto-btn opto-share-btn">📸 کارنامه آزمایشگاهی</button>
+                </div>
               </div>
             </div>
           </div>
@@ -238,10 +253,24 @@
               </div>
               <div class="opto-podium-name">{{ row.name }}</div>
               <div class="opto-podium-score">{{ row.total_score }} امتیاز · مرحله {{ row.max_level }} · خطا: {{ row.errors|default:0 }}</div>
+              {% if row.badge_items %}
+              <div class="opto-badge-row justify-center mt-1.5">
+                {% for b in row.badge_items %}
+                <span class="opto-lab-badge opto-badge-{{ b.slug }}" title="{{ b.title }}">{{ b.label }}</span>
+                {% endfor %}
+              </div>
+              {% endif %}
             </div>
             {% empty %}
             <p class="text-xs text-slate-300" style="grid-column: 1 / -1; text-align: center;">هنوز رکوردی ثبت نشده است؛ اولین نفر باشید!</p>
             {% endfor %}
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <a href="{% url 'content:yalda_chess_standings' %}" class="opto-standings-link">📊 مشاهده جدول ۵۰ نفر برتر ↗</a>
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" id="opto-report-open-btn" class="opto-standings-link is-gold">📸 کارنامه آزمایشگاهی من</button>
+              <button type="button" id="opto-table-replay-btn" class="opto-standings-link" hidden>🎬 بازپخش نفر اول مرحله</button>
+            </div>
           </div>
           <div id="opto-board-tabs" class="opto-board-tabs" role="tablist" aria-label="فیلتر جدول رتبه‌بندی بر اساس مرحله">
             <button type="button" class="opto-board-tab active" data-board-lvl="all">جدول کل</button>
@@ -264,6 +293,7 @@
                   <th>نام بازیکن</th>
                   <th id="opto-board-col3">مرحله</th>
                   <th>خطاها</th>
+                  <th>نشان‌ها</th>
                   <th>امتیاز</th>
                 </tr>
               </thead>
@@ -274,6 +304,15 @@
                   <td style="color:#fff;font-weight:700;">{{ row.name }}</td>
                   <td style="color:#38BDF8;font-weight:700;">{{ row.max_level }}</td>
                   <td style="color:#FCA5A5;font-weight:700;">{{ row.errors|default:0 }}</td>
+                  <td>
+                    <div class="opto-badge-row">
+                      {% for b in row.badge_items %}
+                      <span class="opto-lab-badge opto-badge-{{ b.slug }}" title="{{ b.title }}">{{ b.label }}</span>
+                      {% empty %}
+                      <span style="color:#64748b;">—</span>
+                      {% endfor %}
+                    </div>
+                  </td>
                   <td style="color:#10B981;font-weight:800;">{{ row.total_score }}</td>
                 </tr>
                 {% endfor %}
@@ -338,6 +377,22 @@
         <div id="chess-page-top3-grid" class="grid grid-cols-1 md:grid-cols-3 gap-5">{% include 'content/yalda_leaders.html' %}</div>
       </div>
 
+    </div>
+    <!-- مودال پیش‌نمایش و اشتراک کارنامه آزمایشگاهی فوتونیک (Viewport-Fixed) -->
+    <div id="opto-report-modal" class="opto-overlay-msg" hidden>
+      <div class="opto-overlay-card opto-report-card">
+        <div class="flex items-center justify-between gap-2 mb-3">
+          <h3 class="m-0">📸 کارنامه آزمایشگاه فوتونیک</h3>
+          <button type="button" id="opto-report-close" class="opto-btn">✕ بستن</button>
+        </div>
+        <div class="opto-report-img-wrap">
+          <img id="opto-report-img" alt="گزارش آزمایشگاه فوتونیک">
+        </div>
+        <div class="flex flex-wrap justify-center gap-2 mt-3">
+          <a id="opto-report-download" download="photonics-lab-report.png" class="opto-btn primary" style="text-decoration:none;">⬇ دانلود تصویر کارنامه</a>
+          <button type="button" id="opto-report-share" class="opto-btn">📤 اشتراک‌گذاری</button>
+        </div>
+      </div>
     </div>
     {% if section.is_locked or yalda_event.is_locked %}
     <div class="section-locked-overlay"><div class="section-locked-card">{% if yalda_event.is_locked %}{{ yalda_event.lock_message|default:'این بخش در حال حاضر غیرفعال است.' }}{% else %}{{ section.lock_message|default:'مهلت استفاده از این بخش به پایان رسیده است.' }}{% endif %}</div></div>

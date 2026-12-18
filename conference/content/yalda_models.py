@@ -210,6 +210,7 @@ class OptoMazeScore(models.Model):
     best_time_ms = models.PositiveIntegerField('بهترین زمان (میلی‌ثانیه)', default=0)
     total_errors = models.PositiveIntegerField('مجموع خطاهای رسمی', default=0)
     level_scores = models.JSONField('امتیاز هر مرحله', default=dict, blank=True)
+    badges = models.JSONField('نشان‌های افتخار', default=list, blank=True)
     updated_at = models.DateTimeField('آخرین ثبت', auto_now=True)
 
     class Meta:
@@ -238,6 +239,10 @@ class OptoMazeAttempt(models.Model):
     detector_burns = models.PositiveSmallIntegerField('سوختن دتکتور', default=0)
     overheats = models.PositiveSmallIntegerField('داغ‌شدن فیبر', default=0)
     elements_used = models.PositiveSmallIntegerField('المان‌های مصرفی', default=0)
+    variant_index = models.PositiveSmallIntegerField('نوع متغیر آزمایش', default=0)
+    variant_payload = models.JSONField('پارامترهای متغیر', default=dict, blank=True)
+    badges = models.JSONField('نشان‌های کسب‌شده', default=list, blank=True)
+    replay_data = models.JSONField('داده بازپخش', default=dict, blank=True)
     run_jti = models.CharField('شناسه توکن اجرا', max_length=64, unique=True)
     created_at = models.DateTimeField('زمان ثبت', auto_now_add=True)
 

@@ -27,4 +27,5 @@ class OptoMazeConsumer(AsyncJsonWebsocketConsumer):
             "top3": event.get("top3", []),
             "leaderboard": event.get("leaderboard", []),
             "per_level": event.get("per_level", {}),
+            "replay_available": event.get("replay_available", {}),
         })

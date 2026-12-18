@@ -9,6 +9,8 @@ urlpatterns = [
     path('opto-mouse-maze/start/', yalda.chess_start, name='yalda_chess_start'),
     path('opto-mouse-maze/score/', yalda.chess_score, name='yalda_chess_score'),
     path('opto-mouse-maze/leaderboard/', yalda.chess_leaderboard, name='yalda_chess_leaderboard'),
+    path('opto-mouse-maze/replay/<int:level>/', yalda.chess_replay, name='yalda_chess_replay'),
+    path('opto-mouse-maze/standings/', yalda.chess_standings, name='yalda_chess_standings'),
     path('leader-avatar/<str:token>/', yalda.leader_avatar, name='yalda_leader_avatar'),
     path('chess/', RedirectView.as_view(pattern_name='content:yalda_chess', permanent=False)),
     path('image/<uuid:pk>/', yalda.image, name='yalda_image'),

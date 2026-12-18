@@ -632,8 +632,11 @@ body.opto-fullframe-open #chatbot-launcher {
     flex-wrap: wrap;
     gap: 5px;
 }
-#view-chess .opto-board-tab {
-    padding: 4px 10px;
+#yalda .opto-board-tab {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 5px 11px;
     min-height: 0;
     border-radius: 9px;
     border: 1px solid #16456e;
@@ -645,11 +648,11 @@ body.opto-fullframe-open #chatbot-launcher {
     cursor: pointer;
     transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
-#view-chess .opto-board-tab:hover {
+#yalda .opto-board-tab:hover {
     border-color: #38bdf8;
     color: #ffffff;
 }
-#view-chess .opto-board-tab.active {
+#yalda .opto-board-tab.active {
     background: #38bdf8;
     border-color: #7dd3fc;
     color: #000814;
@@ -660,6 +663,144 @@ body.opto-fullframe-open #chatbot-launcher {
 }
 .opto-podium-item.is-updated {
     animation: podiumFlash 0.6s ease-out;
+}
+
+/* Lab Badges (Flawless, Sniper, Risk-Taker) */
+.opto-badge-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    align-items: center;
+}
+.opto-lab-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 7px;
+    border-radius: 999px;
+    font-size: 9.5px;
+    font-weight: 800;
+    line-height: 1.4;
+    white-space: nowrap;
+}
+.opto-badge-flawless {
+    background: rgba(16, 185, 129, 0.18);
+    border: 1px solid rgba(52, 211, 153, 0.55);
+    color: #34d399;
+}
+.opto-badge-sniper {
+    background: rgba(255, 214, 10, 0.16);
+    border: 1px solid rgba(255, 214, 10, 0.55);
+    color: #ffd60a;
+}
+.opto-badge-risk_taker {
+    background: rgba(244, 63, 94, 0.18);
+    border: 1px solid rgba(251, 113, 133, 0.55);
+    color: #fb7185;
+}
+
+/* 1064nm IR Sensor Card HUD Pill */
+#view-chess .opto-ir-pill {
+    background: #052e16;
+    border-color: #39ff14;
+    color: #39ff14;
+    box-shadow: 0 0 12px rgba(57, 255, 20, 0.25);
+}
+#view-chess .opto-ir-pill[hidden] { display: none; }
+
+/* Replay Bar & Lock Button */
+.opto-replay-bar {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    z-index: 6;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 7px 14px;
+    border-radius: 14px;
+    background: rgba(0, 29, 61, 0.92);
+    border: 1.5px solid #ffd60a;
+    color: #ffd60a;
+    font-size: 12px;
+    font-weight: 800;
+    backdrop-filter: blur(6px);
+}
+.opto-replay-bar[hidden] { display: none; }
+#view-chess .opto-replay-lock-btn {
+    width: 100%;
+    justify-content: center;
+    background: #f1f5f9;
+    color: #475569;
+    border-color: #cbd5e1;
+}
+#view-chess .opto-replay-lock-btn:not(:disabled) {
+    background: #001d3d;
+    border-color: #38bdf8;
+    color: #ffd60a;
+}
+#view-chess .opto-replay-lock-btn:disabled {
+    opacity: 0.7;
+    cursor: not-allowed;
+}
+
+/* Standings link & Lab Report Preview */
+#yalda .opto-standings-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 13px;
+    min-height: 0;
+    border-radius: 10px;
+    background: rgba(56, 189, 248, 0.14);
+    border: 1px solid rgba(56, 189, 248, 0.45);
+    color: #38bdf8;
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 800;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+#yalda .opto-standings-link[hidden] {
+    display: none;
+}
+#yalda .opto-standings-link:hover {
+    background: rgba(56, 189, 248, 0.25);
+    color: #ffffff;
+}
+#yalda .opto-standings-link.is-gold {
+    background: rgba(255, 214, 10, 0.14);
+    border-color: rgba(255, 214, 10, 0.5);
+    color: #ffd60a;
+}
+#yalda .opto-standings-link.is-gold:hover {
+    background: rgba(255, 214, 10, 0.26);
+    color: #ffffff;
+}
+#opto-report-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    background: rgba(0, 8, 20, 0.84);
+    backdrop-filter: blur(8px);
+    padding: 16px;
+    overflow-y: auto;
+}
+.opto-report-card {
+    max-width: 600px;
+    color: #001d3d;
+}
+.opto-report-img-wrap {
+    width: 100%;
+    border-radius: 16px;
+    overflow: hidden;
+    border: 2px solid #38bdf8;
+    background: #000814;
+}
+.opto-report-img-wrap img {
+    width: 100%;
+    height: auto;
+    display: block;
 }
 
 .opto-live-badge {
