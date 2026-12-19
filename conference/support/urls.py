@@ -8,6 +8,7 @@ app_name = "support"
 urlpatterns = [
     path("contact/", views.contact, name="contact"),
     path("chat/history/", views.chat_history, name="chat_history"),
+    path("chat/send/", views.chat_send, name="chat_send"),
     path("support/login/", views.SupportLoginView.as_view(), name="login"),
     path("support/logout/", views.SupportLogoutView.as_view(), name="logout"),
     path(

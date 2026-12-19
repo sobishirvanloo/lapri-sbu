@@ -13,6 +13,10 @@ def room_group(room_id):
     return f"support_room_{room_id}"
 
 
+def user_group(user_id):
+    return f"support_user_{user_id}"
+
+
 def agent_group(agent_id):
     return f"support_agent_{agent_id}"
 
@@ -29,8 +33,10 @@ def _send(group, payload):
         return False
 
 
-def notify_room(room_id, payload):
-    return _send(room_group(room_id), payload)
+def notify_room(room_id, payload, *, user_id=None):
+    sent_room = _send(room_group(room_id), payload)
+    sent_user = _send(user_group(user_id), payload) if user_id else False
+    return bool(sent_room or sent_user)
 
 
 def notify_agents(kind, *, room_id, agent_id=None):

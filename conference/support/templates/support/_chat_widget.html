@@ -7,6 +7,7 @@
      style="--chat-bg: {{ chat_settings.bg_color|default:'#F8FAFC' }}; --chat-header-bg: {{ chat_settings.header_bg_color|default:'#0369A1' }}; --chat-header-text: {{ chat_settings.header_text_color|default:'#FFFFFF' }}; --chat-border: {{ chat_settings.border_color|default:'#38BDF8' }}; --accent-primary: {{ chat_settings.accent_color|default:'#0284C7' }}; --accent-text: {{ chat_settings.accent_text_color|default:'#FFFFFF' }}; --chat-bot-bubble: {{ chat_settings.agent_bubble_bg_color|default:'#E2E8F0' }}; --chat-bot-text: {{ chat_settings.agent_bubble_text_color|default:'#0F172A' }}; --chat-chip-bg: {{ chat_settings.chip_bg_color|default:'#E0F2FE' }}; --chat-chip-text: {{ chat_settings.chip_text_color|default:'#0369A1' }}; --chat-chip-border: {{ chat_settings.chip_border_color|default:'#7DD3FC' }}; --chat-launcher-size: {{ chat_settings.launcher_px|default:120 }}px;"
      data-authenticated="{% if request.user.is_authenticated %}1{% else %}0{% endif %}"
      data-history-url="{% url 'support:chat_history' %}"
+     data-send-url="{% url 'support:chat_send' %}"
      data-contact-url="{% url 'support:contact' %}"
      data-default-theme="{{ chat_settings.default_theme|default:'icy' }}"
      data-animations="{% if chat_settings.robot_animations %}1{% else %}0{% endif %}"
@@ -55,7 +56,7 @@
                 {% endfor %}
             </div>
             {% endif %}
-            <form id="support-chat-form" class="support-chat-form" autocomplete="off">
+            <form id="support-chat-form" class="support-chat-form" autocomplete="off" data-csrf-token="{{ csrf_token }}">
                 <input type="text" id="support-chat-input" maxlength="2000" placeholder="{{ chat_settings.input_placeholder|default:'پیام خود را بنویسید…' }}" aria-label="متن پیام" />
                 <button type="submit">{{ chat_settings.send_button_label|default:'ارسال' }}</button>
             </form>
@@ -138,5 +139,5 @@
         <span class="support-chat-launcher-dot" aria-hidden="true"></span>
     </button>
 </div>
-<script src="{% static 'support/chat.js' %}?v=3" defer></script>
+<script src="{% static 'support/chat.js' %}?v=4" defer></script>
 {% endif %}

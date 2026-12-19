@@ -3,7 +3,7 @@ from channels.db import database_sync_to_async
 from channels.generic.websocket import AsyncJsonWebsocketConsumer
 
 from support import services
-from support.realtime import AGENT_INBOX_GROUP, agent_group, room_group
+from support.realtime import AGENT_INBOX_GROUP, agent_group, room_group, user_group
 
 
 class UserChatConsumer(AsyncJsonWebsocketConsumer):
@@ -21,10 +21,16 @@ class UserChatConsumer(AsyncJsonWebsocketConsumer):
             await self.close(code=4403)
             return
         self.user = user
+        self._sent_msg_ids = []
+        self._sent_msg_set = set()
+        self._last_agent_id = object()
+        await self.channel_layer.group_add(user_group(user.pk), self.channel_name)
         snapshot = await database_sync_to_async(services.open_room_snapshot)(user)
         if snapshot:
             self.room_id = snapshot["room_id"]
             await self.channel_layer.group_add(room_group(self.room_id), self.channel_name)
+            agent = snapshot.get("agent")
+            self._last_agent_id = agent.get("id") if agent else None
         await self.accept()
         await self.send_json(
             {
@@ -37,6 +43,8 @@ class UserChatConsumer(AsyncJsonWebsocketConsumer):
     async def disconnect(self, code):
         if self.room_id:
             await self.channel_layer.group_discard(room_group(self.room_id), self.channel_name)
+        if self.user is not None:
+            await self.channel_layer.group_discard(user_group(self.user.pk), self.channel_name)
 
     async def receive_json(self, content, **kwargs):
         if not isinstance(content, dict):
@@ -56,31 +64,52 @@ class UserChatConsumer(AsyncJsonWebsocketConsumer):
             return
 
         room_id = result["room_id"]
+        agent = result.get("agent")
         if room_id != self.room_id:
             if self.room_id:
                 await self.channel_layer.group_discard(room_group(self.room_id), self.channel_name)
             self.room_id = room_id
             await self.channel_layer.group_add(room_group(room_id), self.channel_name)
-            await self.send_json({"type": "chat.ready", "room_id": room_id, "agent": result["agent"]})
+            self._last_agent_id = agent.get("id") if agent else None
+            await self.send_json({"type": "chat.ready", "room_id": room_id, "agent": agent})
         elif result.get("agent_changed"):
-            await self.send_json({"type": "chat.agent", "agent": result["agent"]})
+            self._last_agent_id = agent.get("id") if agent else None
+            await self.send_json({"type": "chat.agent", "agent": agent})
 
-        await self.channel_layer.group_send(
-            room_group(room_id), {"type": "chat.message", "message": result["message"]}
-        )
-        agent = result.get("agent") or {}
+        payload = {"type": "chat.message", "message": result["message"]}
+        await self.channel_layer.group_send(room_group(room_id), payload)
+        await self.channel_layer.group_send(user_group(self.user.pk), payload)
+        agent_info = agent or {}
         await self.channel_layer.group_send(
             AGENT_INBOX_GROUP,
-            {"type": "inbox.event", "event": {"kind": "message", "room_id": room_id, "agent_id": agent.get("id")}},
+            {"type": "inbox.event", "event": {"kind": "message", "room_id": room_id, "agent_id": agent_info.get("id")}},
         )
 
     async def chat_message(self, event):
-        await self.send_json({"type": "chat.message", "message": event["message"]})
+        msg = event["message"]
+        msg_id = msg.get("id") if isinstance(msg, dict) else None
+        if msg_id is not None:
+            if msg_id in self._sent_msg_set:
+                return
+            self._sent_msg_set.add(msg_id)
+            self._sent_msg_ids.append(msg_id)
+            if len(self._sent_msg_ids) > 250:
+                self._sent_msg_set.discard(self._sent_msg_ids.pop(0))
+        await self.send_json({"type": "chat.message", "message": msg})
 
     async def chat_agent(self, event):
-        await self.send_json({"type": "chat.agent", "agent": event["agent"]})
+        agent = event.get("agent")
+        agent_id = agent.get("id") if isinstance(agent, dict) else None
+        if agent_id == self._last_agent_id:
+            return
+        self._last_agent_id = agent_id
+        await self.send_json({"type": "chat.agent", "agent": agent})
 
     async def chat_closed(self, event):
+        if self.room_id:
+            await self.channel_layer.group_discard(room_group(self.room_id), self.channel_name)
+            self.room_id = None
+            self._last_agent_id = None
         await self.send_json({"type": "chat.closed"})
 
 

@@ -128,9 +128,23 @@
 
     var ws = null;
     var started = false;
+    var initialLoaded = false;
     var closedByServer = false;
     var pingTimer = null;
+    var reconnectTimer = null;
+    var pollTimer = null;
+    var historyInFlight = false;
+    var currentRoomId = null;
+    var lastMessageId = 0;
+    var lastAgentId = undefined;
+    var welcomeEl = null;
     var seenMessages = Object.create(null);
+
+    function getCsrfToken() {
+        if (form.dataset.csrfToken) return form.dataset.csrfToken;
+        var match = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
+        return match ? decodeURIComponent(match[1]) : "";
+    }
 
     function showNotice(text) {
         if (!text) { notice.setAttribute("hidden", ""); notice.textContent = ""; return; }
@@ -148,11 +162,30 @@
         el.textContent = text;
         messagesEl.appendChild(el);
         scrollToEnd();
+        return el;
+    }
+
+    function handleAgentUpdate(agent, announce) {
+        var newId = agent && agent.id ? agent.id : null;
+        setAgent(agent);
+        if (announce && initialLoaded && newId !== null && newId !== lastAgentId && agent && agent.name) {
+            appendSystem("اپراتور " + agent.name + " به گفت‌وگو متصل شد.");
+        }
+        lastAgentId = newId;
     }
 
     function appendBubble(message) {
-        if (message.id && seenMessages[message.id]) return;
-        if (message.id) seenMessages[message.id] = true;
+        if (!message) return;
+        var msgId = parseInt(message.id, 10);
+        if (!isNaN(msgId) && msgId > 0) {
+            if (seenMessages[msgId]) return;
+            seenMessages[msgId] = true;
+            if (msgId > lastMessageId) lastMessageId = msgId;
+        }
+        if (welcomeEl && welcomeEl.parentNode) {
+            welcomeEl.parentNode.removeChild(welcomeEl);
+            welcomeEl = null;
+        }
         var el = document.createElement("div");
         el.className = "support-chat-bubble " + (message.is_agent ? "in" : "out");
         var body = document.createElement("span");
@@ -173,27 +206,61 @@
         closedByServer = true;
         submitBtn.disabled = true;
         input.disabled = true;
+        clearInterval(pingTimer);
+        clearTimeout(reconnectTimer);
+        clearTimeout(pollTimer);
+    }
+
+    function schedulePoll() {
+        clearTimeout(pollTimer);
+        if (closedByServer || !started) return;
+        var isWsOpen = ws && ws.readyState === WebSocket.OPEN;
+        // Fast fallback when WS is down; light safety-net catch-up even when WS is open.
+        var delay = isWsOpen ? 5000 : 2500;
+        pollTimer = setTimeout(function () {
+            if (!closedByServer && panel && !panel.hasAttribute("hidden") && !document.hidden) {
+                loadHistory(true);
+            }
+            schedulePoll();
+        }, delay);
+    }
+
+    function scheduleReconnect() {
+        clearTimeout(reconnectTimer);
+        if (closedByServer || !panel || panel.hasAttribute("hidden")) return;
+        reconnectTimer = setTimeout(connect, 2000);
     }
 
     function connect() {
+        if (closedByServer) return;
         if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) return;
         var scheme = window.location.protocol === "https:" ? "wss" : "ws";
-        ws = new WebSocket(scheme + "://" + window.location.host + "/ws/support/chat/");
+        try {
+            ws = new WebSocket(scheme + "://" + window.location.host + "/ws/support/chat/");
+        } catch (e) {
+            ws = null;
+            schedulePoll();
+            scheduleReconnect();
+            return;
+        }
         ws.onopen = function () {
             showNotice("");
             clearInterval(pingTimer);
             pingTimer = setInterval(function () {
                 if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: "ping" }));
             }, 25000);
+            // Catch up any messages sent while connecting or reconnecting.
+            loadHistory(true);
+            schedulePoll();
         };
         ws.onmessage = function (evt) {
             var data;
             try { data = JSON.parse(evt.data); } catch (e) { return; }
             if (data.type === "chat.ready") {
-                setAgent(data.agent);
+                if (data.room_id) currentRoomId = data.room_id;
+                handleAgentUpdate(data.agent, false);
             } else if (data.type === "chat.agent") {
-                setAgent(data.agent);
-                if (data.agent && data.agent.name) appendSystem("اپراتور " + data.agent.name + " به گفت‌وگو متصل شد.");
+                handleAgentUpdate(data.agent, true);
             } else if (data.type === "chat.message") {
                 appendBubble(data.message);
             } else if (data.type === "chat.error") {
@@ -203,6 +270,9 @@
                 setClosedState();
             }
         };
+        ws.onerror = function () {
+            schedulePoll();
+        };
         ws.onclose = function (evt) {
             clearInterval(pingTimer);
             ws = null;
@@ -211,14 +281,23 @@
                 setClosedState();
                 return;
             }
-            if (!closedByServer && panel && !panel.hasAttribute("hidden")) {
-                setTimeout(connect, 3000);
-            }
+            schedulePoll();
+            scheduleReconnect();
         };
     }
 
-    function loadHistory() {
-        fetch(root.dataset.historyUrl, { credentials: "same-origin", headers: { Accept: "application/json" } })
+    function loadHistory(incremental) {
+        if (historyInFlight || closedByServer) return;
+        historyInFlight = true;
+        var url = root.dataset.historyUrl;
+        if (incremental && lastMessageId > 0) {
+            url += (url.indexOf("?") === -1 ? "?" : "&") + "after=" + encodeURIComponent(String(lastMessageId));
+        }
+        fetch(url, {
+            credentials: "same-origin",
+            cache: "no-store",
+            headers: { Accept: "application/json" }
+        })
             .then(function (r) { return r.ok ? r.json() : null; })
             .then(function (data) {
                 if (!data) return;
@@ -227,37 +306,105 @@
                     setClosedState();
                     return;
                 }
-                setAgent(data.agent);
-                (data.messages || []).forEach(appendBubble);
-                if (!data.messages || data.messages.length === 0) {
-                    appendSystem(welcomeText);
+                if (currentRoomId !== null && data.room_id === null) {
+                    appendSystem("این گفت‌وگو بسته شد. برای شروع دوباره صفحه را تازه کنید.");
+                    setClosedState();
+                    return;
+                }
+                if (data.room_id) currentRoomId = data.room_id;
+                handleAgentUpdate(data.agent, Boolean(incremental && initialLoaded));
+                var msgs = data.messages || [];
+                msgs.forEach(appendBubble);
+                if (!initialLoaded) {
+                    initialLoaded = true;
+                    if (msgs.length === 0 && lastMessageId === 0 && !welcomeEl) {
+                        welcomeEl = appendSystem(welcomeText);
+                    }
                 }
             })
-            .catch(function () {});
+            .catch(function () {})
+            .finally(function () {
+                historyInFlight = false;
+            });
     }
 
     function start() {
+        if (closedByServer) return;
         if (started) {
-            if (!closedByServer) connect();
+            loadHistory(true);
+            connect();
+            schedulePoll();
             return;
         }
         started = true;
-        loadHistory();
+        loadHistory(false);
         connect();
+        schedulePoll();
+    }
+
+    function sendViaHttp(cleaned) {
+        var sendUrl = root.dataset.sendUrl;
+        if (!sendUrl) {
+            showNotice("اتصال برقرار نیست؛ کمی بعد دوباره تلاش کنید.");
+            connect();
+            return;
+        }
+        fetch(sendUrl, {
+            method: "POST",
+            credentials: "same-origin",
+            cache: "no-store",
+            headers: {
+                Accept: "application/json",
+                "Content-Type": "application/json",
+                "X-CSRFToken": getCsrfToken()
+            },
+            body: JSON.stringify({ body: cleaned })
+        })
+            .then(function (r) {
+                return r.json().catch(function () { return {}; }).then(function (data) {
+                    return { ok: r.ok, data: data };
+                });
+            })
+            .then(function (res) {
+                if (!res.ok || !res.data.ok) {
+                    showNotice((res.data && res.data.text) || "ارسال پیام ناموفق بود.");
+                    if (res.data && res.data.close) setClosedState();
+                    return;
+                }
+                showNotice("");
+                if (res.data.room_id) currentRoomId = res.data.room_id;
+                handleAgentUpdate(res.data.agent, true);
+                appendBubble(res.data.message);
+                connect();
+                schedulePoll();
+            })
+            .catch(function () {
+                showNotice("اتصال برقرار نیست؛ کمی بعد دوباره تلاش کنید.");
+                connect();
+                schedulePoll();
+            });
     }
 
     function sendText(text) {
         var cleaned = (text || "").trim();
         if (!cleaned || closedByServer) return false;
-        if (!ws || ws.readyState !== WebSocket.OPEN) {
-            showNotice("اتصال برقرار نیست؛ کمی بعد دوباره تلاش کنید.");
-            connect();
-            return false;
-        }
         showNotice("");
-        ws.send(JSON.stringify({ type: "message", body: cleaned }));
+        if (ws && ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({ type: "message", body: cleaned }));
+            return true;
+        }
+        // Fallback over HTTP when WebSocket is dropped or blocked by proxy/network.
+        sendViaHttp(cleaned);
         return true;
     }
+
+    document.addEventListener("visibilitychange", function () {
+        if (!document.hidden && started && !closedByServer && panel && !panel.hasAttribute("hidden")) {
+            loadHistory(true);
+            connect();
+            schedulePoll();
+        }
+    });
 
     launcher.addEventListener("click", function () {
         if (!panel.hasAttribute("hidden")) start();

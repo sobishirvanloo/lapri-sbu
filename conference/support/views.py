@@ -10,6 +10,7 @@ from django.db import transaction
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse_lazy
+from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from accounts.models import User
@@ -122,22 +123,83 @@ def contact(request):
     )
 
 
+@never_cache
 @require_GET
 def chat_history(request):
     if not request.user.is_authenticated:
-        return JsonResponse({"detail": "login_required"}, status=401)
+        resp = JsonResponse({"detail": "login_required"}, status=401)
+        resp["Cache-Control"] = "private, no-store"
+        return resp
     user = request.user
     if services.is_support_banned(user):
-        return JsonResponse({"banned": True, "room_id": None, "agent": None, "messages": []})
+        resp = JsonResponse({"banned": True, "room_id": None, "agent": None, "messages": []})
+        resp["Cache-Control"] = "private, no-store"
+        return resp
     room = services.open_room_for(user)
     if room is None:
-        return JsonResponse({"room_id": None, "agent": None, "messages": []})
-    messages_qs = room.messages.all()[:200]
-    return JsonResponse(
+        resp = JsonResponse({"room_id": None, "agent": None, "messages": []})
+        resp["Cache-Control"] = "private, no-store"
+        return resp
+    after_raw = request.GET.get("after", "").strip()
+    if after_raw.isdecimal() and len(after_raw) <= 18:
+        messages_qs = list(room.messages.filter(pk__gt=int(after_raw)).order_by("pk")[:200])
+    else:
+        messages_qs = list(reversed(list(room.messages.order_by("-pk")[:200])))
+    resp = JsonResponse(
         {
             "room_id": room.pk,
             "agent": services.agent_payload(room.agent),
             "messages": [services.serialize_message(m) for m in messages_qs],
+        }
+    )
+    resp["Cache-Control"] = "private, no-store"
+    return resp
+
+
+@never_cache
+@require_POST
+def chat_send(request):
+    """HTTP fallback for sending chat messages when WebSocket upgrade is unavailable."""
+    if not request.user.is_authenticated or not request.user.is_active:
+        return JsonResponse({"ok": False, "code": "login_required", "text": "ابتدا وارد حساب کاربری شوید."}, status=401)
+    if request.content_type == "application/json":
+        try:
+            payload = json.loads(request.body or b"{}")
+        except (ValueError, TypeError):
+            return JsonResponse({"ok": False, "code": "invalid_json", "text": "درخواست نامعتبر است."}, status=400)
+        body = payload.get("body") if isinstance(payload, dict) else None
+    else:
+        body = request.POST.get("body")
+    if not isinstance(body, str):
+        return JsonResponse({"ok": False, "code": "invalid_body", "text": "متن پیام نامعتبر است."}, status=400)
+
+    result = services.post_user_chat_message(
+        request.user, body, ip=services.request_client_ip(request)
+    )
+    if not result["ok"]:
+        status = 403 if result["code"] == "banned" else (429 if result["code"] == "rate_limit" else 400)
+        return JsonResponse(
+            {"ok": False, "code": result["code"], "text": result["text"], "close": bool(result.get("close"))},
+            status=status,
+        )
+
+    user_id = request.user.pk
+    room_id = result["room_id"]
+    agent = result.get("agent") or {}
+
+    def broadcast():
+        notify_room(room_id, {"type": "chat.message", "message": result["message"]}, user_id=user_id)
+        if result.get("agent_changed"):
+            notify_room(room_id, {"type": "chat.agent", "agent": result["agent"]}, user_id=user_id)
+        notify_agents("message", room_id=room_id, agent_id=agent.get("id"))
+
+    transaction.on_commit(broadcast)
+    return JsonResponse(
+        {
+            "ok": True,
+            "room_id": room_id,
+            "message": result["message"],
+            "agent": result["agent"],
         }
     )
 
@@ -305,10 +367,12 @@ def api_room_detail(request, pk):
         status = 403 if result["code"] == "forbidden" else 400
         return JsonResponse({"ok": False, "code": result["code"], "text": result["text"]}, status=status)
 
+    room_user_id = room.user_id
+
     def broadcast():
-        notify_room(result["room_id"], {"type": "chat.message", "message": result["message"]})
+        notify_room(result["room_id"], {"type": "chat.message", "message": result["message"]}, user_id=room_user_id)
         if result.get("claimed"):
-            notify_room(result["room_id"], {"type": "chat.agent", "agent": result["agent"]})
+            notify_room(result["room_id"], {"type": "chat.agent", "agent": result["agent"]}, user_id=room_user_id)
             notify_agents("room_claimed", room_id=result["room_id"], agent_id=request.user.pk)
     transaction.on_commit(broadcast)
     return JsonResponse(
@@ -328,8 +392,14 @@ def api_claim(request, pk):
     if room is None:
         return JsonResponse({"ok": False, "text": "این گفت‌وگو قابل پذیرش نیست."}, status=409)
     agent = services.agent_payload(request.user)
-    notify_room(pk, {"type": "chat.agent", "agent": agent})
-    notify_agents("room_claimed", room_id=pk, agent_id=request.user.pk)
+    room_user_id = room.user_id
+    agent_id = request.user.pk
+
+    def broadcast():
+        notify_room(pk, {"type": "chat.agent", "agent": agent}, user_id=room_user_id)
+        notify_agents("room_claimed", room_id=pk, agent_id=agent_id)
+
+    transaction.on_commit(broadcast)
     return JsonResponse({"ok": True, "agent": agent})
 
 
@@ -339,8 +409,14 @@ def api_close(request, pk):
     room = services.close_room(request.user, pk)
     if room is None:
         return JsonResponse({"ok": False, "text": "این گفت‌وگو قابل بستن نیست."}, status=409)
-    notify_room(pk, {"type": "chat.closed"})
-    notify_agents("room_closed", room_id=pk, agent_id=request.user.pk)
+    room_user_id = room.user_id
+    agent_id = request.user.pk
+
+    def broadcast():
+        notify_room(pk, {"type": "chat.closed"}, user_id=room_user_id)
+        notify_agents("room_closed", room_id=pk, agent_id=agent_id)
+
+    transaction.on_commit(broadcast)
     return JsonResponse({"ok": True})
 
 
@@ -354,6 +430,12 @@ def api_ban(request, pk):
     if target.is_superuser or target.is_staff:
         return JsonResponse({"ok": False, "text": "این حساب قابل مسدودسازی نیست."}, status=400)
     services.ban_user_from_support(target, actor=request.user, request=request)
-    notify_room(pk, {"type": "chat.closed"})
-    notify_agents("user_banned", room_id=pk, agent_id=request.user.pk)
+    target_id = target.pk
+    agent_id = request.user.pk
+
+    def broadcast():
+        notify_room(pk, {"type": "chat.closed"}, user_id=target_id)
+        notify_agents("user_banned", room_id=pk, agent_id=agent_id)
+
+    transaction.on_commit(broadcast)
     return JsonResponse({"ok": True})

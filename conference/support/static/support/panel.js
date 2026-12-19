@@ -40,6 +40,7 @@
     var ws = null;
     var refreshTimer = null;
     var pingTimer = null;
+    var reconnectTimer = null;
 
     function showError(text) {
         if (!text) { errorEl.setAttribute("hidden", ""); errorEl.textContent = ""; return; }
@@ -263,15 +264,42 @@
             .catch(function (err) { showError(err.message); });
     });
 
+    function scheduleRefresh() {
+        clearTimeout(refreshTimer);
+        var delay = ws && ws.readyState === WebSocket.OPEN ? 8000 : 3000;
+        refreshTimer = setTimeout(function () {
+            if (!document.hidden) {
+                refreshRooms();
+                refreshTickets();
+                reloadCurrent();
+            }
+            scheduleRefresh();
+        }, delay);
+    }
+
     function connectWs() {
+        if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) return;
         var scheme = window.location.protocol === "https:" ? "wss" : "ws";
-        ws = new WebSocket(scheme + "://" + window.location.host + "/ws/support/agent/");
+        try {
+            ws = new WebSocket(scheme + "://" + window.location.host + "/ws/support/agent/");
+        } catch (e) {
+            ws = null;
+            presenceEl.textContent = "قطع شد";
+            clearTimeout(reconnectTimer);
+            reconnectTimer = setTimeout(connectWs, 3000);
+            scheduleRefresh();
+            return;
+        }
         ws.onopen = function () {
             presenceEl.textContent = "آنلاین";
             clearInterval(pingTimer);
             pingTimer = setInterval(function () {
                 if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: "ping" }));
             }, 25000);
+            refreshRooms();
+            refreshTickets();
+            reloadCurrent();
+            scheduleRefresh();
         };
         ws.onmessage = function (evt) {
             var data;
@@ -286,20 +314,37 @@
                 refreshTickets();
             }
         };
+        ws.onerror = function () {
+            scheduleRefresh();
+        };
         ws.onclose = function () {
+            clearInterval(pingTimer);
+            ws = null;
             presenceEl.textContent = "قطع شد";
-            setTimeout(connectWs, 4000);
+            clearTimeout(reconnectTimer);
+            reconnectTimer = setTimeout(connectWs, 3000);
+            scheduleRefresh();
         };
     }
+
+    document.addEventListener("visibilitychange", function () {
+        if (!document.hidden) {
+            refreshRooms();
+            refreshTickets();
+            reloadCurrent();
+            connectWs();
+            scheduleRefresh();
+        }
+    });
 
     presenceEl.textContent = "در حال اتصال…";
     refreshRooms();
     refreshTickets();
     connectWs();
-    refreshTimer = setInterval(function () {
-        refreshRooms();
-        refreshTickets();
-        reloadCurrent();
-    }, 10000);
-    window.addEventListener("beforeunload", function () { clearInterval(refreshTimer); });
+    scheduleRefresh();
+    window.addEventListener("beforeunload", function () {
+        clearTimeout(refreshTimer);
+        clearTimeout(reconnectTimer);
+        clearInterval(pingTimer);
+    });
 })();

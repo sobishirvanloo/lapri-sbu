@@ -106,3 +106,174 @@ class UnreadWorkTests(TestCase):
         rejected = services.post_agent_message(self.agent, room, "one too many")
         self.assertEqual(rejected["code"], "rate_limit")
         self.assertTrue(services.post_user_chat_message(self.student, "hello")["ok"])
+
+    def test_chat_history_no_store_after_filter_and_latest_window(self):
+        from support.models import ChatMessage
+
+        self.client.force_login(self.student)
+        room = ChatRoom.objects.create(user=self.student, agent=self.agent)
+        msgs = [
+            ChatMessage.objects.create(
+                room=room,
+                sender=self.student,
+                sender_name=self.student.display_name,
+                sender_username=self.student.username,
+                is_agent=False,
+                body=f"m{i}",
+            )
+            for i in range(205)
+        ]
+        full = self.client.get(reverse("support:chat_history"))
+        self.assertEqual(full.status_code, 200)
+        self.assertIn("no-store", full["Cache-Control"])
+        full_data = full.json()
+        self.assertEqual(len(full_data["messages"]), 200)
+        self.assertEqual(full_data["messages"][0]["body"], "m5")
+        self.assertEqual(full_data["messages"][-1]["body"], "m204")
+
+        inc = self.client.get(reverse("support:chat_history"), {"after": msgs[202].pk})
+        self.assertEqual(inc.status_code, 200)
+        self.assertEqual([m["body"] for m in inc.json()["messages"]], ["m203", "m204"])
+
+    def test_chat_send_http_fallback_auth_and_broadcast(self):
+        from unittest.mock import patch
+
+        anon = self.client.post(
+            reverse("support:chat_send"),
+            data=json.dumps({"body": "hi"}),
+            content_type="application/json",
+        )
+        self.assertEqual(anon.status_code, 401)
+
+        self.client.force_login(self.student)
+        with patch("support.views.notify_room") as notify_room, patch("support.views.notify_agents") as notify_agents:
+            with self.captureOnCommitCallbacks(execute=True):
+                res = self.client.post(
+                    reverse("support:chat_send"),
+                    data=json.dumps({"body": "پیام از HTTP"}),
+                    content_type="application/json",
+                )
+        self.assertEqual(res.status_code, 200)
+        payload = res.json()
+        self.assertTrue(payload["ok"])
+        self.assertEqual(payload["message"]["body"], "پیام از HTTP")
+        notify_room.assert_called_once()
+        self.assertEqual(notify_room.call_args.kwargs["user_id"], self.student.pk)
+        notify_agents.assert_called_once()
+
+        self.student.is_support_banned = True
+        self.student.save(update_fields=["is_support_banned"])
+        banned = self.client.post(
+            reverse("support:chat_send"),
+            data=json.dumps({"body": "blocked"}),
+            content_type="application/json",
+        )
+        self.assertEqual(banned.status_code, 403)
+
+    def test_widget_and_panel_include_bumped_live_chat_assets(self):
+        self.client.force_login(self.student)
+        home = self.client.get("/")
+        self.assertContains(home, "support/chat.js?v=4")
+        self.assertContains(home, reverse("support:chat_send"))
+        self.assertContains(home, "data-csrf-token=")
+
+        self.client.force_login(self.agent)
+        panel = self.client.get(reverse("support:panel"))
+        self.assertContains(panel, "support/panel.js?v=2")
+
+
+from django.test import TransactionTestCase, override_settings
+
+
+@override_settings(CHANNEL_LAYERS={"default": {"BACKEND": "channels.layers.InMemoryChannelLayer"}})
+class LiveChatDeliveryTests(TransactionTestCase):
+    def setUp(self):
+        seed()
+        self.agent = make_user("live_agent", User.Roles.SUPPORT_AGENT)
+        self.student = make_student("live_student")
+
+    def test_user_socket_opened_before_room_receives_admin_reply_once(self):
+        from asgiref.sync import async_to_sync
+        from channels.db import database_sync_to_async
+        from channels.testing import WebsocketCommunicator
+        from support.consumers import UserChatConsumer
+
+        async def app(scope, receive, send):
+            scope = dict(scope, user=self.student)
+            await UserChatConsumer.as_asgi()(scope, receive, send)
+
+        self.client.force_login(self.agent)
+
+        async def scenario():
+            # Connect BEFORE any room exists in DB (simulating idle or second tab)
+            comm = WebsocketCommunicator(app, "/ws/support/chat/")
+            connected, _ = await comm.connect()
+            self.assertTrue(connected)
+            ready = await comm.receive_json_from()
+            self.assertIsNone(ready["room_id"])
+
+            # Room gets created from another tab / HTTP fallback
+            created = await database_sync_to_async(services.post_user_chat_message)(self.student, "از تب دوم")
+            room_id = created["room_id"]
+            await database_sync_to_async(services.claim_room)(self.agent, room_id)
+
+            # Admin replies via HTTP endpoint
+            response = await database_sync_to_async(self.client.post)(
+                reverse("support:api_room_detail", args=[room_id]),
+                data=json.dumps({"body": "پاسخ فوری بدون رفرش"}),
+                content_type="application/json",
+            )
+            self.assertEqual(response.status_code, 200)
+            event = await comm.receive_json_from(timeout=2)
+            self.assertEqual(event["type"], "chat.message")
+            self.assertEqual(event["message"]["body"], "پاسخ فوری بدون رفرش")
+            # Ensure no duplicate copy arrives
+            self.assertTrue(await comm.receive_nothing(timeout=0.15))
+            await comm.disconnect()
+
+        async_to_sync(scenario)()
+
+    def test_http_fallback_send_delivers_live_to_agent_and_user(self):
+        from asgiref.sync import async_to_sync
+        from channels.db import database_sync_to_async
+        from channels.testing import WebsocketCommunicator
+        from support.consumers import AgentInboxConsumer, UserChatConsumer
+
+        async def agent_app(scope, receive, send):
+            scope = dict(scope, user=self.agent)
+            await AgentInboxConsumer.as_asgi()(scope, receive, send)
+
+        async def user_app(scope, receive, send):
+            scope = dict(scope, user=self.student)
+            await UserChatConsumer.as_asgi()(scope, receive, send)
+
+        self.client.force_login(self.student)
+
+        async def scenario():
+            a_comm = WebsocketCommunicator(agent_app, "/ws/support/agent/")
+            self.assertTrue((await a_comm.connect())[0])
+            await a_comm.receive_json_from()
+
+            u_comm = WebsocketCommunicator(user_app, "/ws/support/chat/")
+            self.assertTrue((await u_comm.connect())[0])
+            await u_comm.receive_json_from()
+
+            resp = await database_sync_to_async(self.client.post)(
+                reverse("support:chat_send"),
+                data=json.dumps({"body": "پیام جایگزین"}),
+                content_type="application/json",
+            )
+            self.assertEqual(resp.status_code, 200)
+            u_ev = await u_comm.receive_json_from(timeout=2)
+            self.assertEqual(u_ev["type"], "chat.message")
+            self.assertEqual(u_ev["message"]["body"], "پیام جایگزین")
+            self.assertTrue(await u_comm.receive_nothing(timeout=0.15))
+
+            a_ev = await a_comm.receive_json_from(timeout=2)
+            self.assertEqual(a_ev["type"], "inbox.event")
+            self.assertEqual(a_ev["event"]["kind"], "message")
+
+            await u_comm.disconnect()
+            await a_comm.disconnect()
+
+        async_to_sync(scenario)()
