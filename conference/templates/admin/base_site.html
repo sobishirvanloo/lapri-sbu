@@ -3,36 +3,18 @@
 
 {% block title %}{% if subtitle %}{{ subtitle }} | {% endif %}{{ title }} | {{ site_title|default:_('مدیریت') }}{% endblock %}
 
+{% block extrahead %}
+{{ block.super }}
+<link rel="stylesheet" href="{% static 'css/admin_panel.css' %}">
+{% if request.resolver_match.namespace == 'creator_admin' and has_permission %}
+<script defer src="{% static 'js/photo_review_alerts.js' %}"></script>
+{% endif %}
+{% endblock %}
+
 {% block branding %}
 <div id="site-name"><a href="{% url 'admin:index' %}">{{ site_header|default:_('مدیریت') }}</a></div>
-{% if has_permission %}<a href="{% url 'content:home' %}">بازگشت به صفحه اصلی</a>{% endif %}
-{% if request.resolver_match.namespace == 'reviewer_admin' and has_permission %}
-    <a href="{% url 'reviewer_admin:reviews_reviewsection_changelist' %}">باز/بسته‌کردن بخش‌های داوری</a>
-    | <a href="{% url 'reviewer_admin:reviews_review_all_reviews' %}">همه فرم‌ها و دانلود داوری‌ها</a>
-    | <a href="{% url 'reviewer_admin:reviews_paper_bulk_upload' %}">بارگذاری ZIP و CSV مقالات</a>
-    | <a href="{% url 'reviewer_admin:professor_access' %}">دسترسی داوری اساتید</a>
-{% endif %}
-{% if request.resolver_match.namespace == 'student_admin' and has_permission %}
-    <a href="{% url 'student_admin:competitions' %}">شرکت‌کنندگان مسابقات (CSV/PDF)</a>
-{% endif %}
-{% if request.resolver_match.namespace == 'creator_admin' and has_permission %}
-    <a href="{% url 'creator_admin:content_sitepopup_changelist' %}">اعلان‌های پاپ‌آپ سایت</a>
-    <a href="{% url 'creator_admin:photo_review' %}" id="photo-notification-link" data-feed="{% url 'creator_admin:photo_notification_feed' %}">بررسی تصاویر <span id="photo-notification-count" aria-live="polite"></span></a>
-    <script defer src="{% static 'js/photo_review_alerts.js' %}"></script>
-    <a href="{% url 'creator_admin:opto_maze_reset' %}">بازنشانی امتیاز بازی</a>
-{% endif %}
-{% if user.is_superuser %}
-    <div style="margin-top:6px;font-size:13px;font-weight:normal;opacity:.9">
-        مدیر کل:
-        <a href="{% url 'reviewer_admin:index' %}">مدیریت داوری</a>
-        |
-        <a href="{% url 'student_admin:index' %}">مدیریت شرکت‌کنندگان</a>
-        |
-        <a href="{% url 'creator_admin:index' %}">مدیریت محتوا</a>
-        | <a href="{% url 'student_admin:registration' %}">تنظیمات ثبت‌نام</a>
-        | <a href="{% url 'creator_admin:opto_maze_solutions' %}">راه‌حل شماتیک هزارتو</a>
-        | <a href="{% url 'student_admin:server_status' %}">وضعیت رم و فضای سرور</a>
-    </div>
+{% if has_permission %}
+    <a class="adm-home-pill" href="/">بازگشت به صفحه اصلی</a>
 {% endif %}
 {% if user.is_anonymous %}
     {% include "admin/color_theme_toggle.html" %}
@@ -40,3 +22,54 @@
 {% endblock %}
 
 {% block nav-global %}{% endblock %}
+
+{% block header %}
+{{ block.super }}
+{% if has_permission %}
+    <div class="adm-subnav-wrap" role="navigation" aria-label="منوی سریع پنل مدیریت">
+        <div class="adm-subnav">
+            {% if request.resolver_match.namespace == 'reviewer_admin' %}
+                <span class="adm-nav-label">دسترسی سریع داوری:</span>
+                <a class="adm-pill{% if request.resolver_match.url_name == 'index' %} is-active{% endif %}" href="{% url 'reviewer_admin:index' %}">صفحه اصلی پنل</a>
+                <a class="adm-pill{% if request.resolver_match.url_name == 'reviews_paper_changelist' %} is-active{% endif %}" href="{% url 'reviewer_admin:reviews_paper_changelist' %}">مقالات</a>
+                <a class="adm-pill{% if request.resolver_match.url_name == 'reviews_paper_bulk_upload' %} is-active{% endif %}" href="{% url 'reviewer_admin:reviews_paper_bulk_upload' %}">بارگذاری ZIP و CSV</a>
+                <a class="adm-pill{% if request.resolver_match.url_name == 'reviews_reviewsection_changelist' %} is-active{% endif %}" href="{% url 'reviewer_admin:reviews_reviewsection_changelist' %}">بخش‌های داوری</a>
+                <a class="adm-pill{% if request.resolver_match.url_name == 'professor_access' %} is-active{% endif %}" href="{% url 'reviewer_admin:professor_access' %}">دسترسی اساتید</a>
+                <a class="adm-pill{% if request.resolver_match.url_name == 'reviews_assignment_changelist' %} is-active{% endif %}" href="{% url 'reviewer_admin:reviews_assignment_changelist' %}">تخصیص‌ها</a>
+                <a class="adm-pill{% if request.resolver_match.url_name == 'reviews_review_all_reviews' %} is-active{% endif %}" href="{% url 'reviewer_admin:reviews_review_all_reviews' %}">همه فرم‌ها و دانلود</a>
+                <a class="adm-pill{% if request.resolver_match.url_name == 'reviews_review_results' %} is-active{% endif %}" href="{% url 'reviewer_admin:reviews_review_results' %}">نتایج و رتبه‌بندی</a>
+            {% elif request.resolver_match.namespace == 'student_admin' %}
+                <span class="adm-nav-label">دسترسی سریع شرکت‌کنندگان:</span>
+                <a class="adm-pill{% if request.resolver_match.url_name == 'index' %} is-active{% endif %}" href="{% url 'student_admin:index' %}">صفحه اصلی پنل</a>
+                <a class="adm-pill{% if request.resolver_match.url_name == 'participants' %} is-active{% endif %}" href="{% url 'student_admin:participants' %}">حساب‌ها</a>
+                <a class="adm-pill{% if request.resolver_match.url_name == 'professors' %} is-active{% endif %}" href="{% url 'student_admin:professors' %}">اساتید</a>
+                <a class="adm-pill{% if request.resolver_match.url_name == 'competitions' %} is-active{% endif %}" href="{% url 'student_admin:competitions' %}">شرکت‌کنندگان مسابقات (CSV/PDF)</a>
+                <a class="adm-pill{% if request.resolver_match.url_name == 'registration' %} is-active{% endif %}" href="{% url 'student_admin:registration' %}">تنظیمات ثبت‌نام</a>
+                <a class="adm-pill{% if request.resolver_match.url_name == 'support_ticket_changelist' %} is-active{% endif %}" href="{% url 'student_admin:support_ticket_changelist' %}">تیکت‌ها</a>
+                <a class="adm-pill{% if request.resolver_match.url_name == 'support_agents' %} is-active{% endif %}" href="{% url 'student_admin:support_agents' %}">ادمین‌های پاسخگو</a>
+            {% elif request.resolver_match.namespace == 'creator_admin' %}
+                <span class="adm-nav-label">دسترسی سریع محتوا:</span>
+                <a class="adm-pill{% if request.resolver_match.url_name == 'index' %} is-active{% endif %}" href="{% url 'creator_admin:index' %}">صفحه اصلی پنل</a>
+                <a class="adm-pill is-alert{% if request.resolver_match.url_name == 'photo_review' %} is-active{% endif %}" href="{% url 'creator_admin:photo_review' %}" id="photo-notification-link" data-feed="{% url 'creator_admin:photo_notification_feed' %}">بررسی تصاویر <span class="adm-pill-badge" id="photo-notification-count" aria-live="polite"></span></a>
+                <a class="adm-pill{% if request.resolver_match.url_name == 'content_sitepopup_changelist' %} is-active{% endif %}" href="{% url 'creator_admin:content_sitepopup_changelist' %}">اعلان‌های پاپ‌آپ</a>
+                <a class="adm-pill{% if request.resolver_match.url_name == 'content_sitesettings_changelist' %} is-active{% endif %}" href="{% url 'creator_admin:content_sitesettings_changelist' %}">تنظیمات سایت</a>
+                <a class="adm-pill{% if request.resolver_match.url_name == 'content_programblock_changelist' %} is-active{% endif %}" href="{% url 'creator_admin:content_programblock_changelist' %}">برنامه و پوسترها</a>
+                <a class="adm-pill{% if request.resolver_match.url_name == 'content_yaldasection_changelist' %} is-active{% endif %}" href="{% url 'creator_admin:content_yaldasection_changelist' %}">یلدای کوانتومی</a>
+                <a class="adm-pill{% if request.resolver_match.url_name == 'opto_maze_reset' %} is-active{% endif %}" href="{% url 'creator_admin:opto_maze_reset' %}">بازنشانی امتیاز بازی</a>
+            {% endif %}
+        </div>
+
+        {% if user.is_superuser %}
+            <div class="adm-superbar">
+                <span class="adm-nav-label">مدیر کل:</span>
+                <a class="adm-pill is-super{% if request.resolver_match.namespace == 'reviewer_admin' %} is-active{% endif %}" href="{% url 'reviewer_admin:index' %}">مدیریت داوری</a>
+                <a class="adm-pill is-super{% if request.resolver_match.namespace == 'student_admin' %} is-active{% endif %}" href="{% url 'student_admin:index' %}">مدیریت شرکت‌کنندگان</a>
+                <a class="adm-pill is-super{% if request.resolver_match.namespace == 'creator_admin' %} is-active{% endif %}" href="{% url 'creator_admin:index' %}">مدیریت محتوا</a>
+                <a class="adm-pill is-super{% if request.resolver_match.url_name == 'registration' %} is-active{% endif %}" href="{% url 'student_admin:registration' %}">تنظیمات ثبت‌نام</a>
+                <a class="adm-pill is-super{% if request.resolver_match.url_name == 'opto_maze_solutions' %} is-active{% endif %}" href="{% url 'creator_admin:opto_maze_solutions' %}">راه‌حل شماتیک هزارتو</a>
+                <a class="adm-pill is-super{% if request.resolver_match.url_name == 'server_status' %} is-active{% endif %}" href="{% url 'student_admin:server_status' %}">وضعیت رم و فضای سرور</a>
+            </div>
+        {% endif %}
+    </div>
+{% endif %}
+{% endblock %}

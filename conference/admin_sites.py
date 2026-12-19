@@ -22,6 +22,8 @@ class RoleAdminSite(AdminSite):
     required_group = ""
     required_roles = ()
     area = "system"
+    enable_nav_sidebar = False
+    site_url = None
 
     site_header = ""
     site_title = ""
@@ -109,6 +111,12 @@ class ReviewerAdminSite(RoleAdminSite):
     site_header = "مدیریت داوری"
     site_title = "مدیریت داوری"
     index_title = "مدیریت داوری"
+    index_template = "admin/reviewer_index.html"
+
+    def index(self, request, extra_context=None):
+        from accounts.admin_stats import reviewer_hub_stats
+
+        return super().index(request, {**(extra_context or {}), "review_stats": reviewer_hub_stats()})
 
 
 class StudentAdminSite(RoleAdminSite):
@@ -148,6 +156,12 @@ class CreatorAdminSite(RoleAdminSite):
     site_header = "مدیریت محتوای سایت"
     site_title = "مدیریت محتوای سایت"
     index_title = "مدیریت محتوای سایت"
+    index_template = "admin/creator_index.html"
+
+    def index(self, request, extra_context=None):
+        from accounts.admin_stats import creator_hub_stats
+
+        return super().index(request, {**(extra_context or {}), "creator_stats": creator_hub_stats(request.user)})
 
     def photo_review(self, request):
         from accounts.models import PhotoReviewNotification, User

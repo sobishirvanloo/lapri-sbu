@@ -1,0 +1,233 @@
+{% extends "admin/index.html" %}
+{% load fa %}
+
+{% block coltype %}colM{% endblock %}
+{% block sidebar %}{% endblock %}
+{% block content_title %}{% endblock %}
+
+{% block content %}
+<div class="adm-hub" dir="rtl">
+    <div class="adm-hub-intro">
+        <div>
+            <h2>مرکز مدیریت داوری و مقالات</h2>
+            <p>تمام ابزارهای بارگذاری مقاله، تخصیص داور، باز و بسته‌کردن بخش‌ها و خروجی نتایج به‌صورت دسته‌بندی‌شده در اختیار شماست.</p>
+        </div>
+        <div class="adm-hub-actions">
+            <a class="adm-btn adm-btn-primary" href="{% url 'reviewer_admin:reviews_paper_bulk_upload' %}">بارگذاری ZIP و CSV مقالات</a>
+            <a class="adm-btn" href="{% url 'reviewer_admin:reviews_review_results' %}">نتایج و رتبه‌بندی</a>
+            <a class="adm-btn" href="{% url 'reviewer:dashboard' %}">نمای داشبورد</a>
+        </div>
+    </div>
+
+    <div class="adm-kpis">
+        <a class="adm-kpi is-sky" href="{% url 'reviewer_admin:reviews_paper_changelist' %}">
+            <span>کل مقالات</span>
+            <strong>{{ review_stats.papers_total|default:0|fa_digits }}</strong>
+            <small>{{ review_stats.papers_oral|default:0|fa_digits }} شفاهی · {{ review_stats.papers_poster|default:0|fa_digits }} پوستر</small>
+        </a>
+        <a class="adm-kpi is-amber" href="{% url 'reviewer_admin:reviews_reviewsection_changelist' %}">
+            <span>بخش‌های داوری</span>
+            <strong>{{ review_stats.sections_open|default:0|fa_digits }} باز</strong>
+            <small>{{ review_stats.sections_closed|default:0|fa_digits }} بسته از {{ review_stats.sections_total|default:0|fa_digits }} بخش</small>
+        </a>
+        <a class="adm-kpi is-green" href="{% url 'reviewer_admin:reviews_review_all_reviews' %}">
+            <span>داوری‌های ثبت‌شده</span>
+            <strong>{{ review_stats.reviews_final|default:0|fa_digits }} نهایی</strong>
+            <small>{{ review_stats.reviews_draft|default:0|fa_digits }} پیش‌نویس</small>
+        </a>
+        <a class="adm-kpi" href="{% url 'reviewer_admin:professor_access' %}">
+            <span>داوران فعال</span>
+            <strong>{{ review_stats.reviewers_total|default:0|fa_digits }}</strong>
+            <small>از مجموع {{ review_stats.professors_total|default:0|fa_digits }} استاد</small>
+        </a>
+    </div>
+
+    <div class="adm-groups">
+        <section class="adm-group">
+            <div class="adm-group-head">
+                <span class="adm-group-icon is-sky" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+                </span>
+                <div>
+                    <h2>مقالات و بارگذاری گروهی</h2>
+                    <p>افزودن، جست‌وجو و آپلود دسته‌ای فایل‌های مقالات</p>
+                </div>
+            </div>
+            <div class="adm-group-body">
+                <div class="adm-item">
+                    <div class="adm-item-main">
+                        <a class="adm-item-title" href="{% url 'reviewer_admin:reviews_paper_changelist' %}">فهرست مقالات <span class="adm-badge">{{ review_stats.papers_total|default:0|fa_digits }}</span></a>
+                        <span class="adm-item-desc">مدیریت مقالات شفاهی و پوستر، ویرایش اطلاعات و تخصیص گروهی.</span>
+                    </div>
+                    <div class="adm-item-actions">
+                        <a class="adm-btn adm-btn-sm" href="{% url 'reviewer_admin:reviews_paper_changelist' %}">مشاهده</a>
+                        <a class="adm-btn adm-btn-sm adm-btn-primary" href="{% url 'reviewer_admin:reviews_paper_add' %}">+ افزودن</a>
+                    </div>
+                </div>
+                <div class="adm-item">
+                    <div class="adm-item-main">
+                        <a class="adm-item-title" href="{% url 'reviewer_admin:reviews_paper_bulk_upload' %}">بارگذاری گروهی ZIP و CSV / Excel</a>
+                        <span class="adm-item-desc">ورود خودکار فایل مقالات به همراه متادیتای فارسی از فایل فشرده.</span>
+                    </div>
+                    <div class="adm-item-actions">
+                        <a class="adm-btn adm-btn-sm adm-btn-primary" href="{% url 'reviewer_admin:reviews_paper_bulk_upload' %}">شروع بارگذاری</a>
+                    </div>
+                </div>
+                <div class="adm-item">
+                    <div class="adm-item-main">
+                        <a class="adm-item-title" href="{% url 'reviewer_admin:reviews_reviewsection_changelist' %}">باز و بسته‌کردن بخش‌های داوری <span class="adm-badge is-info">{{ review_stats.sections_open|default:0|fa_digits }} باز</span></a>
+                        <span class="adm-item-desc">کنترل مستقل دسترسی داوران به هر حوزه و نوع ارائه.</span>
+                    </div>
+                    <div class="adm-item-actions">
+                        <a class="adm-btn adm-btn-sm" href="{% url 'reviewer_admin:reviews_reviewsection_changelist' %}">مدیریت</a>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="adm-group">
+            <div class="adm-group-head">
+                <span class="adm-group-icon is-green" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+                </span>
+                <div>
+                    <h2>فرایند داوری، فرم‌ها و نتایج</h2>
+                    <p>تخصیص مقاله به داوران، بررسی فرم‌ها و دانلود خروجی‌ها</p>
+                </div>
+            </div>
+            <div class="adm-group-body">
+                <div class="adm-item">
+                    <div class="adm-item-main">
+                        <a class="adm-item-title" href="{% url 'reviewer_admin:reviews_assignment_changelist' %}">تخصیص‌های داوری <span class="adm-badge">{{ review_stats.assignments_total|default:0|fa_digits }}</span></a>
+                        <span class="adm-item-desc">اتصال مقالات به داوران بر اساس شاخه تخصصی یا انتخاب دستی.</span>
+                    </div>
+                    <div class="adm-item-actions">
+                        <a class="adm-btn adm-btn-sm" href="{% url 'reviewer_admin:reviews_assignment_changelist' %}">مشاهده</a>
+                        <a class="adm-btn adm-btn-sm" href="{% url 'reviewer_admin:reviews_assignment_add' %}">+ تخصیص</a>
+                    </div>
+                </div>
+                <div class="adm-item">
+                    <div class="adm-item-main">
+                        <a class="adm-item-title" href="{% url 'reviewer_admin:reviews_review_all_reviews' %}">همه فرم‌ها و دانلود داوری‌ها</a>
+                        <span class="adm-item-desc">مرور یکپارچه فرم‌های پیش‌نویس و نهایی همراه با خروجی CSV و Excel.</span>
+                    </div>
+                    <div class="adm-item-actions">
+                        <a class="adm-btn adm-btn-sm adm-btn-csv" href="{% url 'reviewer_admin:reviews_review_all_reviews' %}?export=csv">CSV</a>
+                        <a class="adm-btn adm-btn-sm" href="{% url 'reviewer_admin:reviews_review_all_reviews' %}?export=xlsx">Excel</a>
+                    </div>
+                </div>
+                <div class="adm-item">
+                    <div class="adm-item-main">
+                        <a class="adm-item-title" href="{% url 'reviewer_admin:reviews_review_results' %}">نتایج، میانگین امتیاز و رتبه‌بندی</a>
+                        <span class="adm-item-desc">جدول رتبه‌بندی مقالات شفاهی و پوستر به تفکیک حوزه و سالن.</span>
+                    </div>
+                    <div class="adm-item-actions">
+                        <a class="adm-btn adm-btn-sm adm-btn-primary" href="{% url 'reviewer_admin:reviews_review_results' %}">مشاهده</a>
+                    </div>
+                </div>
+                <div class="adm-item">
+                    <div class="adm-item-main">
+                        <a class="adm-item-title" href="{% url 'reviewer_admin:reviews_review_changelist' %}">فهرست جدولی داوری‌ها</a>
+                        <span class="adm-item-desc">مشاهده و مدیریت ردیفی رکوردهای ثبت‌شده داوری.</span>
+                    </div>
+                    <div class="adm-item-actions">
+                        <a class="adm-btn adm-btn-sm" href="{% url 'reviewer_admin:reviews_review_changelist' %}">باز کردن</a>
+                    </div>
+                </div>
+                <div class="adm-item">
+                    <div class="adm-item-main">
+                        <a class="adm-item-title" href="{% url 'reviewer_admin:reviews_criterion_changelist' %}">معیارهای امتیازدهی داوری <span class="adm-badge">{{ review_stats.criteria_total|default:0|fa_digits }}</span></a>
+                        <span class="adm-item-desc">تنظیم سؤالات و حداکثر امتیاز فرم‌های شفاهی و پوستر.</span>
+                    </div>
+                    <div class="adm-item-actions">
+                        <a class="adm-btn adm-btn-sm" href="{% url 'reviewer_admin:reviews_criterion_changelist' %}">ویرایش</a>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="adm-group">
+            <div class="adm-group-head">
+                <span class="adm-group-icon is-amber" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                </span>
+                <div>
+                    <h2>داوران، اساتید و بانک اطلاعاتی</h2>
+                    <p>تعیین شاخه داوری، دسترسی اساتید و حساب‌های کاربری</p>
+                </div>
+            </div>
+            <div class="adm-group-body">
+                <div class="adm-item">
+                    <div class="adm-item-main">
+                        <a class="adm-item-title" href="{% url 'reviewer_admin:professor_access' %}">دسترسی داوری اساتید و تعیین شاخه</a>
+                        <span class="adm-item-desc">فعال یا لغو کردن مجوز داوری اساتید و ثبت شاخه تخصصی.</span>
+                    </div>
+                    <div class="adm-item-actions">
+                        <a class="adm-btn adm-btn-sm adm-btn-primary" href="{% url 'reviewer_admin:professor_access' %}">مدیریت</a>
+                    </div>
+                </div>
+                <div class="adm-item">
+                    <div class="adm-item-main">
+                        <a class="adm-item-title" href="{% url 'reviewer_admin:accounts_user_changelist' %}">حساب‌های داوران و کاربران مجاز</a>
+                        <span class="adm-item-desc">مشاهده، ویرایش و خروجی CSV/PDF فهرست کاربران این حوزه.</span>
+                    </div>
+                    <div class="adm-item-actions">
+                        <a class="adm-btn adm-btn-sm" href="{% url 'reviewer_admin:accounts_user_changelist' %}">مشاهده</a>
+                        <a class="adm-btn adm-btn-sm" href="{% url 'reviewer_admin:accounts_user_add' %}">+ افزودن</a>
+                    </div>
+                </div>
+                <div class="adm-item">
+                    <div class="adm-item-main">
+                        <a class="adm-item-title" href="{% url 'reviewer_admin:content_reviewerbankentry_changelist' %}">بانک اطلاعات داوران و اساتید <span class="adm-badge">{{ review_stats.bank_entries_total|default:0|fa_digits }}</span></a>
+                        <span class="adm-item-desc">مشاهده فرم‌های تکمیل‌شده داوران و اساتید همراه با خروجی.</span>
+                    </div>
+                    <div class="adm-item-actions">
+                        <a class="adm-btn adm-btn-sm" href="{% url 'reviewer_admin:content_reviewerbankentry_changelist' %}">مشاهده</a>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="adm-group">
+            <div class="adm-group-head">
+                <span class="adm-group-icon is-slate" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                </span>
+                <div>
+                    <h2>گزارش رویدادها و سیستم</h2>
+                    <p>تاریخچه تغییرات و ابزارهای نظارت مدیریتی</p>
+                </div>
+            </div>
+            <div class="adm-group-body">
+                <div class="adm-item">
+                    <div class="adm-item-main">
+                        <a class="adm-item-title" href="{% url 'reviewer_admin:audit_auditlog_changelist' %}">گزارش رویدادها (Audit Log)</a>
+                        <span class="adm-item-desc">تاریخچه ورود، تغییرات و دانلود خروجی‌ها در حوزه داوری.</span>
+                    </div>
+                    <div class="adm-item-actions">
+                        <a class="adm-btn adm-btn-sm" href="{% url 'reviewer_admin:audit_auditlog_changelist' %}">مشاهده</a>
+                    </div>
+                </div>
+                {% if user.is_superuser %}
+                    <div class="adm-item">
+                        <div class="adm-item-main">
+                            <a class="adm-item-title" href="{% url 'reviewer_admin:server_status' %}">وضعیت رم و فضای سرور</a>
+                            <span class="adm-item-desc">پایش سریع مصرف حافظه RAM و فضای دیسک سرویس (فقط مدیر کل).</span>
+                        </div>
+                        <div class="adm-item-actions">
+                            <a class="adm-btn adm-btn-sm" href="{% url 'reviewer_admin:server_status' %}">بررسی</a>
+                        </div>
+                    </div>
+                {% endif %}
+            </div>
+        </section>
+    </div>
+
+    {% if user.is_superuser %}
+        <details class="adm-raw-models">
+            <summary>نمای جدولی کامل مدل‌های جنگو (مخصوص مدیر کل)</summary>
+            <div class="adm-raw-models-body">{{ block.super }}</div>
+        </details>
+    {% endif %}
+</div>
+{% endblock %}

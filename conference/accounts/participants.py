@@ -47,7 +47,9 @@ def participants():
 def participant_stats(request):
     if not student_admin_site.has_permission(request) or not request.user.has_perm('accounts.view_user'):
         raise PermissionDenied
+    from content.models import ReviewerBankEntry
     from content.yalda_models import OptoMazeScore, YaldaEntry, YaldaSignup
+    from support.models import ChatMessage, ChatRoom, Ticket
 
     base = participants().aggregate(
         total=Count('pk'), active=Count('pk', filter=Q(is_active=True)),
@@ -60,11 +62,24 @@ def participant_stats(request):
     chess_uids = set(OptoMazeScore.objects.values_list('user_id', flat=True)) | set(
         YaldaSignup.objects.values_list('user_id', flat=True)
     )
+    ticket_qs = Ticket.objects.all()
+    if not request.user.is_superuser:
+        ticket_qs = ticket_qs.filter(category=Ticket.Category.EXECUTIVE)
+    ticket_agg = ticket_qs.aggregate(
+        total=Count('pk'),
+        open=Count('pk', filter=Q(status__in=(Ticket.Status.OPEN, Ticket.Status.IN_PROGRESS))),
+    )
     base.update({
         'golden_entries': golden_count,
         'yalda_entries': yalda_count,
         'chess_participants': len(chess_uids),
         'competition_participations': golden_count + yalda_count + len(chess_uids),
+        'tickets_total': ticket_agg['total'],
+        'tickets_open': ticket_agg['open'],
+        'support_agents': User.objects.filter(role=User.Roles.SUPPORT_AGENT).count(),
+        'bank_entries': ReviewerBankEntry.objects.count(),
+        'chat_rooms': ChatRoom.objects.count() if request.user.is_superuser else 0,
+        'chat_messages': ChatMessage.objects.count() if request.user.is_superuser else 0,
     })
     return base
 

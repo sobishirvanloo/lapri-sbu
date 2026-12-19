@@ -1,46 +1,50 @@
 {% extends "admin/base_site.html" %}
 {% block breadcrumbs %}
 <div class="breadcrumbs">
-    <a href="{% url 'reviewer_admin:index' %}">خانه</a>
+    <a href="{% url 'reviewer_admin:index' %}">مدیریت داوری</a>
     &rsaquo; <a href="{% url 'reviewer_admin:reviews_paper_changelist' %}">مقالات</a>
     &rsaquo; بارگذاری گروهی
 </div>
 {% endblock %}
 {% block content %}
-<div class="module" style="padding: 18px; max-width: 760px;">
-    <p>
-        برای هر دستهٔ موضوعی، فایل فشردهٔ مقالات (<strong>ZIP</strong> با نام‌گذاری دقیق بر اساس شماره مقاله، فقط PDF یا Word)
-        و فایل متادیتای فارسی (<strong>Excel / CSV</strong> شامل ستون‌های ردیف، شماره مقاله، عنوان مقاله، نویسندگان) را بارگذاری کنید.
-    </p>
-    <p>پس از بارگذاری، بخش‌های تازه به‌صورت <strong>بسته</strong> ساخته می‌شوند. مدیر داوری می‌تواند هر حوزه و نوع ارائه را به‌صورت مستقل از <a href="{% url 'reviewer_admin:reviews_reviewsection_changelist' %}">بخش‌های داوری</a> برای داوران باز کند. مقالات قدیمیِ بدون بخش ثبت‌شده همچنان طبق دسترسی قبلی نمایش داده می‌شوند.</p>
-    {% if upload_errors %}
-        <div class="errornote" style="margin-bottom: 16px;">
-            <p><strong>خطاهای زیر شناسایی شدند و هیچ داده‌ای ذخیره نشد:</strong></p>
-            <ul style="margin: 8px 0 0; padding-inline-start: 20px;">
-                {% for err in upload_errors %}
-                    <li>{{ err }}</li>
-                {% endfor %}
+<div class="adm-hub" dir="rtl" style="max-width: 820px;">
+    <div class="adm-page-card">
+        <h2>بارگذاری گروهی مقالات (ZIP + Excel / CSV)</h2>
+        <div class="adm-note" style="margin-bottom: 14px;">
+            <p style="margin: 0 0 6px;">برای هر دستهٔ موضوعی، دو فایل زیر را هم‌زمان بارگذاری کنید:</p>
+            <ul style="margin: 0; padding-inline-start: 20px;">
+                <li>فایل فشردهٔ مقالات (<strong>ZIP</strong> با نام‌گذاری دقیق بر اساس شماره مقاله، فقط PDF یا Word)</li>
+                <li>فایل متادیتای فارسی (<strong>Excel / CSV</strong> شامل ستون‌های ردیف، شماره مقاله، عنوان مقاله، نویسندگان)</li>
             </ul>
+            <p style="margin: 8px 0 0;">پس از بارگذاری، بخش‌های تازه به‌صورت <strong>بسته</strong> ساخته می‌شوند و از صفحهٔ <a href="{% url 'reviewer_admin:reviews_reviewsection_changelist' %}">بخش‌های داوری</a> قابل بازکردن هستند.</p>
         </div>
-    {% endif %}
-    <form method="post" enctype="multipart/form-data">
-        {% csrf_token %}
-        <fieldset class="module aligned">
+
+        {% if upload_errors %}
+            <div class="errornote" style="margin-bottom: 16px;">
+                <p><strong>خطاهای زیر شناسایی شدند و هیچ داده‌ای ذخیره نشد:</strong></p>
+                <ul style="margin: 8px 0 0; padding-inline-start: 20px;">
+                    {% for err in upload_errors %}
+                        <li>{{ err }}</li>
+                    {% endfor %}
+                </ul>
+            </div>
+        {% endif %}
+
+        <form method="post" enctype="multipart/form-data" class="adm-form-stack">
+            {% csrf_token %}
             {% for field in form %}
-                <div class="form-row">
-                    <div>
-                        {{ field.label_tag }}
-                        {{ field }}
-                        {% if field.help_text %}<p class="help">{{ field.help_text }}</p>{% endif %}
-                        {{ field.errors }}
-                    </div>
+                <div>
+                    {{ field.label_tag }}
+                    {{ field }}
+                    {% if field.help_text %}<small class="help">{{ field.help_text }}</small>{% endif %}
+                    {{ field.errors }}
                 </div>
             {% endfor %}
-        </fieldset>
-        <div class="submit-row">
-            <input type="submit" value="بررسی و بارگذاری مقالات" class="default">
-            <a href="{% url 'reviewer_admin:reviews_paper_changelist' %}" class="closelink">بازگشت</a>
-        </div>
-    </form>
+            <div class="adm-hub-actions">
+                <button type="submit" class="adm-btn adm-btn-primary">بررسی و بارگذاری مقالات</button>
+                <a href="{% url 'reviewer_admin:reviews_paper_changelist' %}" class="adm-btn">بازگشت به مقالات</a>
+            </div>
+        </form>
+    </div>
 </div>
 {% endblock %}

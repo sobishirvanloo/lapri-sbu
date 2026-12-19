@@ -1,5 +1,12 @@
 {% extends "base.html" %}
+{% load static fa %}
 {% block title %}{% if user.is_reviewer_admin %}مدیریت داوری{% else %}داشبورد داور{% endif %}{% endblock %}
+
+{% block extra_head %}
+    {% if user.is_reviewer_admin %}
+        <link rel="stylesheet" href="{% static 'css/admin_panel.css' %}">
+    {% endif %}
+{% endblock %}
 
 {% block nav %}
     <a class="nav-link active" href="{% url 'reviewer:dashboard' %}">داشبورد</a>
@@ -26,26 +33,129 @@
 
 {% block content %}
 {% if user.is_reviewer_admin %}
-    <h1 class="page-title">مدیریت داوری</h1>
-    <section class="panel">
-        <h2 class="panel-title">مدیریت مقالات و داوران</h2>
-        <p>برای تخصیص مقاله و بررسی نتایج به پنل مدیریت بروید. با حساب مدیریتی نمی‌توانید رأی یا امتیاز ثبت کنید.</p>
-        <a class="btn btn-primary" href="{% url 'reviewer_admin:index' %}">پنل مدیریت داوری</a>
-        <a class="btn btn-secondary" href="{% url 'reviewer_admin:professor_access' %}">دسترسی داوری اساتید</a>
-    </section>
-
-{% if request.user.is_superuser %}
-    <div class="notice notice-info">
-        شما مدیر کل هستید و به همهٔ حوزه‌ها دسترسی دارید.
-        <a href="{% url 'student_admin:index' %}">مدیریت شرکت‌کنندگان</a>،
-        <a href="{% url 'student:dashboard' %}">پنل دانشجویان</a>،
-        <a href="{% url 'creator_admin:index' %}">پنل مدیریت محتوا</a>
-        و
-        <a href="{% url 'creator:dashboard' %}">داشبورد محتوا</a>
-        نیز برای شما باز است.
+<div class="adm-hub" dir="rtl">
+    <div class="adm-hub-intro">
+        <div>
+            <h2>مدیریت داوری</h2>
+            <p>برای تخصیص مقاله، بررسی نتایج و مدیریت بخش‌های داوری از میانبرهای زیر استفاده کنید. با حساب مدیریتی نمی‌توانید رأی یا امتیاز ثبت کنید.</p>
+        </div>
+        <div class="adm-hub-actions">
+            <a class="adm-btn adm-btn-primary" href="{% url 'reviewer_admin:index' %}">پنل مدیریت داوری</a>
+            <a class="adm-btn" href="{% url 'reviewer_admin:professor_access' %}">دسترسی داوری اساتید</a>
+        </div>
     </div>
-{% endif %}
 
+    {% if review_stats %}
+    <div class="adm-kpis">
+        <a class="adm-kpi is-sky" href="{% url 'reviewer_admin:reviews_paper_changelist' %}">
+            <span>کل مقالات</span>
+            <strong>{{ review_stats.papers_total|fa_digits }}</strong>
+            <small>{{ review_stats.papers_oral|fa_digits }} شفاهی · {{ review_stats.papers_poster|fa_digits }} پوستر</small>
+        </a>
+        <a class="adm-kpi is-amber" href="{% url 'reviewer_admin:reviews_reviewsection_changelist' %}">
+            <span>بخش‌های باز</span>
+            <strong>{{ review_stats.sections_open|fa_digits }}</strong>
+            <small>{{ review_stats.sections_closed|fa_digits }} بسته از {{ review_stats.sections_total|fa_digits }}</small>
+        </a>
+        <a class="adm-kpi is-green" href="{% url 'reviewer_admin:reviews_review_all_reviews' %}">
+            <span>داوری‌های نهایی</span>
+            <strong>{{ review_stats.reviews_final|fa_digits }}</strong>
+            <small>{{ review_stats.reviews_draft|fa_digits }} پیش‌نویس</small>
+        </a>
+        <a class="adm-kpi" href="{% url 'reviewer_admin:professor_access' %}">
+            <span>داوران فعال</span>
+            <strong>{{ review_stats.reviewers_total|fa_digits }}</strong>
+            <small>از {{ review_stats.professors_total|fa_digits }} استاد</small>
+        </a>
+    </div>
+    {% endif %}
+
+    <div class="adm-groups">
+        <section class="adm-group">
+            <div class="adm-group-head">
+                <span class="adm-group-icon is-sky" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                </span>
+                <div>
+                    <h2>مقالات و داوری</h2>
+                    <p>بارگذاری مقالات، باز و بستن بخش‌ها و خروجی نتایج</p>
+                </div>
+            </div>
+            <div class="adm-group-body">
+                <div class="adm-item">
+                    <div class="adm-item-main">
+                        <a class="adm-item-title" href="{% url 'reviewer_admin:reviews_paper_changelist' %}">مدیریت مقالات</a>
+                        <span class="adm-item-desc">ویرایش، فیلتر و تخصیص گروهی مقالات به داوران.</span>
+                    </div>
+                    <a class="adm-btn adm-btn-sm" href="{% url 'reviewer_admin:reviews_paper_changelist' %}">مشاهده</a>
+                </div>
+                <div class="adm-item">
+                    <div class="adm-item-main">
+                        <a class="adm-item-title" href="{% url 'reviewer_admin:reviews_paper_bulk_upload' %}">بارگذاری ZIP و CSV مقالات</a>
+                        <span class="adm-item-desc">آپلود گروهی فایل‌ها و مشخصات فارسی مقالات.</span>
+                    </div>
+                    <a class="adm-btn adm-btn-sm adm-btn-primary" href="{% url 'reviewer_admin:reviews_paper_bulk_upload' %}">شروع</a>
+                </div>
+                <div class="adm-item">
+                    <div class="adm-item-main">
+                        <a class="adm-item-title" href="{% url 'reviewer_admin:reviews_reviewsection_changelist' %}">بخش‌های داوری</a>
+                        <span class="adm-item-desc">باز و بسته‌کردن دسترسی به هر حوزه و نوع ارائه.</span>
+                    </div>
+                    <a class="adm-btn adm-btn-sm" href="{% url 'reviewer_admin:reviews_reviewsection_changelist' %}">مدیریت</a>
+                </div>
+                <div class="adm-item">
+                    <div class="adm-item-main">
+                        <a class="adm-item-title" href="{% url 'reviewer_admin:reviews_review_all_reviews' %}">همه فرم‌ها و نتایج داوری</a>
+                        <span class="adm-item-desc">مرور فرم‌های ثبت‌شده و دریافت خروجی CSV/Excel.</span>
+                    </div>
+                    <div class="adm-item-actions">
+                        <a class="adm-btn adm-btn-sm" href="{% url 'reviewer_admin:reviews_review_all_reviews' %}">فرم‌ها</a>
+                        <a class="adm-btn adm-btn-sm" href="{% url 'reviewer_admin:reviews_review_results' %}">نتایج</a>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="adm-group">
+            <div class="adm-group-head">
+                <span class="adm-group-icon is-amber" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+                </span>
+                <div>
+                    <h2>اساتید، داوران و مدیر کل</h2>
+                    <p>مدیریت شاخه داوری اساتید و دسترسی بین پنل‌ها</p>
+                </div>
+            </div>
+            <div class="adm-group-body">
+                <div class="adm-item">
+                    <div class="adm-item-main">
+                        <a class="adm-item-title" href="{% url 'reviewer_admin:professor_access' %}">دسترسی داوری اساتید</a>
+                        <span class="adm-item-desc">فعال/لغو دسترسی داوری و تعیین شاخه تخصصی.</span>
+                    </div>
+                    <a class="adm-btn adm-btn-sm adm-btn-primary" href="{% url 'reviewer_admin:professor_access' %}">مدیریت</a>
+                </div>
+                <div class="adm-item">
+                    <div class="adm-item-main">
+                        <a class="adm-item-title" href="{% url 'reviewer_admin:content_reviewerbankentry_changelist' %}">بانک اطلاعات داوران و اساتید</a>
+                        <span class="adm-item-desc">مشاهده و خروجی اطلاعات ثبت‌شده اساتید.</span>
+                    </div>
+                    <a class="adm-btn adm-btn-sm" href="{% url 'reviewer_admin:content_reviewerbankentry_changelist' %}">مشاهده</a>
+                </div>
+                {% if request.user.is_superuser %}
+                    <div class="adm-note">
+                        شما مدیر کل هستید و به همهٔ حوزه‌ها دسترسی دارید:
+                        <a href="{% url 'student_admin:index' %}">مدیریت شرکت‌کنندگان</a>،
+                        <a href="{% url 'student:dashboard' %}">پنل دانشجویان</a>،
+                        <a href="{% url 'creator_admin:index' %}">پنل مدیریت محتوا</a>
+                        و
+                        <a href="{% url 'creator:dashboard' %}">داشبورد محتوا</a>
+                        نیز برای شما باز است.
+                    </div>
+                {% endif %}
+            </div>
+        </section>
+    </div>
+</div>
 {% else %}
 <h1 class="page-title">داشبورد داور</h1>
 <p class="muted">

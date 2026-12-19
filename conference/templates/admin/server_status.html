@@ -1,60 +1,79 @@
 {% extends "admin/base_site.html" %}
 {% load fa %}
 {% block content %}
-<div class="module" style="padding: 18px; max-width: 820px;">
+<div class="adm-page-card" dir="rtl" style="max-width: 900px;">
     <h2>حافظهٔ رم (RAM)</h2>
     {% if ram %}
-        <table style="width: 100%; margin-bottom: 20px;">
+        <div class="adm-table-wrap" style="margin-bottom: 22px;">
+            <table>
+                <thead>
+                    <tr>
+                        <th>کل رم</th>
+                        <th>رم استفاده‌شده</th>
+                        <th>رم باقی‌مانده (در دسترس)</th>
+                        <th>درصد مصرف</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>{{ ram.total_gb|fa_digits }} GB ({{ ram.total_mb|fa_digits }} MB)</td>
+                        <td>{{ ram.used_gb|fa_digits }} GB ({{ ram.used_mb|fa_digits }} MB)</td>
+                        <td>{{ ram.free_gb|fa_digits }} GB ({{ ram.free_mb|fa_digits }} MB)</td>
+                        <td>
+                            <strong>{{ ram.used_pct|fa_digits }}٪</strong>
+                            <div class="adm-progress-bar">
+                                <span class="{% if ram.used_pct >= 85 %}is-high{% elif ram.used_pct >= 65 %}is-mid{% endif %}" style="width: {{ ram.used_pct }}%;"></span>
+                            </div>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <p class="adm-note">اطلاعات رم در این سیستم‌عامل در دسترس نیست.</p>
+    {% endif %}
+
+    <h2>فضای دیسک (Storage)</h2>
+    <div class="adm-table-wrap">
+        <table>
             <thead>
                 <tr>
-                    <th>کل رم</th>
-                    <th>رم استفاده‌شده</th>
-                    <th>رم باقی‌مانده (در دسترس)</th>
+                    <th>مسیر</th>
+                    <th>فضای کل</th>
+                    <th>فضای استفاده‌شده</th>
+                    <th>فضای باقی‌مانده</th>
                     <th>درصد مصرف</th>
                 </tr>
             </thead>
             <tbody>
                 <tr>
-                    <td>{{ ram.total_gb|fa_digits }} GB ({{ ram.total_mb|fa_digits }} MB)</td>
-                    <td>{{ ram.used_gb|fa_digits }} GB ({{ ram.used_mb|fa_digits }} MB)</td>
-                    <td>{{ ram.free_gb|fa_digits }} GB ({{ ram.free_mb|fa_digits }} MB)</td>
-                    <td>{{ ram.used_pct|fa_digits }}٪</td>
+                    <td><bdi>{{ disk_app.path }}</bdi></td>
+                    <td>{{ disk_app.total_gb|fa_digits }} GB</td>
+                    <td>{{ disk_app.used_gb|fa_digits }} GB</td>
+                    <td>{{ disk_app.free_gb|fa_digits }} GB</td>
+                    <td>
+                        <strong>{{ disk_app.used_pct|fa_digits }}٪</strong>
+                        <div class="adm-progress-bar">
+                            <span class="{% if disk_app.used_pct >= 85 %}is-high{% elif disk_app.used_pct >= 65 %}is-mid{% endif %}" style="width: {{ disk_app.used_pct }}%;"></span>
+                        </div>
+                    </td>
                 </tr>
+                {% if disk_media.path != disk_app.path %}
+                <tr>
+                    <td><bdi>{{ disk_media.path }}</bdi></td>
+                    <td>{{ disk_media.total_gb|fa_digits }} GB</td>
+                    <td>{{ disk_media.used_gb|fa_digits }} GB</td>
+                    <td>{{ disk_media.free_gb|fa_digits }} GB</td>
+                    <td>
+                        <strong>{{ disk_media.used_pct|fa_digits }}٪</strong>
+                        <div class="adm-progress-bar">
+                            <span class="{% if disk_media.used_pct >= 85 %}is-high{% elif disk_media.used_pct >= 65 %}is-mid{% endif %}" style="width: {{ disk_media.used_pct }}%;"></span>
+                        </div>
+                    </td>
+                </tr>
+                {% endif %}
             </tbody>
         </table>
-    {% else %}
-        <p>اطلاعات رم در این سیستم‌عامل در دسترس نیست.</p>
-    {% endif %}
-
-    <h2>فضای دیسک (Storage)</h2>
-    <table style="width: 100%;">
-        <thead>
-            <tr>
-                <th>مسیر</th>
-                <th>فضای کل</th>
-                <th>فضای استفاده‌شده</th>
-                <th>فضای باقی‌مانده</th>
-                <th>درصد مصرف</th>
-            </tr>
-        </thead>
-        <tbody>
-            <tr>
-                <td><bdi>{{ disk_app.path }}</bdi></td>
-                <td>{{ disk_app.total_gb|fa_digits }} GB</td>
-                <td>{{ disk_app.used_gb|fa_digits }} GB</td>
-                <td>{{ disk_app.free_gb|fa_digits }} GB</td>
-                <td>{{ disk_app.used_pct|fa_digits }}٪</td>
-            </tr>
-            {% if disk_media.path != disk_app.path %}
-            <tr>
-                <td><bdi>{{ disk_media.path }}</bdi></td>
-                <td>{{ disk_media.total_gb|fa_digits }} GB</td>
-                <td>{{ disk_media.used_gb|fa_digits }} GB</td>
-                <td>{{ disk_media.free_gb|fa_digits }} GB</td>
-                <td>{{ disk_media.used_pct|fa_digits }}٪</td>
-            </tr>
-            {% endif %}
-        </tbody>
-    </table>
+    </div>
 </div>
 {% endblock %}

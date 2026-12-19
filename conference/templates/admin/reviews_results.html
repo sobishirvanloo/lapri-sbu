@@ -3,107 +3,106 @@
 
 {% block breadcrumbs %}
 <div class="breadcrumbs">
-    <a href="{% url 'reviewer_admin:index' %}">خانه</a>
+    <a href="{% url 'reviewer_admin:index' %}">مدیریت داوری</a>
     &rsaquo; نتایج داوری
 </div>
 {% endblock %}
 
 {% block content %}
-<h1>نتایج داوری — {{ kind_label }}</h1>
+<div class="adm-hub" dir="rtl">
+    <div class="adm-hub-intro">
+        <div>
+            <h2>نتایج داوری — {{ kind_label }}</h2>
+            <p>رتبه‌بندی بر اساس میانگین امتیازهای <strong>داوری‌های نهایی</strong> {% if kind == 'oral' %}(جمع سخنران){% else %}(جمع کل){% endif %} محاسبه می‌شود.</p>
+        </div>
+        <div class="adm-hub-actions">
+            <span class="adm-badge is-info">داوری‌های نهایی: {{ data.review_count|fa_digits }}</span>
+            <a class="adm-btn adm-btn-csv" href="?kind={{ kind }}&amp;field={{ field|urlencode }}&amp;hall={{ hall|urlencode }}&amp;export=csv">خروجی CSV</a>
+            <a class="adm-btn" href="?kind={{ kind }}&amp;field={{ field|urlencode }}&amp;hall={{ hall|urlencode }}&amp;export=xlsx">خروجی XLSX</a>
+            <a class="adm-btn adm-btn-pdf" href="?kind={{ kind }}&amp;field={{ field|urlencode }}&amp;hall={{ hall|urlencode }}&amp;export=pdf">خروجی PDF</a>
+        </div>
+    </div>
 
-<div class="module" style="padding:12px;margin-bottom:16px;">
-    <form method="get" class="results-filters">
-        <label for="kind">نوع:</label>
-        <select name="kind" id="kind" onchange="this.form.submit()">
-            <option value="oral" {% if kind == 'oral' %}selected{% endif %}>ارائه شفاهی</option>
-            <option value="poster" {% if kind == 'poster' %}selected{% endif %}>پوستر</option>
-        </select>
+    <div class="adm-page-card">
+        <form method="get" class="adm-filter-bar">
+            <label for="kind">نوع:</label>
+            <select name="kind" id="kind" onchange="this.form.submit()">
+                <option value="oral" {% if kind == 'oral' %}selected{% endif %}>ارائه شفاهی</option>
+                <option value="poster" {% if kind == 'poster' %}selected{% endif %}>پوستر</option>
+            </select>
 
-        <label for="field">حوزه:</label>
-        <select name="field" id="field" onchange="this.form.submit()">
-            <option value="">همه</option>
-            {% for value in data.fields %}
-                <option value="{{ value }}" {% if field == value %}selected{% endif %}>{{ value }}</option>
-            {% endfor %}
-        </select>
+            <label for="field">حوزه:</label>
+            <select name="field" id="field" onchange="this.form.submit()">
+                <option value="">همه</option>
+                {% for value in data.fields %}
+                    <option value="{{ value }}" {% if field == value %}selected{% endif %}>{{ value }}</option>
+                {% endfor %}
+            </select>
 
-        <label for="hall">سالن:</label>
-        <select name="hall" id="hall" onchange="this.form.submit()">
-            <option value="">همه</option>
-            {% for value in data.halls %}
-                <option value="{{ value }}" {% if hall == value %}selected{% endif %}>{{ value }}</option>
-            {% endfor %}
-        </select>
+            <label for="hall">سالن:</label>
+            <select name="hall" id="hall" onchange="this.form.submit()">
+                <option value="">همه</option>
+                {% for value in data.halls %}
+                    <option value="{{ value }}" {% if hall == value %}selected{% endif %}>{{ value }}</option>
+                {% endfor %}
+            </select>
 
-        <noscript><input type="submit" value="اعمال فیلتر"></noscript>
-    </form>
+            <button type="submit" class="adm-btn adm-btn-primary">اعمال فیلتر</button>
+            <a class="adm-btn" href="{% url 'reviewer_admin:reviews_review_all_reviews' %}">همه فرم‌های داوری</a>
+        </form>
 
-    <p style="margin-top:12px;">
-        <a class="button" href="?kind={{ kind }}&amp;field={{ field|urlencode }}&amp;hall={{ hall|urlencode }}&amp;export=csv">خروجی CSV</a>
-        <a class="button" href="?kind={{ kind }}&amp;field={{ field|urlencode }}&amp;hall={{ hall|urlencode }}&amp;export=xlsx">خروجی XLSX</a>
-        <a class="button" href="?kind={{ kind }}&amp;field={{ field|urlencode }}&amp;hall={{ hall|urlencode }}&amp;export=pdf">خروجی PDF</a>
-        <span style="margin-inline-start:16px;">
-            تعداد داوری نهایی: {{ data.review_count|fa_digits }}
-        </span>
-    </p>
-</div>
-
-{% if data.rows %}
-<div class="results">
-    <table id="result_list">
-        <thead>
-            <tr>
-                <th>رتبه</th>
-                <th>کد مقاله</th>
-                <th>عنوان</th>
-                <th>حوزه</th>
-                <th>سالن</th>
-                <th>تعداد داوری نهایی</th>
-                {% if kind == 'oral' %}
-                    <th>میانگین جمع سخنران</th>
-                    <th>میانگین قابلیت انتشار</th>
-                {% endif %}
-                <th>میانگین جمع کل</th>
-                <th>A</th><th>B</th><th>C</th><th>D</th>
-                <th>ارزیابی‌ها</th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for row in data.rows %}
-                <tr>
-                    <td>{{ row.rank|default_if_none:"—"|fa_digits }}</td>
-                    <td class="mono">{{ row.paper.code|fa_digits }}</td>
-                    <td>{{ row.paper.title }}</td>
-                    <td>{{ row.paper.field }}</td>
-                    <td>{{ row.paper.session_hall|default:"—" }}</td>
-                    <td>{{ row.review_count|fa_digits }}</td>
-                    {% if kind == 'oral' %}
-                        <td>{{ row.avg_speaker|default_if_none:"—"|fa_digits }}</td>
-                        <td>{{ row.avg_publishability|default_if_none:"—"|fa_digits }}</td>
-                    {% endif %}
-                    <td>{{ row.avg_total|default_if_none:"—"|fa_digits }}</td>
-                    <td>{{ row.grade_counts.A|fa_digits }}</td>
-                    <td>{{ row.grade_counts.B|fa_digits }}</td>
-                    <td>{{ row.grade_counts.C|fa_digits }}</td>
-                    <td>{{ row.grade_counts.D|fa_digits }}</td>
-                    <td>
-                        {% for key, count in row.standing_counts.items %}
-                            <div class="small">{{ key|fa_digits }}: {{ count|fa_digits }}</div>
-                        {% empty %}—
+        {% if data.rows %}
+            <div class="adm-table-wrap">
+                <table id="result_list">
+                    <thead>
+                        <tr>
+                            <th>رتبه</th>
+                            <th>کد مقاله</th>
+                            <th>عنوان</th>
+                            <th>حوزه</th>
+                            <th>سالن</th>
+                            <th>تعداد داوری نهایی</th>
+                            {% if kind == 'oral' %}
+                                <th>میانگین جمع سخنران</th>
+                                <th>میانگین قابلیت انتشار</th>
+                            {% endif %}
+                            <th>میانگین جمع کل</th>
+                            <th>A</th><th>B</th><th>C</th><th>D</th>
+                            <th>ارزیابی‌ها</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for row in data.rows %}
+                            <tr>
+                                <td><strong>{{ row.rank|default_if_none:"—"|fa_digits }}</strong></td>
+                                <td class="mono">{{ row.paper.code|fa_digits }}</td>
+                                <td>{{ row.paper.title }}</td>
+                                <td>{{ row.paper.field }}</td>
+                                <td>{{ row.paper.session_hall|default:"—" }}</td>
+                                <td>{{ row.review_count|fa_digits }}</td>
+                                {% if kind == 'oral' %}
+                                    <td>{{ row.avg_speaker|default_if_none:"—"|fa_digits }}</td>
+                                    <td>{{ row.avg_publishability|default_if_none:"—"|fa_digits }}</td>
+                                {% endif %}
+                                <td><strong>{{ row.avg_total|default_if_none:"—"|fa_digits }}</strong></td>
+                                <td>{{ row.grade_counts.A|fa_digits }}</td>
+                                <td>{{ row.grade_counts.B|fa_digits }}</td>
+                                <td>{{ row.grade_counts.C|fa_digits }}</td>
+                                <td>{{ row.grade_counts.D|fa_digits }}</td>
+                                <td>
+                                    {% for key, count in row.standing_counts.items %}
+                                        <div class="small">{{ key|fa_digits }}: {{ count|fa_digits }}</div>
+                                    {% empty %}—
+                                    {% endfor %}
+                                </td>
+                            </tr>
                         {% endfor %}
-                    </td>
-                </tr>
-            {% endfor %}
-        </tbody>
-    </table>
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <p class="adm-note">برای این فیلترها داوری نهایی ثبت نشده است.</p>
+        {% endif %}
+    </div>
 </div>
-{% else %}
-<p>برای این فیلترها داوری نهایی ثبت نشده است.</p>
-{% endif %}
-
-<p class="small" style="margin-top:16px;">
-    رتبه‌بندی پیش‌فرض: میانگین امتیازهای <strong>داوری‌های نهایی</strong>
-    {% if kind == 'oral' %}(جمع سخنران){% else %}(جمع کل){% endif %}.
-    این قاعده در تابع <code>reviews.services.rank_value</code> قابل تغییر است.
-</p>
 {% endblock %}

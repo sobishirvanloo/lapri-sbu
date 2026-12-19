@@ -1,22 +1,51 @@
 {% extends 'admin/base_site.html' %}
 {% load static %}
 {% block extrastyle %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/participants.css' %}">{% endblock %}
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+    <a href="{% url 'student_admin:index' %}">مدیریت شرکت‌کنندگان</a>
+    &rsaquo; <a href="{% url 'student_admin:professors' %}">مدیریت اساتید</a>
+    &rsaquo; {{ title }}
+</div>
+{% endblock %}
 {% block content %}
-<section class="participants profile">
-    {% if person.pk %}<h2><bdi>{{ person.username }}</bdi></h2>{% endif %}
-    {% if form %}
-        {% if not person.pk %}<p>این حساب فقط به پنل اساتید دسترسی دارد. رمز اولیه را به خود استاد تحویل دهید.</p>{% endif %}
-        <form method="post">
-            {% csrf_token %}
-            {{ form.as_div }}
-            <button type="submit">ذخیره</button>
-        </form>
-    {% else %}
-        <p>فقط مشاهده{% if person.is_reviewer %} · استاد و داور{% endif %}</p>
-        <div class="person-row">نام و نام خانوادگی <bdi>{{ person.get_full_name|default:'—' }}</bdi></div>
-        <div class="person-row">ایمیل <bdi>{{ person.email|default:'—' }}</bdi></div>
-        <div class="person-row">وضعیت حساب <span>{{ person.is_active|yesno:'فعال,غیرفعال' }}</span></div>
-    {% endif %}
-    <a href="{% url 'student_admin:professors' %}">بازگشت به فهرست اساتید</a>
-</section>
+<div class="adm-hub participants" dir="rtl" style="max-width: 680px;">
+    <section class="adm-page-card">
+        <div class="adm-hub-intro" style="padding: 0 0 14px; border: 0; box-shadow: none; background: transparent;">
+            <div>
+                <h2>{% if person.pk %}<bdi>{{ person.username }}</bdi>{% else %}افزودن حساب استاد جدید{% endif %}</h2>
+                {% if not form %}
+                    <p>فقط مشاهده{% if person.is_reviewer %} · استاد و داور{% endif %}</p>
+                {% elif not person.pk %}
+                    <p>این حساب فقط به پنل اساتید دسترسی دارد. رمز اولیه را مستقیماً به خود استاد تحویل دهید.</p>
+                {% endif %}
+            </div>
+            {% if not form %}
+                <span class="adm-badge is-info">فقط مشاهده</span>
+            {% endif %}
+        </div>
+
+        {% if form %}
+            <form method="post" class="adm-form-stack">
+                {% csrf_token %}
+                {{ form.as_div }}
+                <div class="adm-hub-actions">
+                    <button type="submit" class="adm-btn adm-btn-primary">ذخیره</button>
+                    <a class="adm-btn" href="{% url 'student_admin:professors' %}">بازگشت به فهرست اساتید</a>
+                </div>
+            </form>
+        {% else %}
+            <div class="adm-table-wrap" style="margin-bottom: 14px;">
+                <table style="min-width: 0;">
+                    <tbody>
+                        <tr><th>نام و نام خانوادگی</th><td><bdi>{{ person.get_full_name|default:'—' }}</bdi></td></tr>
+                        <tr><th>ایمیل</th><td><bdi dir="ltr">{{ person.email|default:'—' }}</bdi></td></tr>
+                        <tr><th>وضعیت حساب</th><td><span class="adm-badge{% if person.is_active %} is-ok{% else %} is-danger{% endif %}">{{ person.is_active|yesno:'فعال,غیرفعال' }}</span></td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <a class="adm-btn" href="{% url 'student_admin:professors' %}">بازگشت به فهرست اساتید</a>
+        {% endif %}
+    </section>
+</div>
 {% endblock %}

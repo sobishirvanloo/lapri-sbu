@@ -41,9 +41,16 @@
         </aside>
 
         <section class="support-agent-chat" id="agent-ticket" hidden>
-            <h2 id="agent-ticket-subject"></h2>
-            <p id="agent-ticket-message" class="support-agent-msg in" style="white-space:pre-wrap"></p>
-            <div id="agent-ticket-replies" aria-live="polite"></div>
+            <header>
+                <div>
+                    <strong id="agent-ticket-subject"></strong>
+                    <span class="support-muted" style="color: #bae6fd;"> · پیام تیکت پشتیبانی</span>
+                </div>
+            </header>
+            <div class="support-agent-messages">
+                <p id="agent-ticket-message" class="support-agent-msg in" style="white-space:pre-wrap; margin:0; max-width:100%;"></p>
+                <div id="agent-ticket-replies" aria-live="polite" style="display:flex;flex-direction:column;gap:8px;"></div>
+            </div>
             <form id="agent-ticket-reply-form" class="support-agent-reply" autocomplete="off">
                 <textarea id="agent-ticket-reply-input" rows="3" maxlength="4000" required placeholder="پاسخ به تیکت…"></textarea>
                 <button type="submit">ارسال پاسخ</button>

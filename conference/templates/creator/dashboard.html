@@ -1,5 +1,10 @@
 {% extends "base.html" %}
+{% load static fa %}
 {% block title %}داشبورد مدیر محتوا{% endblock %}
+
+{% block extra_head %}
+    <link rel="stylesheet" href="{% static 'css/admin_panel.css' %}">
+{% endblock %}
 
 {% block nav %}
     <a class="nav-link active" href="{% url 'creator:dashboard' %}">داشبورد</a>
@@ -16,50 +21,221 @@
 {% endblock %}
 
 {% block content %}
-<h1 class="page-title">داشبورد مدیریت محتوا</h1>
-<p class="muted">
-    {{ request.user.display_name }} گرامی، از این بخش می‌توانید محتوای صفحهٔ اصلی و
-    صفحه‌های عمومی سایت را تغییر دهید و فایل‌های مورد نیاز را بارگذاری کنید.
-</p>
+<div class="adm-hub" dir="rtl">
+    <div class="adm-hub-intro">
+        <div>
+            <h2>داشبورد مدیریت محتوا</h2>
+            <p>{{ request.user.display_name }} گرامی، تمام بخش‌های محتوا، بررسی تصاویر، برنامه همایش، یلدای کوانتومی و چت‌بات در این صفحه مرتب شده‌اند.</p>
+        </div>
+        <div class="adm-hub-actions">
+            <a class="adm-btn adm-btn-primary" href="{% url 'creator_admin:index' %}">ورود به پنل کامل مدیریت محتوا</a>
+            <a class="adm-btn" href="{% url 'creator_admin:photo_review' %}">بررسی تصاویر{% if creator_stats.moderation_total %} ({{ creator_stats.moderation_total|fa_digits }}){% endif %}</a>
+            <a class="adm-btn" href="{% url 'content:home' %}">مشاهدهٔ سایت</a>
+        </div>
+    </div>
 
-<div class="notice notice-info">
-    <a href="{% url 'content:home' %}">مشاهدهٔ سایت</a>
-    ·
-    <a href="{% url 'creator_admin:index' %}">ورود به پنل مدیریت محتوا</a>
-</div>
+    <div class="adm-kpis">
+        <a class="adm-kpi {% if creator_stats.moderation_total %}is-rose{% else %}is-green{% endif %}" href="{% url 'creator_admin:photo_review' %}">
+            <span>تصاویر در انتظار تأیید</span>
+            <strong>{{ creator_stats.moderation_total|default:0|fa_digits }}</strong>
+            <small>{{ creator_stats.avatar_pending|default:0|fa_digits }} پروفایل · {{ creator_stats.contest_pending|default:0|fa_digits }} مسابقه</small>
+        </a>
+        <a class="adm-kpi is-amber" href="{% url 'creator_admin:content_sitepopup_changelist' %}">
+            <span>اعلان‌های پاپ‌آپ فعال</span>
+            <strong>{{ creator_stats.popups_active|default:0|fa_digits }}</strong>
+            <small>از {{ creator_stats.popups_total|default:0|fa_digits }} اعلان</small>
+        </a>
+        <a class="adm-kpi is-sky" href="{% url 'creator_admin:content_page_changelist' %}">
+            <span>صفحه‌ها</span>
+            <strong>{{ published_page_count|fa_digits }}</strong>
+            <small>منتشرشده از {{ page_count|fa_digits }} صفحه</small>
+        </a>
+        <a class="adm-kpi" href="{% url 'creator_admin:content_topic_changelist' %}">
+            <span>محورهای علمی</span>
+            <strong>{{ topic_count|fa_digits }}</strong>
+            <small>{{ date_count|fa_digits }} تاریخ مهم</small>
+        </a>
+        <a class="adm-kpi is-slate" href="{% url 'creator_admin:content_sitefile_changelist' %}">
+            <span>فایل‌ها</span>
+            <strong>{{ file_count|fa_digits }}</strong>
+            <small>{{ creator_stats.committee_count|default:0|fa_digits }} اسلاید کمیته</small>
+        </a>
+    </div>
 
-<div class="cards">
-    <a class="card" href="{% url 'creator_admin:content_yaldasection_changelist' %}">
-        <h2>یلدای کوانتومی</h2>
-        <p>پوسترها، متن چهار بخش، زمان باز بودن ارسال و رأی‌گیری و سه برگزیدهٔ هر بخش.</p>
-    </a>
-    <a class="card" href="{% url 'creator_admin:content_yaldaentry_changelist' %}">
-        <h2>گالری‌های یلدا</h2>
-        <p>نمایش یا پنهان کردن آثار بدون تغییر رأی‌ها.</p>
-    </a>
-    <a class="card" href="{% url 'creator_admin:content_programblock_changelist' %}">
-        <h2>برنامهٔ کنفرانس و صفحات ویژه</h2>
-        <p>پوسترهای دو روز، سه اسلاید، کمیته‌ها و یلدای کوانتومی.</p>
-    </a>
-    <a class="card" href="{% url 'creator_admin:content_sitesettings_changelist' %}">
-        <h2>تنظیمات و متن‌های اصلی</h2>
-        <p>عنوان، معرفی، درباره، تماس و پانوشت صفحهٔ اصلی.</p>
-    </a>
-    <a class="card" href="{% url 'creator_admin:content_page_changelist' %}">
-        <h2>صفحه‌ها <span class="count">{{ page_count }}</span></h2>
-        <p>{{ published_page_count }} صفحهٔ منتشرشده از {{ page_count }} صفحه.</p>
-    </a>
-    <a class="card" href="{% url 'creator_admin:content_topic_changelist' %}">
-        <h2>محورهای علمی <span class="count">{{ topic_count }}</span></h2>
-        <p>عنوان و توضیح محورهای علمی کنفرانس.</p>
-    </a>
-    <a class="card" href="{% url 'creator_admin:content_importantdate_changelist' %}">
-        <h2>جدول زمان‌بندی و تاریخ‌های مهم <span class="count">{{ date_count }}</span></h2>
-        <p>برای هر ردیف، نوع ارائه یا تاریخ مهم را انتخاب کنید.</p>
-    </a>
-    <a class="card" href="{% url 'creator_admin:content_sitefile_changelist' %}">
-        <h2>فایل‌ها <span class="count">{{ file_count }}</span></h2>
-        <p>بارگذاری تصویر، PDF و سایر فایل‌های سایت.</p>
-    </a>
+    <div class="adm-groups">
+        <section class="adm-group">
+            <div class="adm-group-head">
+                <span class="adm-group-icon is-rose" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+                </span>
+                <div>
+                    <h2>بررسی تصاویر و اعلان‌ها</h2>
+                    <p>صف تأیید تصاویر و پاپ‌آپ‌های اطلاع‌رسانی</p>
+                </div>
+            </div>
+            <div class="adm-group-body">
+                <div class="adm-item">
+                    <div class="adm-item-main">
+                        <a class="adm-item-title" href="{% url 'creator_admin:photo_review' %}">بررسی تصاویر پیش از انتشار</a>
+                        <span class="adm-item-desc">مدیریت یکپارچه عکس‌های پروفایل و آثار مسابقه.</span>
+                    </div>
+                    <a class="adm-btn adm-btn-sm adm-btn-primary" href="{% url 'creator_admin:photo_review' %}">باز کردن</a>
+                </div>
+                <div class="adm-item">
+                    <div class="adm-item-main">
+                        <a class="adm-item-title" href="{% url 'creator_admin:accounts_avatarreview_changelist' %}">صف تصاویر پروفایل</a>
+                        <span class="adm-item-desc">{{ creator_stats.avatar_pending|default:0|fa_digits }} تصویر در انتظار تأیید.</span>
+                    </div>
+                    <a class="adm-btn adm-btn-sm" href="{% url 'creator_admin:accounts_avatarreview_changelist' %}">بررسی</a>
+                </div>
+                <div class="adm-item">
+                    <div class="adm-item-main">
+                        <a class="adm-item-title" href="{% url 'creator_admin:content_yaldaentry_changelist' %}">گالری و آثار یلدایی</a>
+                        <span class="adm-item-desc">نمایش، پنهان‌سازی و تأیید آثار بدون از بین رفتن آرا.</span>
+                    </div>
+                    <a class="adm-btn adm-btn-sm" href="{% url 'creator_admin:content_yaldaentry_changelist' %}">مشاهده</a>
+                </div>
+                <div class="adm-item">
+                    <div class="adm-item-main">
+                        <a class="adm-item-title" href="{% url 'creator_admin:content_sitepopup_changelist' %}">اعلان‌های پاپ‌آپ سایت</a>
+                        <span class="adm-item-desc">زمان‌بندی و ویرایش پیام‌های پاپ‌آپ عمومی.</span>
+                    </div>
+                    <a class="adm-btn adm-btn-sm" href="{% url 'creator_admin:content_sitepopup_changelist' %}">مدیریت</a>
+                </div>
+            </div>
+        </section>
+
+        <section class="adm-group">
+            <div class="adm-group-head">
+                <span class="adm-group-icon is-sky" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+                </span>
+                <div>
+                    <h2>صفحه اصلی و صفحات عمومی</h2>
+                    <p>تنظیمات اصلی، متون، محورها، تاریخ‌ها و فایل‌ها</p>
+                </div>
+            </div>
+            <div class="adm-group-body">
+                <div class="adm-item">
+                    <div class="adm-item-main">
+                        <a class="adm-item-title" href="{% url 'creator_admin:content_sitesettings_changelist' %}">تنظیمات و متن‌های اصلی</a>
+                        <span class="adm-item-desc">عنوان، معرفی، درباره، تماس و پانوشت صفحهٔ اصلی.</span>
+                    </div>
+                    <a class="adm-btn adm-btn-sm" href="{% url 'creator_admin:content_sitesettings_changelist' %}">ویرایش</a>
+                </div>
+                <div class="adm-item">
+                    <div class="adm-item-main">
+                        <a class="adm-item-title" href="{% url 'creator_admin:content_textgroup_changelist' %}">متن‌های صفحات و بخش‌ها</a>
+                        <span class="adm-item-desc">تنظیم دقیق تمام برچسب‌ها و متون بخش‌ها.</span>
+                    </div>
+                    <a class="adm-btn adm-btn-sm" href="{% url 'creator_admin:content_textgroup_changelist' %}">مدیریت</a>
+                </div>
+                <div class="adm-item">
+                    <div class="adm-item-main">
+                        <a class="adm-item-title" href="{% url 'creator_admin:content_page_changelist' %}">صفحه‌ها و اسناد قابل دانلود</a>
+                        <span class="adm-item-desc">{{ published_page_count|fa_digits }} صفحهٔ منتشرشده از {{ page_count|fa_digits }}.</span>
+                    </div>
+                    <a class="adm-btn adm-btn-sm" href="{% url 'creator_admin:content_page_changelist' %}">مشاهده</a>
+                </div>
+                <div class="adm-item">
+                    <div class="adm-item-main">
+                        <a class="adm-item-title" href="{% url 'creator_admin:content_topic_changelist' %}">محورهای علمی و تاریخ‌های مهم</a>
+                        <span class="adm-item-desc">مدیریت محورها و جدول زمان‌بندی کنفرانس.</span>
+                    </div>
+                    <div class="adm-item-actions">
+                        <a class="adm-btn adm-btn-sm" href="{% url 'creator_admin:content_topic_changelist' %}">محورها</a>
+                        <a class="adm-btn adm-btn-sm" href="{% url 'creator_admin:content_importantdate_changelist' %}">تاریخ‌ها</a>
+                    </div>
+                </div>
+                <div class="adm-item">
+                    <div class="adm-item-main">
+                        <a class="adm-item-title" href="{% url 'creator_admin:content_sitefile_changelist' %}">فایل‌های سایت</a>
+                        <span class="adm-item-desc">بارگذاری تصویر، PDF و سایر فایل‌های سایت.</span>
+                    </div>
+                    <a class="adm-btn adm-btn-sm" href="{% url 'creator_admin:content_sitefile_changelist' %}">مشاهده</a>
+                </div>
+            </div>
+        </section>
+
+        <section class="adm-group">
+            <div class="adm-group-head">
+                <span class="adm-group-icon is-amber" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                </span>
+                <div>
+                    <h2>برنامه همایش و کمیته علمی</h2>
+                    <p>پوسترها، برنامه دو روز و اسلایدهای کمیته</p>
+                </div>
+            </div>
+            <div class="adm-group-body">
+                <div class="adm-item">
+                    <div class="adm-item-main">
+                        <a class="adm-item-title" href="{% url 'creator_admin:content_programblock_changelist' %}">پوسترها، اسلایدها و یلدای کوانتومی</a>
+                        <span class="adm-item-desc">پوسترهای دو روز، بنرها، انتشار و قفل‌کردن بخش‌ها.</span>
+                    </div>
+                    <a class="adm-btn adm-btn-sm" href="{% url 'creator_admin:content_programblock_changelist' %}">مدیریت</a>
+                </div>
+                <div class="adm-item">
+                    <div class="adm-item-main">
+                        <a class="adm-item-title" href="{% url 'creator_admin:content_dayprogramitem_changelist' %}">جدول برنامه روز اول و روز دوم</a>
+                        <span class="adm-item-desc">افزودن و مرتب‌سازی نشست‌ها و ساعات همایش.</span>
+                    </div>
+                    <a class="adm-btn adm-btn-sm" href="{% url 'creator_admin:content_dayprogramitem_changelist' %}">مشاهده</a>
+                </div>
+                <div class="adm-item">
+                    <div class="adm-item-main">
+                        <a class="adm-item-title" href="{% url 'creator_admin:content_scientificcommitteemember_changelist' %}">اسلایدهای کمیته علمی</a>
+                        <span class="adm-item-desc">ویرایش اعضا و ترتیب نمایش در اسلایدر صفحه اصلی.</span>
+                    </div>
+                    <a class="adm-btn adm-btn-sm" href="{% url 'creator_admin:content_scientificcommitteemember_changelist' %}">مشاهده</a>
+                </div>
+            </div>
+        </section>
+
+        <section class="adm-group">
+            <div class="adm-group-head">
+                <span class="adm-group-icon is-green" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+                </span>
+                <div>
+                    <h2>یلدای کوانتومی، بازی و چت‌بات</h2>
+                    <p>تنظیمات مسابقات، فرم‌ها، بازی هزارتو و ویجت چت</p>
+                </div>
+            </div>
+            <div class="adm-group-body">
+                <div class="adm-item">
+                    <div class="adm-item-main">
+                        <a class="adm-item-title" href="{% url 'creator_admin:content_yaldasection_changelist' %}">یلدای کوانتومی (بخش‌ها و برگزیدگان)</a>
+                        <span class="adm-item-desc">پوسترها، زمان باز بودن ارسال/رأی‌گیری و ۳ برگزیدهٔ هر بخش.</span>
+                    </div>
+                    <a class="adm-btn adm-btn-sm adm-btn-primary" href="{% url 'creator_admin:content_yaldasection_changelist' %}">مدیریت</a>
+                </div>
+                <div class="adm-item">
+                    <div class="adm-item-main">
+                        <a class="adm-item-title" href="{% url 'creator_admin:content_yaldafield_changelist' %}">فیلدهای فرم‌های یلدا و بانک داوران</a>
+                        <span class="adm-item-desc">شخصی‌سازی فرم‌های مسابقات و فرم تکمیل اطلاعات اساتید.</span>
+                    </div>
+                    <div class="adm-item-actions">
+                        <a class="adm-btn adm-btn-sm" href="{% url 'creator_admin:content_yaldafield_changelist' %}">فرم یلدا</a>
+                        <a class="adm-btn adm-btn-sm" href="{% url 'creator_admin:content_reviewerbankfield_changelist' %}">بانک اساتید</a>
+                    </div>
+                </div>
+                <div class="adm-item">
+                    <div class="adm-item-main">
+                        <a class="adm-item-title" href="{% url 'creator_admin:content_chatwidgetsettings_changelist' %}">تنظیمات ویجت و صفحه چت</a>
+                        <span class="adm-item-desc">رنگ، اندازه آواتار، پیام خوش‌آمد و دکمه‌های سریع.</span>
+                    </div>
+                    <a class="adm-btn adm-btn-sm" href="{% url 'creator_admin:content_chatwidgetsettings_changelist' %}">ویرایش</a>
+                </div>
+                <div class="adm-item">
+                    <div class="adm-item-main">
+                        <a class="adm-item-title" href="{% url 'creator_admin:opto_maze_reset' %}">بازنشانی امتیاز بازی هزارتو</a>
+                        <span class="adm-item-desc">پاک‌سازی رکورد یک بازیکن و آزادکردن دوباره فرصت‌های رسمی.</span>
+                    </div>
+                    <a class="adm-btn adm-btn-sm adm-btn-danger" href="{% url 'creator_admin:opto_maze_reset' %}">بازنشانی</a>
+                </div>
+            </div>
+        </section>
+    </div>
 </div>
 {% endblock %}

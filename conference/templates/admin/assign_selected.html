@@ -1,36 +1,40 @@
 {% extends "admin/base_site.html" %}
-
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+    <a href="{% url 'reviewer_admin:index' %}">مدیریت داوری</a>
+    &rsaquo; <a href="{% url 'reviewer_admin:reviews_paper_changelist' %}">مقالات</a>
+    &rsaquo; تخصیص گروهی به داور
+</div>
+{% endblock %}
 {% block content %}
-<form method="post" novalidate>
-    {% csrf_token %}
-
-    <p>
-        مقالات انتخاب‌شده به داور زیر تخصیص داده می‌شوند:
-    </p>
-
-    <ul>
-        {% for obj in queryset %}
-            <li class="mono">{{ obj.code }} — {{ obj.title }}</li>
-        {% endfor %}
-    </ul>
-
-    <div class="form-row">
-        {{ form.reviewer.label_tag }}
-        {{ form.reviewer }}
-        {% for error in form.reviewer.errors %}
-            <p class="errornote">{{ error }}</p>
-        {% endfor %}
-    </div>
-
-    <input type="hidden" name="action" value="{{ action }}">
-    <input type="hidden" name="apply" value="1">
-    {% for obj in queryset %}
-        <input type="hidden" name="{{ action_checkbox_name }}" value="{{ obj.pk }}">
-    {% endfor %}
-
-    <div class="submit-row">
-        <input type="submit" class="default" value="تخصیص بده">
-        <a href="../" class="button cancel-link">انصراف</a>
-    </div>
-</form>
+<div class="adm-hub" dir="rtl" style="max-width: 780px;">
+    <section class="adm-page-card">
+        <h2>تخصیص گروهی مقالات انتخاب‌شده</h2>
+        <p class="adm-note" style="margin-bottom: 14px;">مقالات زیر به داوری که انتخاب می‌کنید تخصیص داده می‌شوند. تخصیص‌های تکراری دوباره ساخته نمی‌شوند.</p>
+        <form method="post" novalidate class="adm-form-stack">
+            {% csrf_token %}
+            <ul style="margin: 0; padding-inline-start: 20px;">
+                {% for obj in queryset %}
+                    <li class="mono" style="margin-bottom: 4px;"><strong>{{ obj.code }}</strong> — {{ obj.title }}</li>
+                {% endfor %}
+            </ul>
+            <div>
+                {{ form.reviewer.label_tag }}
+                {{ form.reviewer }}
+                {% for error in form.reviewer.errors %}
+                    <p class="errornote">{{ error }}</p>
+                {% endfor %}
+            </div>
+            <input type="hidden" name="action" value="{{ action }}">
+            <input type="hidden" name="apply" value="1">
+            {% for obj in queryset %}
+                <input type="hidden" name="{{ action_checkbox_name }}" value="{{ obj.pk }}">
+            {% endfor %}
+            <div class="adm-hub-actions">
+                <button type="submit" class="adm-btn adm-btn-primary">تخصیص بده</button>
+                <a href="../" class="adm-btn">انصراف</a>
+            </div>
+        </form>
+    </section>
+</div>
 {% endblock %}

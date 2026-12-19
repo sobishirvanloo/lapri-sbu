@@ -253,10 +253,7 @@ class CompetitionParticipantsPanelTests(TestCase):
             "elnaz@sbu.ac.ir",
             "09121001001",
             "پژوهشگر اپتیک غیرخطی",
-            "کاور",  # nope wait, check دکتر کاوه سعیدی & kaveh@ut.ac.ir
         ):
-            if expected == "کاور":
-                continue
             self.assertIn(expected, body)
         for expected in (
             "دکتر کاوه سعیدی",

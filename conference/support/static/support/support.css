@@ -239,6 +239,8 @@ ul.support-errors { padding-inline-start: 18px; }
     flex: 1;
     border-radius: 10px;
     border: 1px solid #cbd5e1;
+    background: #f8fafc;
+    color: #0f172a;
     padding: 8px 10px;
     font-family: inherit;
     font-size: 13.5px;

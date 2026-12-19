@@ -2,32 +2,64 @@
 {% load fa %}
 {% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'reviewer_admin:index' %}">خانه</a> &rsaquo; تمام فرم‌های داوری</div>{% endblock %}
 {% block content %}
-<h1>تمام فرم‌های داوری</h1>
-<p>این فهرست، پیش‌نویس‌ها و داوری‌های نهایی شفاهی و پوستر را جداگانه برای هر داور نشان می‌دهد.</p>
-<div class="module" style="padding:12px;margin-bottom:16px;">
-    <form method="get">
-        <label for="filter-kind">نوع:</label>
-        <select id="filter-kind" name="kind"><option value="">همه</option><option value="oral" {% if kind == 'oral' %}selected{% endif %}>شفاهی</option><option value="poster" {% if kind == 'poster' %}selected{% endif %}>پوستر</option></select>
-        <label for="filter-field">حوزه:</label>
-        <select id="filter-field" name="field"><option value="">همه</option>{% for value in fields %}<option value="{{ value }}" {% if field == value %}selected{% endif %}>{{ value }}</option>{% endfor %}</select>
-        <label for="filter-status">وضعیت:</label>
-        <select id="filter-status" name="status"><option value="">همه</option><option value="draft" {% if status == 'draft' %}selected{% endif %}>پیش‌نویس</option><option value="final" {% if status == 'final' %}selected{% endif %}>نهایی</option></select>
-        <button type="submit" class="button">اعمال فیلتر</button>
-    </form>
-    <p>
-        <a class="button" href="?kind={{ kind|urlencode }}&amp;field={{ field|urlencode }}&amp;status={{ status|urlencode }}&amp;export=csv">دانلود همه داوری‌ها (CSV)</a>
-        <a class="button" href="?kind={{ kind|urlencode }}&amp;field={{ field|urlencode }}&amp;status={{ status|urlencode }}&amp;export=xlsx">دانلود همه داوری‌ها (Excel)</a>
-        <a class="button" href="{% url 'reviewer_admin:reviews_review_results' %}">خلاصه نتایج و رتبه‌بندی</a>
-    </p>
+<div class="adm-hub" dir="rtl">
+    <div class="adm-page-card">
+        <h2>تمام فرم‌های داوری</h2>
+        <p class="adm-note" style="margin-bottom: 14px;">این فهرست، پیش‌نویس‌ها و داوری‌های نهایی شفاهی و پوستر را جداگانه برای هر داور نشان می‌دهد.</p>
+        <form method="get" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px;">
+            <label for="filter-kind">نوع:</label>
+            <select id="filter-kind" name="kind"><option value="">همه</option><option value="oral" {% if kind == 'oral' %}selected{% endif %}>شفاهی</option><option value="poster" {% if kind == 'poster' %}selected{% endif %}>پوستر</option></select>
+            <label for="filter-field">حوزه:</label>
+            <select id="filter-field" name="field"><option value="">همه</option>{% for value in fields %}<option value="{{ value }}" {% if field == value %}selected{% endif %}>{{ value }}</option>{% endfor %}</select>
+            <label for="filter-status">وضعیت:</label>
+            <select id="filter-status" name="status"><option value="">همه</option><option value="draft" {% if status == 'draft' %}selected{% endif %}>پیش‌نویس</option><option value="final" {% if status == 'final' %}selected{% endif %}>نهایی</option></select>
+            <button type="submit" class="adm-btn adm-btn-primary">اعمال فیلتر</button>
+        </form>
+        <div class="adm-hub-actions">
+            <a class="adm-btn adm-btn-csv" href="?kind={{ kind|urlencode }}&amp;field={{ field|urlencode }}&amp;status={{ status|urlencode }}&amp;export=csv">دانلود همه داوری‌ها (CSV)</a>
+            <a class="adm-btn adm-btn-sm" href="?kind={{ kind|urlencode }}&amp;field={{ field|urlencode }}&amp;status={{ status|urlencode }}&amp;export=xlsx">دانلود همه داوری‌ها (Excel)</a>
+            <a class="adm-btn adm-btn-sm" href="{% url 'reviewer_admin:reviews_review_results' %}">خلاصه نتایج و رتبه‌بندی</a>
+        </div>
+    </div>
+
+    <div class="adm-page-card">
+        {% if page.object_list %}
+            <div class="adm-table-wrap">
+                <table id="result_list">
+                    <thead>
+                        <tr><th>کد مقاله</th><th>عنوان</th><th>نوع</th><th>حوزه</th><th>داور</th><th>وضعیت</th><th>امتیاز کل</th><th>قابلیت انتشار</th><th>ارزیابی نهایی</th><th>نقاط قوت</th><th>نقاط ضعف</th><th>توضیحات تکمیلی</th><th>فرم</th></tr>
+                    </thead>
+                    <tbody>
+                        {% for review in page.object_list %}
+                            <tr>
+                                <td>{{ review.assignment.paper.code|fa_digits }}</td>
+                                <td>{{ review.assignment.paper.title }}</td>
+                                <td>{{ review.assignment.paper.get_kind_display }}</td>
+                                <td>{{ review.assignment.paper.field }}</td>
+                                <td>{{ review.assignment.reviewer.display_name }}</td>
+                                <td><span class="adm-badge{% if review.status == 'final' %} is-ok{% else %} is-warn{% endif %}">{{ review.get_status_display }}</span></td>
+                                <td><strong>{{ review.totals.total|fa_digits }}</strong></td>
+                                <td>{{ review.get_publishability_display|default:'—' }}</td>
+                                <td>{{ review.get_standing_display|default:'—' }}</td>
+                                <td>{{ review.strengths|default:'—' }}</td>
+                                <td>{{ review.weaknesses|default:'—' }}</td>
+                                <td>{{ review.notes|default:'—' }}</td>
+                                <td><a class="adm-btn adm-btn-sm" href="{% url 'reviews:print' review.assignment_id %}">مشاهده فرم و امتیازها</a></td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <p class="adm-note">داوری‌ای با این فیلترها ثبت نشده است.</p>
+        {% endif %}
+        <div class="adm-hub-actions" style="margin-top: 14px; justify-content: space-between; align-items: center;">
+            <span>تعداد: {{ page.paginator.count|fa_digits }} — صفحه {{ page.number|fa_digits }} از {{ page.paginator.num_pages|fa_digits }}</span>
+            <div class="adm-hub-actions">
+                {% if page.has_previous %}<a class="adm-btn adm-btn-sm" href="?kind={{ kind|urlencode }}&amp;field={{ field|urlencode }}&amp;status={{ status|urlencode }}&amp;page={{ page.previous_page_number }}">صفحه قبل</a>{% endif %}
+                {% if page.has_next %}<a class="adm-btn adm-btn-sm" href="?kind={{ kind|urlencode }}&amp;field={{ field|urlencode }}&amp;status={{ status|urlencode }}&amp;page={{ page.next_page_number }}">صفحه بعد</a>{% endif %}
+            </div>
+        </div>
+    </div>
 </div>
-{% if page.object_list %}
-<div class="results" style="overflow-x:auto;">
-<table id="result_list"><thead><tr><th>کد مقاله</th><th>عنوان</th><th>نوع</th><th>حوزه</th><th>داور</th><th>وضعیت</th><th>امتیاز کل</th><th>قابلیت انتشار</th><th>ارزیابی نهایی</th><th>نقاط قوت</th><th>نقاط ضعف</th><th>توضیحات تکمیلی</th><th>فرم</th></tr></thead>
-<tbody>{% for review in page.object_list %}
-<tr><td>{{ review.assignment.paper.code|fa_digits }}</td><td>{{ review.assignment.paper.title }}</td><td>{{ review.assignment.paper.get_kind_display }}</td><td>{{ review.assignment.paper.field }}</td><td>{{ review.assignment.reviewer.display_name }}</td><td>{{ review.get_status_display }}</td><td>{{ review.totals.total|fa_digits }}</td><td>{{ review.get_publishability_display|default:'—' }}</td><td>{{ review.get_standing_display|default:'—' }}</td><td>{{ review.strengths|default:'—' }}</td><td>{{ review.weaknesses|default:'—' }}</td><td>{{ review.notes|default:'—' }}</td><td><a href="{% url 'reviews:print' review.assignment_id %}">مشاهده فرم و امتیازها</a></td></tr>
-{% endfor %}</tbody></table></div>
-{% else %}<p>داوری‌ای با این فیلترها ثبت نشده است.</p>{% endif %}
-<p>تعداد: {{ page.paginator.count|fa_digits }} — صفحه {{ page.number|fa_digits }} از {{ page.paginator.num_pages|fa_digits }}</p>
-{% if page.has_previous %}<a href="?kind={{ kind|urlencode }}&amp;field={{ field|urlencode }}&amp;status={{ status|urlencode }}&amp;page={{ page.previous_page_number }}">صفحه قبل</a>{% endif %}
-{% if page.has_next %}<a href="?kind={{ kind|urlencode }}&amp;field={{ field|urlencode }}&amp;status={{ status|urlencode }}&amp;page={{ page.next_page_number }}">صفحه بعد</a>{% endif %}
 {% endblock %}

@@ -1,46 +1,285 @@
 {% load static fa %}
+<link rel="stylesheet" href="{% static 'css/admin_panel.css' %}">
 <link rel="stylesheet" href="{% static 'css/participants.css' %}">
-<div class="participants overview">
-    <section>
-        <h2><a href="{% url 'student_admin:participants' %}">مدیریت حساب‌ها</a></h2>
-        <a href="{% url 'student_admin:registration' %}">تنظیمات ثبت‌نام دانشجویان و اساتید</a>
-        <div class="person-row">
-            <a href="{% url 'student_admin:competitions' %}"><strong>شرکت‌کنندگان هر سه مسابقه (آرا و امتیاز)</strong></a>
-            <span style="display:flex;gap:10px;flex-wrap:wrap;">
-                <a href="{% url 'student_admin:competitions' %}?export=csv">خروجی CSV</a>
-                <a href="{% url 'student_admin:competitions' %}?export=pdf">خروجی PDF</a>
-            </span>
+<div class="adm-hub participants overview" dir="rtl">
+    <div class="adm-hub-intro">
+        <div>
+            <h2>مرکز مدیریت شرکت‌کنندگان، مسابقات و پشتیبانی</h2>
+            <p>تمام ابزارهای مدیریت دانشجویان، اساتید، ثبت‌نام، گزارش ۳ مسابقه و پشتیبانی در یک نمای منظم در دسترس است.</p>
         </div>
-        <p><a href="{% url 'student_admin:content_yaldasignup_changelist' %}">ثبت‌نام‌های شطرنج نوری یلدا</a></p>
-        <form class="lookup" action="{% url 'student_admin:participants' %}" method="get" role="search">
-            <input name="q" type="search" maxlength="150" aria-label="نام یا نام کاربری" placeholder="نام یا نام کاربری">
-            <button type="submit">جست‌وجو</button>
-        </form>
-        <div class="person-row">
-            <a href="{% url 'student_admin:accounts_user_changelist' %}?role__exact=student">مدیریت دانشجویان</a>
-            <a href="{% url 'student_admin:accounts_user_add' %}">افزودن دانشجو</a>
+        <div class="adm-hub-actions">
+            <a class="adm-btn adm-btn-primary" href="{% url 'student_admin:competitions' %}">شرکت‌کنندگان هر سه مسابقه (آرا و امتیاز)</a>
+            <a class="adm-btn adm-btn-csv" href="{% url 'student_admin:competitions' %}?export=csv">خروجی CSV</a>
+            <a class="adm-btn adm-btn-pdf" href="{% url 'student_admin:competitions' %}?export=pdf">خروجی PDF</a>
         </div>
-        <div class="person-row">
-            <a href="{% url 'student_admin:professors' %}">مدیریت اساتید</a>
-            <a href="{% url 'student_admin:professor_add' %}">افزودن استاد</a>
-        </div>
-        <p>مشخصات استادان داور در این پنل فقط خواندنی است.</p>
-    </section>
-    <section>
-        <h2>گزارش‌گیری و آمار</h2>
-        <div class="person-row">کل شرکت‌کنندگان <strong>{{ stats.total|fa_digits }}</strong></div>
-        <div class="person-row">حساب‌های فعال <strong>{{ stats.active|fa_digits }}</strong></div>
-        <div class="person-row">دانشجویان <strong>{{ stats.students|fa_digits }}</strong></div>
-        <div class="person-row">اساتید، شامل {{ stats.reviewers|fa_digits }} داور <strong>{{ stats.faculty|fa_digits }}</strong></div>
-        <div class="person-row">آثار فوتون طلایی <strong>{{ stats.golden_entries|default:0|fa_digits }}</strong></div>
-        <div class="person-row">آثار فوتون یلدایی <strong>{{ stats.yalda_entries|default:0|fa_digits }}</strong></div>
-        <div class="person-row">هزارتوی اپتوژنتیک <strong>{{ stats.chess_participants|default:0|fa_digits }}</strong></div>
-        <a href="{% url 'student_admin:competitions' %}">پنل جامع شرکت‌کنندگان مسابقات (CSV / PDF)</a>
-        <a href="{% url 'student_admin:audit_auditlog_changelist' %}">گزارش فعالیت‌ها و خروجی</a>
-    </section>
-    <section class="welfare">
-        <h2>خدمات رفاهی</h2>
-        <div class="person-row">مدیریت تغذیه <span>غیرفعال</span></div>
-        <div class="person-row">مدیریت اسکان <span>غیرفعال</span></div>
-    </section>
+    </div>
+
+    <div class="adm-kpis">
+        <a class="adm-kpi is-sky" href="{% url 'student_admin:participants' %}">
+            <span>کل شرکت‌کنندگان</span>
+            <strong>{{ stats.total|fa_digits }}</strong>
+            <small>{{ stats.active|fa_digits }} حساب فعال</small>
+        </a>
+        <a class="adm-kpi" href="{% url 'student_admin:accounts_user_changelist' %}?role__exact=student">
+            <span>دانشجویان</span>
+            <strong>{{ stats.students|fa_digits }}</strong>
+            <small>ثبت‌نام‌شده در سامانه</small>
+        </a>
+        <a class="adm-kpi is-green" href="{% url 'student_admin:professors' %}">
+            <span>اساتید و داوران</span>
+            <strong>{{ stats.faculty|fa_digits }}</strong>
+            <small>شامل {{ stats.reviewers|fa_digits }} داور</small>
+        </a>
+        <a class="adm-kpi is-amber" href="{% url 'student_admin:competitions' %}">
+            <span>مشارکت در مسابقات</span>
+            <strong>{{ stats.competition_participations|default:0|fa_digits }}</strong>
+            <small>{{ stats.golden_entries|default:0|fa_digits }} طلایی · {{ stats.yalda_entries|default:0|fa_digits }} یلدایی · {{ stats.chess_participants|default:0|fa_digits }} هزارتو</small>
+        </a>
+        <a class="adm-kpi {% if stats.tickets_open %}is-rose{% else %}is-slate{% endif %}" href="{% url 'student_admin:support_ticket_changelist' %}">
+            <span>تیکت‌های پشتیبانی</span>
+            <strong>{{ stats.tickets_open|default:0|fa_digits }} باز</strong>
+            <small>از مجموع {{ stats.tickets_total|default:0|fa_digits }} تیکت</small>
+        </a>
+    </div>
+
+    <div class="adm-groups">
+        <section class="adm-group">
+            <div class="adm-group-head">
+                <span class="adm-group-icon is-sky" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                </span>
+                <div>
+                    <h2>مدیریت حساب‌ها و ثبت‌نام</h2>
+                    <p>جست‌وجو، افزودن و ویرایش دانشجویان و اساتید</p>
+                </div>
+            </div>
+            <div class="adm-group-body">
+                <form class="adm-search-inline" action="{% url 'student_admin:participants' %}" method="get" role="search">
+                    <input name="q" type="search" maxlength="150" aria-label="نام یا نام کاربری" placeholder="جست‌وجوی نام یا نام کاربری...">
+                    <button type="submit" class="adm-btn adm-btn-primary">جست‌وجو</button>
+                </form>
+                <div class="adm-item">
+                    <div class="adm-item-main">
+                        <a class="adm-item-title" href="{% url 'student_admin:participants' %}">فهرست یکپارچه حساب‌ها <span class="adm-badge">{{ stats.total|fa_digits }}</span></a>
+                        <span class="adm-item-desc">جست‌وجو و خروجی CSV/PDF از تمام دانشجویان و اساتید.</span>
+                    </div>
+                    <div class="adm-item-actions">
+                        <a class="adm-btn adm-btn-sm" href="{% url 'student_admin:participants' %}">مشاهده</a>
+                    </div>
+                </div>
+                <div class="adm-item">
+                    <div class="adm-item-main">
+                        <a class="adm-item-title" href="{% url 'student_admin:accounts_user_changelist' %}?role__exact=student">مدیریت دانشجویان <span class="adm-badge">{{ stats.students|fa_digits }}</span></a>
+                        <span class="adm-item-desc">ویرایش مشخصات، تصویر پروفایل و خروجی سرور.</span>
+                    </div>
+                    <div class="adm-item-actions">
+                        <a class="adm-btn adm-btn-sm" href="{% url 'student_admin:accounts_user_changelist' %}?role__exact=student">مشاهده</a>
+                        <a class="adm-btn adm-btn-sm adm-btn-primary" href="{% url 'student_admin:accounts_user_add' %}">+ افزودن دانشجو</a>
+                    </div>
+                </div>
+                <div class="adm-item">
+                    <div class="adm-item-main">
+                        <a class="adm-item-title" href="{% url 'student_admin:professors' %}">مدیریت اساتید <span class="adm-badge">{{ stats.faculty|fa_digits }}</span></a>
+                        <span class="adm-item-desc">مشخصات استادان داور در این پنل فقط خواندنی است.</span>
+                    </div>
+                    <div class="adm-item-actions">
+                        <a class="adm-btn adm-btn-sm" href="{% url 'student_admin:professors' %}">مشاهده</a>
+                        <a class="adm-btn adm-btn-sm" href="{% url 'student_admin:professor_add' %}">+ افزودن استاد</a>
+                    </div>
+                </div>
+                <div class="adm-item">
+                    <div class="adm-item-main">
+                        <a class="adm-item-title" href="{% url 'student_admin:registration' %}">تنظیمات ثبت‌نام دانشجویان و اساتید</a>
+                        <span class="adm-item-desc">باز و بستن فرم‌های ثبت‌نام و قفل سراسری.</span>
+                    </div>
+                    <div class="adm-item-actions">
+                        <a class="adm-btn adm-btn-sm" href="{% url 'student_admin:registration' %}">تنظیمات</a>
+                    </div>
+                </div>
+                {% if user.is_superuser %}
+                    <div class="adm-item">
+                        <div class="adm-item-main">
+                            <a class="adm-item-title" href="{% url 'student_admin:release_phone' %}">آزادسازی شماره تلفن</a>
+                            <span class="adm-item-desc">رفع وابستگی شماره پس از احراز هویت دستی (فقط مدیر کل).</span>
+                        </div>
+                        <div class="adm-item-actions">
+                            <a class="adm-btn adm-btn-sm" href="{% url 'student_admin:release_phone' %}">باز کردن</a>
+                        </div>
+                    </div>
+                {% endif %}
+                <div class="adm-item">
+                    <div class="adm-item-main">
+                        <a class="adm-item-title" href="{% url 'student_admin:content_reviewerbankentry_changelist' %}">بانک اطلاعات داوران و اساتید <span class="adm-badge">{{ stats.bank_entries|default:0|fa_digits }}</span></a>
+                        <span class="adm-item-desc">مشاهده و خروجی اطلاعات ثبت‌شده در بانک عمومی اساتید و داوران.</span>
+                    </div>
+                    <div class="adm-item-actions">
+                        <a class="adm-btn adm-btn-sm" href="{% url 'student_admin:content_reviewerbankentry_changelist' %}">مشاهده</a>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="adm-group">
+            <div class="adm-group-head">
+                <span class="adm-group-icon is-amber" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+                </span>
+                <div>
+                    <h2>مسابقات و رتبه‌بندی</h2>
+                    <p>فهرست کامل هر ۳ مسابقه با مرتب‌سازی آرا و امتیاز</p>
+                </div>
+            </div>
+            <div class="adm-group-body">
+                <div class="adm-item">
+                    <div class="adm-item-main">
+                        <a class="adm-item-title" href="{% url 'student_admin:competitions' %}">پنل جامع شرکت‌کنندگان مسابقات (CSV / PDF)</a>
+                        <span class="adm-item-desc">فوتون طلایی، فوتون یلدایی و هزارتوی اپتوژنتیک با اطلاعات کامل شخص.</span>
+                    </div>
+                    <div class="adm-item-actions">
+                        <a class="adm-btn adm-btn-sm adm-btn-primary" href="{% url 'student_admin:competitions' %}">مشاهده پنل</a>
+                        <a class="adm-btn adm-btn-sm adm-btn-csv" href="{% url 'student_admin:competitions' %}?export=csv">CSV</a>
+                        <a class="adm-btn adm-btn-sm adm-btn-pdf" href="{% url 'student_admin:competitions' %}?export=pdf">PDF</a>
+                    </div>
+                </div>
+                <div class="adm-item">
+                    <div class="adm-item-main">
+                        <a class="adm-item-title" href="{% url 'student_admin:competitions' %}?competition=golden">جایزه فوتون طلایی <span class="adm-badge is-warn">{{ stats.golden_entries|default:0|fa_digits }} اثر</span></a>
+                        <span class="adm-item-desc">مرتب‌شده بر اساس بیشترین تعداد آرا.</span>
+                    </div>
+                    <div class="adm-item-actions">
+                        <a class="adm-btn adm-btn-sm adm-btn-csv" href="{% url 'student_admin:competitions' %}?competition=golden&amp;export=csv">CSV</a>
+                        <a class="adm-btn adm-btn-sm adm-btn-pdf" href="{% url 'student_admin:competitions' %}?competition=golden&amp;export=pdf">PDF</a>
+                    </div>
+                </div>
+                <div class="adm-item">
+                    <div class="adm-item-main">
+                        <a class="adm-item-title" href="{% url 'student_admin:competitions' %}?competition=yalda">جایزه فوتون یلدایی <span class="adm-badge is-danger">{{ stats.yalda_entries|default:0|fa_digits }} اثر</span></a>
+                        <span class="adm-item-desc">مرتب‌شده بر اساس بیشترین تعداد آرا.</span>
+                    </div>
+                    <div class="adm-item-actions">
+                        <a class="adm-btn adm-btn-sm adm-btn-csv" href="{% url 'student_admin:competitions' %}?competition=yalda&amp;export=csv">CSV</a>
+                        <a class="adm-btn adm-btn-sm adm-btn-pdf" href="{% url 'student_admin:competitions' %}?competition=yalda&amp;export=pdf">PDF</a>
+                    </div>
+                </div>
+                <div class="adm-item">
+                    <div class="adm-item-main">
+                        <a class="adm-item-title" href="{% url 'student_admin:competitions' %}?competition=chess">هزارتوی اپتوژنتیک <span class="adm-badge is-info">{{ stats.chess_participants|default:0|fa_digits }} شرکت‌کننده</span></a>
+                        <span class="adm-item-desc">مرتب‌شده بر اساس بیشترین امتیاز، مرحله و زمان.</span>
+                    </div>
+                    <div class="adm-item-actions">
+                        <a class="adm-btn adm-btn-sm adm-btn-csv" href="{% url 'student_admin:competitions' %}?competition=chess&amp;export=csv">CSV</a>
+                        <a class="adm-btn adm-btn-sm adm-btn-pdf" href="{% url 'student_admin:competitions' %}?competition=chess&amp;export=pdf">PDF</a>
+                    </div>
+                </div>
+                <div class="adm-item">
+                    <div class="adm-item-main">
+                        <a class="adm-item-title" href="{% url 'student_admin:content_yaldasignup_changelist' %}">ثبت‌نام‌های هزارتوی اپتوژنتیک</a>
+                        <span class="adm-item-desc">جدول خام فرم‌های ثبت‌نام رسمی بازی.</span>
+                    </div>
+                    <div class="adm-item-actions">
+                        <a class="adm-btn adm-btn-sm" href="{% url 'student_admin:content_yaldasignup_changelist' %}">مشاهده</a>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="adm-group">
+            <div class="adm-group-head">
+                <span class="adm-group-icon is-rose" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                </span>
+                <div>
+                    <h2>پشتیبانی، تیکت و چت آنلاین</h2>
+                    <p>پاسخ‌گویی به پیام‌ها و مدیریت ادمین‌های پاسخگو</p>
+                </div>
+            </div>
+            <div class="adm-group-body">
+                <div class="adm-item">
+                    <div class="adm-item-main">
+                        <a class="adm-item-title" href="{% url 'student_admin:support_ticket_changelist' %}">
+                            تیکت‌های پشتیبانی
+                            {% if stats.tickets_open %}<span class="adm-badge is-warn">{{ stats.tickets_open|fa_digits }} باز</span>{% endif %}
+                        </a>
+                        <span class="adm-item-desc">بررسی، پاسخ‌دهی، تغییر وضعیت و مسدودسازی کاربران متخلف.</span>
+                    </div>
+                    <div class="adm-item-actions">
+                        <a class="adm-btn adm-btn-sm adm-btn-primary" href="{% url 'student_admin:support_ticket_changelist' %}">مشاهده</a>
+                    </div>
+                </div>
+                <div class="adm-item">
+                    <div class="adm-item-main">
+                        <a class="adm-item-title" href="{% url 'student_admin:support_agents' %}">ادمین‌های پاسخگوی چت <span class="adm-badge">{{ stats.support_agents|default:0|fa_digits }}</span></a>
+                        <span class="adm-item-desc">ساخت و مدیریت حساب‌های محدود اپراتور چت آنلاین.</span>
+                    </div>
+                    <div class="adm-item-actions">
+                        <a class="adm-btn adm-btn-sm" href="{% url 'student_admin:support_agents' %}">مدیریت</a>
+                    </div>
+                </div>
+                {% if user.is_superuser %}
+                    <div class="adm-item">
+                        <div class="adm-item-main">
+                            <a class="adm-item-title" href="{% url 'student_admin:support_chatroom_changelist' %}">گفت‌وگوهای آنلاین (Chat Rooms) <span class="adm-badge">{{ stats.chat_rooms|default:0|fa_digits }}</span></a>
+                            <span class="adm-item-desc">مشاهده اتاق‌های چت فعال و بسته‌شده (فقط مدیر کل).</span>
+                        </div>
+                        <div class="adm-item-actions">
+                            <a class="adm-btn adm-btn-sm" href="{% url 'student_admin:support_chatroom_changelist' %}">مشاهده</a>
+                        </div>
+                    </div>
+                    <div class="adm-item">
+                        <div class="adm-item-main">
+                            <a class="adm-item-title" href="{% url 'student_admin:support_chatmessage_changelist' %}">لاگ پیام‌های چت <span class="adm-badge">{{ stats.chat_messages|default:0|fa_digits }}</span></a>
+                            <span class="adm-item-desc">آرشیو پیام‌های ردوبدل‌شده به همراه خروجی CSV/PDF (فقط مدیر کل).</span>
+                        </div>
+                        <div class="adm-item-actions">
+                            <a class="adm-btn adm-btn-sm" href="{% url 'student_admin:support_chatmessage_changelist' %}">مشاهده</a>
+                        </div>
+                    </div>
+                {% endif %}
+            </div>
+        </section>
+
+        <section class="adm-group">
+            <div class="adm-group-head">
+                <span class="adm-group-icon is-slate" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+                </span>
+                <div>
+                    <h2>گزارش‌گیری و آمار</h2>
+                    <p>خلاصه وضعیت حساب‌ها، لاگ فعالیت‌ها و خدمات رفاهی</p>
+                </div>
+            </div>
+            <div class="adm-group-body">
+                <div class="adm-item">
+                    <div class="adm-item-main">
+                        <a class="adm-item-title" href="{% url 'student_admin:audit_auditlog_changelist' %}">گزارش فعالیت‌ها و خروجی (Audit Log)</a>
+                        <span class="adm-item-desc">ثبت ورودها، تغییرات حساب و دانلودهای CSV/PDF.</span>
+                    </div>
+                    <div class="adm-item-actions">
+                        <a class="adm-btn adm-btn-sm" href="{% url 'student_admin:audit_auditlog_changelist' %}">مشاهده</a>
+                    </div>
+                </div>
+                {% if user.is_superuser %}
+                    <div class="adm-item">
+                        <div class="adm-item-main">
+                            <a class="adm-item-title" href="{% url 'student_admin:server_status' %}">وضعیت رم و فضای سرور</a>
+                            <span class="adm-item-desc">پایش مصرف RAM و دیسک سرور (فقط مدیر کل).</span>
+                        </div>
+                        <div class="adm-item-actions">
+                            <a class="adm-btn adm-btn-sm" href="{% url 'student_admin:server_status' %}">بررسی</a>
+                        </div>
+                    </div>
+                {% endif %}
+                <div class="adm-item">
+                    <div class="adm-item-main">
+                        <span class="adm-item-title">خدمات رفاهی</span>
+                        <span class="adm-item-desc">مدیریت تغذیه و مدیریت اسکان در این دوره فعال نیستند.</span>
+                    </div>
+                    <div class="adm-item-actions">
+                        <span class="adm-badge">مدیریت تغذیه: غیرفعال</span>
+                        <span class="adm-badge">مدیریت اسکان: غیرفعال</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </div>
 </div>

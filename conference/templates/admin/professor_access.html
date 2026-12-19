@@ -3,43 +3,86 @@
 {% block extrastyle %}{{ block.super }}
 <link rel="stylesheet" href="{% static 'css/professor-access.css' %}">
 {% endblock %}
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+    <a href="{% url 'reviewer_admin:index' %}">مدیریت داوری</a>
+    &rsaquo; دسترسی داوری اساتید
+</div>
+{% endblock %}
 {% block content %}
-<div class="professor-access">
-    <p>تغییر دسترسی، حساب استادی، رمز عبور و سوابق داوری را حفظ می‌کند. با فعال‌سازی دوباره، تخصیص‌های قبلی هم در دسترس قرار می‌گیرند.</p>
-    <form method="get" role="search" class="access-search">
-        <label for="professor-search">نام یا نام کاربری</label>
-        <input id="professor-search" name="q" type="search" maxlength="150" value="{{ query }}">
-        <button type="submit" class="button">جست‌وجو</button>
-        {% if query %}<a href="{% url 'reviewer_admin:professor_access' %}">نمایش همه</a>{% endif %}
-    </form>
-    <ul class="access-list">
-        {% for person in page %}
-            <li>
-                <div>
-                    <strong><bdi>{{ person.display_name }}</bdi></strong>
-                    {% if person.get_full_name %}<div><bdi>{{ person.username }}</bdi></div>{% endif %}
+<div class="adm-hub professor-access" dir="rtl">
+    <div class="adm-hub-intro">
+        <div>
+            <h2>مدیریت دسترسی داوری اساتید</h2>
+            <p>تغییر دسترسی، حساب استادی، رمز عبور و سوابق داوری را حفظ می‌کند. با فعال‌سازی دوباره، تخصیص‌های قبلی هم در دسترس قرار می‌گیرند.</p>
+        </div>
+        <div class="adm-hub-actions">
+            <a class="adm-btn" href="{% url 'reviewer_admin:reviews_assignment_changelist' %}">تخصیص‌های داوری</a>
+        </div>
+    </div>
+
+    <div class="adm-page-card">
+        <form method="get" role="search" class="adm-search-inline" style="border-bottom: 0; padding-top: 0;">
+            <input id="professor-search" name="q" type="search" maxlength="150" value="{{ query }}" placeholder="جست‌وجوی نام یا نام کاربری استاد..." aria-label="نام یا نام کاربری">
+            <button type="submit" class="adm-btn adm-btn-primary">جست‌وجو</button>
+            {% if query %}<a class="adm-btn" href="{% url 'reviewer_admin:professor_access' %}">نمایش همه</a>{% endif %}
+        </form>
+
+        {% if page.object_list %}
+            <div class="adm-table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>استاد</th>
+                            <th>وضعیت فعلی</th>
+                            <th>شاخه داوری و عملیات</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for person in page %}
+                            <tr>
+                                <td>
+                                    <strong><bdi>{{ person.display_name }}</bdi></strong>
+                                    {% if person.get_full_name %}<div class="small" style="color: var(--adm-muted);"><bdi dir="ltr">{{ person.username }}</bdi></div>{% endif %}
+                                </td>
+                                <td>
+                                    <span class="adm-badge{% if person.is_reviewer %} is-ok{% endif %}">
+                                        {% if person.is_reviewer %}استاد و داور{% else %}فقط استاد{% endif %}
+                                    </span>
+                                    {% if person.review_field %}<div class="small" style="margin-top: 4px;">شاخه: <strong>{{ person.review_field }}</strong></div>{% endif %}
+                                    {% if not person.is_active %}<div style="margin-top: 4px;"><span class="adm-badge is-danger">حساب غیرفعال</span></div>{% endif %}
+                                </td>
+                                <td>
+                                    <form method="post" class="access-row-form">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="user_id" value="{{ person.pk }}">
+                                        <input type="text" name="review_field" value="{{ person.review_field }}" maxlength="150" placeholder="شاخه داوری">
+                                        <button type="submit" class="adm-btn adm-btn-sm" name="operation" value="set_field">ثبت شاخه</button>
+                                        {% if person.is_reviewer %}
+                                            <button type="submit" class="adm-btn adm-btn-sm adm-btn-danger" name="operation" value="revoke" aria-label="لغو داوری برای {{ person.username }}">لغو داوری</button>
+                                        {% else %}
+                                            <button type="submit" class="adm-btn adm-btn-sm adm-btn-primary" name="operation" value="grant" aria-label="فعال‌سازی داوری برای {{ person.username }}">فعال‌سازی داوری</button>
+                                        {% endif %}
+                                    </form>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <p class="adm-note">استادی با این مشخصات پیدا نشد.</p>
+        {% endif %}
+
+        {% if page.has_other_pages %}
+            <nav class="adm-hub-actions" aria-label="صفحه‌بندی اساتید" style="margin-top: 14px; justify-content: space-between; align-items: center;">
+                <span>صفحهٔ {{ page.number|fa_digits }} از {{ page.paginator.num_pages|fa_digits }}</span>
+                <div class="adm-hub-actions">
+                    {% if page.has_previous %}<a class="adm-btn adm-btn-sm" href="{% querystring page=page.previous_page_number %}">قبلی</a>{% endif %}
+                    {% if page.has_next %}<a class="adm-btn adm-btn-sm" href="{% querystring page=page.next_page_number %}">بعدی</a>{% endif %}
                 </div>
-                <span>{% if person.is_reviewer %}استاد و داور{% else %}فقط استاد{% endif %}{% if person.review_field %} · شاخه: {{ person.review_field }}{% endif %}{% if not person.is_active %} (حساب غیرفعال){% endif %}</span>
-                <form method="post">
-                    {% csrf_token %}
-                    <input type="hidden" name="user_id" value="{{ person.pk }}">
-                    <input type="text" name="review_field" value="{{ person.review_field }}" maxlength="150" placeholder="شاخه داوری">
-                    <button class="button" name="operation" value="set_field">ثبت شاخه</button>
-                    {% if person.is_reviewer %}
-                        <button class="button revoke" name="operation" value="revoke" aria-label="لغو داوری برای {{ person.username }}">لغو داوری</button>
-                    {% else %}
-                        <button class="button" name="operation" value="grant" aria-label="فعال‌سازی داوری برای {{ person.username }}">فعال‌سازی داوری</button>
-                    {% endif %}
-                </form>
-            </li>
-        {% empty %}<li>استادی با این مشخصات پیدا نشد.</li>{% endfor %}
-    </ul>
-    {% if page.has_other_pages %}
-        <nav aria-label="صفحه‌بندی اساتید">
-            {% if page.has_previous %}<a href="{% querystring page=page.previous_page_number %}">قبلی</a>{% endif %}
-            صفحهٔ {{ page.number|fa_digits }} از {{ page.paginator.num_pages|fa_digits }}
-            {% if page.has_next %}<a href="{% querystring page=page.next_page_number %}">بعدی</a>{% endif %}
-        </nav>
-    {% endif %}
+            </nav>
+        {% endif %}
+    </div>
 </div>
 {% endblock %}

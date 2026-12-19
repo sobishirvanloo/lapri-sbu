@@ -385,7 +385,10 @@ class ReviewerDashboardView(RoleRequiredMixin, TemplateView):
 
         context = super().get_context_data(**kwargs)
         if self.request.user.is_reviewer_admin:
+            from accounts.admin_stats import reviewer_hub_stats
+
             context["area"] = "reviewer"
+            context["review_stats"] = reviewer_hub_stats()
             return context
         assignments = list(reviewer_assignments(self.request.user))
         oral = [a for a in assignments if a.paper.kind == "oral"]
@@ -428,21 +431,11 @@ class CreatorDashboardView(RoleRequiredMixin, TemplateView):
     login_url = "/creator/login/"
 
     def get_context_data(self, **kwargs):
-        from content.models import ImportantDate, Page, SiteFile, Topic
+        from accounts.admin_stats import creator_hub_stats
 
         context = super().get_context_data(**kwargs)
-        context.update(
-            {
-                "area": "creator",
-                "page_count": Page.objects.count(),
-                "published_page_count": Page.objects.filter(
-                    is_published=True
-                ).count(),
-                "topic_count": Topic.objects.count(),
-                "date_count": ImportantDate.objects.count(),
-                "file_count": SiteFile.objects.count(),
-            }
-        )
+        stats = creator_hub_stats(self.request.user)
+        context.update({"area": "creator", "creator_stats": stats, **stats})
         return context
 
 

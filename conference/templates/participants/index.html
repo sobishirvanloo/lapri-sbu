@@ -1,7 +1,13 @@
 {% extends "admin/index.html" %}
 {% block content %}
     {% include 'participants/overview.html' %}
-    {% if user.is_superuser %}{{ block.super }}{% endif %}
+    {% if user.is_superuser %}
+        <details class="adm-raw-models" dir="rtl">
+            <summary>نمای جدولی کامل مدل‌های جنگو (مخصوص مدیر کل)</summary>
+            <div class="adm-raw-models-body">{{ block.super }}</div>
+        </details>
+    {% endif %}
 {% endblock %}
 {% block coltype %}colM{% endblock %}
 {% block sidebar %}{% endblock %}
+{% block content_title %}{% endblock %}

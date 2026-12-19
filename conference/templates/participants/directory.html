@@ -1,39 +1,98 @@
 {% extends 'admin/base_site.html' %}
 {% load static fa %}
 {% block extrastyle %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/participants.css' %}">{% endblock %}
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+    <a href="{% url 'student_admin:index' %}">مدیریت شرکت‌کنندگان</a>
+    &rsaquo; {% if faculty %}مدیریت اساتید{% else %}مدیریت حساب‌ها{% endif %}
+</div>
+{% endblock %}
 {% block content %}
-<section class="participants">
-    <form method="get" class="lookup" role="search">
-        <input name="q" type="search" value="{{ query }}" maxlength="150" aria-label="نام یا نام کاربری" placeholder="نام یا نام کاربری">
-        <button type="submit">جست‌وجو</button>
-        {% if query %}<a href="{{ request.path }}">نمایش همه</a>{% endif %}
-    </form>
-    <div class="person-row">
-        <strong>{{ page.paginator.count|fa_digits }} حساب</strong>
-        {% if not faculty %}<a href="{% url 'student_admin:accounts_user_add' %}">افزودن دانشجو</a>{% endif %}
-        <a href="{% url 'student_admin:professor_add' %}">افزودن استاد</a>
-        <a href="{% url 'student_admin:competitions' %}">شرکت‌کنندگان مسابقات</a>
-        <a href="{% url 'student_admin:support_agents' %}">ادمین‌های پاسخگو</a>
-        <a href="{% querystring export='csv' %}">خروجی CSV</a>
-        <a href="{% querystring export='pdf' %}">خروجی PDF</a>
-    </div>
-    {% for person in page %}
-        <div class="person-row entry">
-            <div><strong><bdi>{{ person.display_name }}</bdi></strong>{% if person.get_full_name %}<br><bdi>{{ person.username }}</bdi>{% endif %}</div>
-            <span>{% if person.is_reviewer %}استاد و داور{% else %}{{ person.get_role_display }}{% endif %} · {{ person.is_active|yesno:'فعال,غیرفعال' }}</span>
-            {% if person.is_student %}
-                <a href="{% url 'student_admin:accounts_user_change' person.pk %}">ویرایش دانشجو</a>
-            {% else %}
-                <a href="{% url 'student_admin:professor_detail' person.pk %}">{% if person.is_reviewer %}فقط مشاهده{% else %}ویرایش استاد{% endif %}</a>
-            {% endif %}
+<div class="adm-hub participants" dir="rtl">
+    <div class="adm-hub-intro">
+        <div>
+            <h2>{% if faculty %}فهرست اساتید و داوران{% else %}فهرست یکپارچه حساب‌های شرکت‌کنندگان{% endif %}</h2>
+            <p>{{ page.paginator.count|fa_digits }} حساب ثبت‌شده{% if faculty %} (مشخصات استادان داور در این پنل فقط خواندنی است){% else %} شامل دانشجویان و اساتید{% endif %}.</p>
         </div>
-    {% empty %}<p>حسابی با این مشخصات پیدا نشد.</p>{% endfor %}
-    {% if page.has_other_pages %}
-        <nav class="person-row">
-            {% if page.has_previous %}<a href="{% querystring page=page.previous_page_number %}">قبلی</a>{% endif %}
-            {{ page.number|fa_digits }} از {{ page.paginator.num_pages|fa_digits }}
-            {% if page.has_next %}<a href="{% querystring page=page.next_page_number %}">بعدی</a>{% endif %}
+        <div class="adm-hub-actions">
+            {% if not faculty %}<a class="adm-btn adm-btn-primary" href="{% url 'student_admin:accounts_user_add' %}">+ افزودن دانشجو</a>{% endif %}
+            <a class="adm-btn{% if faculty %} adm-btn-primary{% endif %}" href="{% url 'student_admin:professor_add' %}">+ افزودن استاد</a>
+            <a class="adm-btn adm-btn-csv" href="{% querystring export='csv' %}">خروجی CSV</a>
+            <a class="adm-btn adm-btn-pdf" href="{% querystring export='pdf' %}">خروجی PDF</a>
+        </div>
+    </div>
+
+    <div class="adm-page-card">
+        <nav class="comp-tabs" aria-label="فیلتر نقش" style="margin-bottom: 14px;">
+            <a class="comp-tab{% if not faculty %} is-active{% endif %}" href="{% url 'student_admin:participants' %}">همهٔ حساب‌ها</a>
+            <a class="comp-tab" href="{% url 'student_admin:accounts_user_changelist' %}?role__exact=student">دانشجویان (جدول پیشرفته)</a>
+            <a class="comp-tab{% if faculty %} is-active{% endif %}" href="{% url 'student_admin:professors' %}">اساتید</a>
         </nav>
-    {% endif %}
-</section>
+
+        <form method="get" class="adm-search-inline" role="search" style="border-bottom: 0; padding-top: 0;">
+            <input name="q" type="search" value="{{ query }}" maxlength="150" aria-label="نام یا نام کاربری" placeholder="جست‌وجو بر اساس نام، نام خانوادگی یا نام کاربری...">
+            <button type="submit" class="adm-btn adm-btn-primary">جست‌وجو</button>
+            {% if query %}<a class="adm-btn" href="{{ request.path }}">نمایش همه</a>{% endif %}
+        </form>
+
+        {% if page.object_list %}
+            <div class="adm-table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>نام و نام کاربری</th>
+                            <th>نقش</th>
+                            <th>ایمیل / مؤسسه</th>
+                            <th>وضعیت</th>
+                            <th>عملیات</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for person in page %}
+                            <tr>
+                                <td>
+                                    <strong><bdi>{{ person.display_name }}</bdi></strong>
+                                    {% if person.get_full_name %}<div class="comp-muted"><bdi dir="ltr">{{ person.username }}</bdi></div>{% endif %}
+                                </td>
+                                <td>
+                                    <span class="adm-badge{% if person.is_reviewer %} is-info{% endif %}">
+                                        {% if person.is_reviewer %}استاد و داور{% else %}{{ person.get_role_display }}{% endif %}
+                                    </span>
+                                </td>
+                                <td>
+                                    {% if person.email %}<div><bdi dir="ltr">{{ person.email }}</bdi></div>{% endif %}
+                                    {% if person.institution %}<div class="comp-muted">{{ person.institution }}</div>{% elif not person.email %}<span class="comp-muted">—</span>{% endif %}
+                                </td>
+                                <td>
+                                    <span class="adm-badge{% if person.is_active %} is-ok{% else %} is-danger{% endif %}">
+                                        {{ person.is_active|yesno:'فعال,غیرفعال' }}
+                                    </span>
+                                </td>
+                                <td>
+                                    {% if person.is_student %}
+                                        <a class="adm-btn adm-btn-sm adm-btn-primary" href="{% url 'student_admin:accounts_user_change' person.pk %}">ویرایش دانشجو</a>
+                                    {% else %}
+                                        <a class="adm-btn adm-btn-sm" href="{% url 'student_admin:professor_detail' person.pk %}">{% if person.is_reviewer %}فقط مشاهده{% else %}ویرایش استاد{% endif %}</a>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <p class="adm-note">حسابی با این مشخصات پیدا نشد.</p>
+        {% endif %}
+
+        {% if page.has_other_pages %}
+            <nav class="adm-hub-actions" aria-label="صفحه‌بندی" style="margin-top: 14px; justify-content: space-between; align-items: center;">
+                <span>صفحهٔ {{ page.number|fa_digits }} از {{ page.paginator.num_pages|fa_digits }}</span>
+                <div class="adm-hub-actions">
+                    {% if page.has_previous %}<a class="adm-btn adm-btn-sm" href="{% querystring page=page.previous_page_number %}">قبلی</a>{% endif %}
+                    {% if page.has_next %}<a class="adm-btn adm-btn-sm" href="{% querystring page=page.next_page_number %}">بعدی</a>{% endif %}
+                </div>
+            </nav>
+        {% endif %}
+    </div>
+</div>
 {% endblock %}
