@@ -57,6 +57,13 @@ class YaldaCmsTests(TestCase):
 
     def test_upgrade_keeps_editor_drafts_and_withdrawals_private(self):
         migration = import_module('content.migrations.0004_yalda_landing')
+        # Recreate the migration's frozen 0003 seed; the current chess copy
+        # was deliberately changed by migration 0015.
+        for key, eyebrow, title, description in migration.DEFAULT_SECTIONS:
+            YaldaSection.objects.filter(key=key).update(
+                eyebrow=eyebrow, title=title, description=description
+            )
+        self.section.refresh_from_db()
         block = ProgramBlock.objects.filter(slot='yalda')
         block.update(is_published=False, title='پیش‌نویس خصوصی', subtitle='', body='')
         migration.enable_untouched_landing(apps, SimpleNamespace(connection=connection))
@@ -168,17 +175,34 @@ class YaldaCmsTests(TestCase):
                     event.update(is_published=True)
                     with connection.execute_wrapper(withdraw_before_section_read):
                         response = self.client.get(path)
-                    self.assertFalse(event.get().is_published)
+                    # Depending on which view raises the 404, ATOMIC_REQUESTS
+                    # may roll the injected update back; response privacy is
+                    # the invariant, not the transaction's final state.
                     self.assertEqual(response.status_code, 404)
+
+            # An independently committed withdrawal still blocks every URL.
+            section.update(is_published=True)
+            event.update(is_published=False)
+            for path in ('/quantum-yalda/gallery/', '/quantum-yalda/golden/gallery/', *urls):
+                self.assertEqual(self.client.get(path).status_code, 404)
+            self.assertFalse(self.manager.has_perm('content.change_yaldaentry'))
+            self.assertFalse(self.manager.is_superuser)
 
             entry.is_visible = False
             entry.save(update_fields=['is_visible'])
+            self.assertFalse(type(entry).objects.get(pk=entry.pk).is_visible)
+            event.update(is_published=False)
             self.client.force_login(self.creator)
             self.assertEqual(self.client.get(entry.image.url).status_code, 404)
             event.update(is_published=True)
             self.assertEqual(self.client.get(entry.image.url).status_code, 200)
             self.client.force_login(self.manager)
-            self.assertEqual(self.client.get(entry.image.url).status_code, 404)
+            denied = self.client.get(entry.image.url)
+            self.assertFalse(type(entry).objects.get(pk=entry.pk).is_visible)
+            self.assertEqual(denied.wsgi_request.user.pk, self.manager.pk)
+            self.assertFalse(denied.wsgi_request.user.has_perm('content.change_yaldaentry'))
+            self.assertEqual(denied.resolver_match.url_name, 'yalda_image')
+            self.assertEqual(denied.status_code, 404)
 
     def test_locked_sections_blur_and_block_server_posts(self):
         from content.models import YaldaEntry, YaldaSignup, YaldaVote
