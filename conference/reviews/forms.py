@@ -5,7 +5,7 @@ from django import forms
 from django.core.exceptions import PermissionDenied, ValidationError
 
 from reviews.models import Review
-from reviews.services import criteria_for, standing_choices
+from reviews.services import criteria_for, publishability_choices, standing_choices
 
 PERSIAN_DIGITS = "۰۱۲۳۴۵۶۷۸۹"
 ARABIC_DIGITS = "٠١٢٣٤٥٦٧٨٩"
@@ -97,7 +97,8 @@ class ReviewSubmissionForm(forms.Form):
         with transaction.atomic():
             # The assignment exists even on the first save, before a Review can be locked.
             original = self.review.assignment
-            lock_reviewer_access(original.reviewer_id, paper_field=original.paper.field)
+            lock_reviewer_access(original.reviewer_id, paper_field=original.paper.field,
+                                 paper_kind=original.paper.kind)
             assignment = Assignment.objects.select_for_update().filter(
                 pk=original.pk, reviewer_id=original.reviewer_id,
                 paper_id=original.paper_id, paper__kind=self.kind,
@@ -165,7 +166,7 @@ def build_review_form(review, data=None):
         )
 
     fields["publishability"] = forms.ChoiceField(
-        choices=[("", "--- انتخاب کنید ---")] + list(Review.Publishability.choices),
+        choices=[("", "--- انتخاب کنید ---")] + publishability_choices(kind),
         required=is_final_action,
         label="قابلیت انتشار",
         widget=forms.RadioSelect(attrs={"class": "radio-list"}),

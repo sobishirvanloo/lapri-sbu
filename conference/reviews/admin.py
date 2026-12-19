@@ -3,6 +3,7 @@ from django import forms
 from django.contrib import admin, messages
 from django.contrib.admin.helpers import ACTION_CHECKBOX_NAME
 from django.core.exceptions import PermissionDenied
+from django.core.paginator import Paginator
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect
 from django.template.response import TemplateResponse
@@ -15,7 +16,7 @@ from audit.exports import csv_response, pdf_response, xlsx_response
 from audit.models import AuditLog
 from audit.utils import log_event
 from reviews.bulk_upload import BulkUploadError, import_category_papers
-from reviews.models import Assignment, Criterion, Paper, Review, Score
+from reviews.models import Assignment, Criterion, Paper, Review, ReviewSection, Score
 from reviews.services import paper_results, reopen_review, sync_reviewer_branch_assignments
 
 
@@ -250,6 +251,22 @@ class PaperAdmin(ProtectFinalReviewsMixin, AuditAdminMixin, CsvExportMixin, admi
         )
         response["X-Content-Type-Options"] = "nosniff"
         return response
+
+
+@admin.register(ReviewSection, site=reviewer_admin_site)
+class ReviewSectionAdmin(AuditAdminMixin, admin.ModelAdmin):
+    list_display = ("category", "kind", "is_open")
+    list_filter = ("kind", "is_open")
+    search_fields = ("category",)
+    list_editable = ("is_open",)
+    fields = ("category", "kind", "is_open")
+
+    def get_readonly_fields(self, request, obj=None):
+        return ("category", "kind") if obj else ()
+
+    def has_delete_permission(self, request, obj=None):
+        # A deleted section would implicitly expose the archived papers.
+        return False
 
 
 @admin.register(Criterion, site=reviewer_admin_site)
@@ -490,12 +507,79 @@ class ReviewAdmin(AuditAdminMixin, CsvExportMixin, admin.ModelAdmin):
         urls = super().get_urls()
         custom = [
             path(
+                "all-reviews/",
+                self.admin_site.admin_view(self.all_reviews_view),
+                name="reviews_review_all_reviews",
+            ),
+            path(
                 "results/",
                 self.admin_site.admin_view(self.results_view),
                 name="reviews_review_results",
             ),
         ]
         return custom + urls
+
+    def all_reviews_view(self, request):
+        """One row per saved form, including draft scores and narrative answers."""
+        if not self.has_view_permission(request):
+            raise PermissionDenied
+        reviews = Review.objects.select_related(
+            "assignment__paper", "assignment__reviewer"
+        ).prefetch_related("scores__criterion").order_by("-updated_at", "-pk")
+        kind = request.GET.get("kind", "")
+        field = request.GET.get("field", "").strip()[:150]
+        status = request.GET.get("status", "")
+        if kind in Paper.Kind.values:
+            reviews = reviews.filter(assignment__paper__kind=kind)
+        if field:
+            reviews = reviews.filter(assignment__paper__field=field)
+        if status in Review.Status.values:
+            reviews = reviews.filter(status=status)
+        export = request.GET.get("export", "")
+        if export in ("csv", "xlsx"):
+            criteria = list(Criterion.objects.order_by("form_kind", "order", "pk"))
+            headers = [
+                "کد مقاله", "عنوان", "نوع ارائه", "حوزه", "سالن/نشست", "ارائه‌دهنده",
+                "نویسنده مسئول", "داور", "وضعیت", "جمع سخنران", "جمع قابلیت انتشار",
+                "جمع کل", "قابلیت انتشار", "ارزیابی نهایی", "نقاط قوت", "نقاط ضعف",
+                "توضیحات تکمیلی", "زمان نهایی‌سازی",
+            ] + [criterion.text for criterion in criteria]
+            rows = []
+            for review in reviews:
+                paper = review.assignment.paper
+                totals = review.totals()
+                scores = {score.criterion_id: score.value for score in review.scores.all()}
+                rows.append([
+                    paper.code, paper.title, paper.get_kind_display(), paper.field,
+                    paper.session_hall, paper.presenter_name, paper.corresponding_author,
+                    review.assignment.reviewer.display_name, review.get_status_display(),
+                    totals["speaker"], totals["publishability"], totals["total"],
+                    review.get_publishability_display() if review.publishability else "",
+                    review.get_standing_display() if review.standing else "",
+                    review.strengths, review.weaknesses, review.notes,
+                    review.finalized_at.isoformat() if review.finalized_at else "",
+                ] + [scores.get(criterion.pk, "") for criterion in criteria])
+            log_event(
+                event=AuditLog.Event.EXPORT, area="reviewer", user=request.user,
+                request=request, object_repr="individual reviews",
+                details={"format": export, "rows": len(rows)},
+            )
+            filename = f"all-reviews.{export}"
+            if export == "csv":
+                return csv_response(filename, headers, rows)
+            return xlsx_response(filename, headers, rows, sheet_title="reviews")
+
+        page = Paginator(reviews, 50).get_page(request.GET.get("page"))
+        return TemplateResponse(request, "admin/reviews_all.html", {
+            **self.admin_site.each_context(request),
+            "title": "تمام فرم‌های داوری",
+            "opts": self.model._meta,
+            "page": page,
+            "kind": kind,
+            "field": field,
+            "status": status,
+            "fields": Paper.objects.order_by("field").values_list("field", flat=True).distinct(),
+        })
 
     def results_view(self, request):
         if not self.has_view_permission(request):

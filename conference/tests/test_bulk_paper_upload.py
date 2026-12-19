@@ -7,7 +7,7 @@ from django.test import TestCase, override_settings
 from openpyxl import Workbook
 
 from accounts.models import User
-from reviews.models import Assignment, Paper
+from reviews.models import Assignment, Paper, ReviewSection
 from tests.helpers import make_reviewer, make_staff_admin, seed
 
 
@@ -101,6 +101,8 @@ class BulkPaperUploadTests(TestCase):
         self.rev_optics.refresh_from_db()
         self.assertEqual(self.rev_optics.review_field, "اپتیک")
         a1 = Assignment.objects.get(reviewer=self.rev_optics, paper=p1)
+        # Imported sections start closed; the administrator opens this batch.
+        ReviewSection.objects.filter(category="اپتیک", kind="oral").update(is_open=True)
 
         self.client.force_login(self.rev_optics)
         oral = self.client.get("/reviewer/oral/")

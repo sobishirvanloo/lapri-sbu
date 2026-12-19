@@ -11,7 +11,9 @@ from audit.models import AuditLog
 from audit.utils import log_event
 from reviews.forms import build_review_form
 from reviews.models import Assignment, Review
-from reviews.services import criteria_limits, export_reviewer_assignments, reviewer_assignments
+from reviews.services import (criteria_limits, export_reviewer_assignments,
+                              reviewer_assignments, search_reviewer_assignments,
+                              visible_reviewer_assignments)
 
 
 class ReviewerAreaMixin(RoleRequiredMixin):
@@ -21,11 +23,11 @@ class ReviewerAreaMixin(RoleRequiredMixin):
 
 
 def _assignment_for(request, pk, kind):
-    qs = Assignment.objects.select_related("paper", "reviewer").filter(
+    qs = visible_reviewer_assignments(Assignment.objects.select_related("paper", "reviewer").filter(
         pk=pk,
         reviewer=request.user,
         paper__kind=kind,
-    )
+    ))
     if request.user.review_field:
         qs = qs.filter(paper__field=request.user.review_field)
     return get_object_or_404(qs)
@@ -37,14 +39,18 @@ class ReviewListView(ReviewerAreaMixin, TemplateView):
 
     def get(self, request, *args, **kwargs):
         export_fmt = request.GET.get("export")
+        assignments = search_reviewer_assignments(
+            reviewer_assignments(request.user, kind=self.kind), request.GET,
+        )
         if export_fmt in ("csv", "pdf"):
-            assignments = reviewer_assignments(request.user, kind=self.kind)
             return export_reviewer_assignments(request, assignments, export_fmt, kind=self.kind)
         return super().get(request, *args, **kwargs)
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        assignments = reviewer_assignments(self.request.user, kind=self.kind)
+        assignments = search_reviewer_assignments(
+            reviewer_assignments(self.request.user, kind=self.kind), self.request.GET,
+        )
         context.update(
             {
                 "area": "reviewer",
@@ -174,10 +180,10 @@ class PosterDetailView(ReviewDetailView):
 
 class PaperDownloadView(ReviewerAreaMixin, View):
     def get(self, request, pk):
-        qs = Assignment.objects.select_related("paper").filter(
+        qs = visible_reviewer_assignments(Assignment.objects.select_related("paper").filter(
             pk=pk,
             reviewer=request.user,
-        )
+        ))
         if request.user.review_field:
             qs = qs.filter(paper__field=request.user.review_field)
         assignment = get_object_or_404(qs)
@@ -215,6 +221,12 @@ class ReviewPrintView(RoleRequiredMixin, View):
 
         is_admin = reviewer_admin_site.has_permission(request)
         if not is_admin and assignment.reviewer_id != request.user.pk:
+            raise Http404
+        if not is_admin and not visible_reviewer_assignments(
+            Assignment.objects.filter(pk=assignment.pk)
+        ).exists():
+            raise Http404
+        if not is_admin and request.user.review_field and assignment.paper.field != request.user.review_field:
             raise Http404
         review = getattr(assignment, "review", None)
         if review is None:

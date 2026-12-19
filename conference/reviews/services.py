@@ -6,6 +6,7 @@
 """
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
+from django.db.models import Exists, OuterRef, Q
 from django.utils import timezone
 
 ORAL_STANDING = ("best_speaker", "honorable", "not_eligible")
@@ -66,6 +67,19 @@ def standing_choices(kind):
     return [(value, label) for value, label in Review.Standing.choices if value in allowed]
 
 
+def publishability_choices(kind):
+    from reviews.models import Review
+
+    if kind == "poster":
+        return [
+            ("A", "A ـ مناسب برای پیشنهاد انتشار در مجله، بدون نیاز به اصلاحات اساسی"),
+            ("B", "B ـ مناسب برای پیشنهاد انتشار در مجله، مشروط به اصلاحات جزئی"),
+            ("C", "C ـ دارای ظرفیت انتشار، مشروط به تکمیل نتایج یا اصلاحات اساسی"),
+            ("D", "D ـ در شرایط فعلی فاقد شرایط کافی برای پیشنهاد انتشار"),
+        ]
+    return list(Review.Publishability.choices)
+
+
 def sync_reviewer_branch_assignments(reviewer, *, kind=None):
     """Ensure a branch-scoped reviewer has assignments for all papers in their branch."""
     from reviews.models import Assignment, Paper
@@ -84,12 +98,47 @@ def sync_reviewer_branch_assignments(reviewer, *, kind=None):
         Assignment.objects.bulk_create(missing, ignore_conflicts=True)
 
 
+def visible_reviewer_assignments(queryset):
+    """Closed imported categories cannot be read by any reviewer route."""
+    from reviews.models import ReviewSection
+
+    closed = ReviewSection.objects.filter(
+        category=OuterRef("paper__field"), kind=OuterRef("paper__kind"), is_open=False,
+    )
+    return queryset.alias(_section_closed=Exists(closed)).filter(_section_closed=False)
+
+
+def search_reviewer_assignments(queryset, params):
+    """AND independent metadata fields; free-text matches any listed field."""
+    columns = {
+        "code": "paper__code__icontains",
+        "title": "paper__title__icontains",
+        "presenter": "paper__presenter_name__icontains",
+        "author": "paper__corresponding_author__icontains",
+        "field": "paper__field__icontains",
+        "hall": "paper__session_hall__icontains",
+    }
+    for key, lookup in columns.items():
+        value = params.get(key, "").strip()[:150]
+        if value:
+            queryset = queryset.filter(**{lookup: value})
+    text = params.get("q", "").strip()[:150]
+    if text:
+        any_field = Q()
+        for lookup in columns.values():
+            any_field |= Q(**{lookup: text})
+        queryset = queryset.filter(any_field)
+    return queryset
+
+
 def reviewer_assignments(reviewer, *, kind=None):
     """Return assignments visible to a reviewer, strictly scoped by their branch if set."""
     from reviews.models import Assignment
 
     sync_reviewer_branch_assignments(reviewer, kind=kind)
-    qs = Assignment.objects.filter(reviewer=reviewer).select_related("paper", "review")
+    qs = visible_reviewer_assignments(
+        Assignment.objects.filter(reviewer=reviewer).select_related("paper", "review")
+    )
     branch = (getattr(reviewer, "review_field", "") or "").strip()
     if branch:
         qs = qs.filter(paper__field=branch)
@@ -159,7 +208,7 @@ def export_reviewer_assignments(request, assignments, export_fmt, *, kind=None):
     return csv_response(f"my-reviews-{suffix}.csv", headers, rows)
 
 
-def lock_reviewer_access(reviewer_id, paper_field=None):
+def lock_reviewer_access(reviewer_id, paper_field=None, paper_kind=None):
     """Serialize a review write with access changes, inside its transaction."""
     from accounts.models import User
 
@@ -172,6 +221,10 @@ def lock_reviewer_access(reviewer_id, paper_field=None):
         raise PermissionDenied("دسترسی داوری این حساب فعال نیست.")
     if paper_field is not None and reviewer.review_field and reviewer.review_field != paper_field:
         raise PermissionDenied("این مقاله در شاخهٔ داوری شما نیست.")
+    if paper_field is not None and paper_kind is not None:
+        from reviews.models import ReviewSection
+        if ReviewSection.objects.filter(category=paper_field, kind=paper_kind, is_open=False).exists():
+            raise PermissionDenied("این بخش داوری هنوز برای داوران باز نیست.")
 
 
 @transaction.atomic
@@ -179,7 +232,8 @@ def finalize_review(review):
     """Enforce the finalization rules server-side, then lock the review."""
     from reviews.models import Review, Score
 
-    lock_reviewer_access(review.assignment.reviewer_id, paper_field=review.assignment.paper.field)
+    lock_reviewer_access(review.assignment.reviewer_id, paper_field=review.assignment.paper.field,
+                         paper_kind=review.assignment.paper.kind)
     kind = review.assignment.paper.kind
     criteria = criteria_for(kind)
     if not criteria:

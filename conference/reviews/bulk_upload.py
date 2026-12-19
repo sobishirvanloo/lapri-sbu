@@ -11,7 +11,7 @@ from django.db import transaction
 from openpyxl import load_workbook
 
 from accounts.models import User
-from reviews.models import Paper
+from reviews.models import Paper, ReviewSection
 from reviews.services import sync_reviewer_branch_assignments
 
 ALLOWED_EXTENSIONS = {".pdf", ".doc", ".docx"}
@@ -259,6 +259,8 @@ def import_category_papers(*, category, kind, zip_file, metadata_file, reviewer=
     created_count = 0
     updated_count = 0
     with transaction.atomic():
+        for row in rows:
+            ReviewSection.objects.get_or_create(category=category, kind=row["kind"])
         for row in rows:
             code = row["code"]
             basename, ext, payload = zip_files[code]

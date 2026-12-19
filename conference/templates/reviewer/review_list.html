@@ -14,9 +14,22 @@
 
 {% block content %}
 <h1 class="page-title">{{ kind_label }}</h1>
+<form method="get" class="panel" role="search" style="margin-bottom:18px;">
+    <h2 class="panel-title">جستجوی مقاله برای داوری</h2>
+    <div class="info-grid">
+        <div class="field"><label for="review-q">جستجوی کلی</label><input id="review-q" type="search" name="q" value="{{ request.GET.q }}"></div>
+        <div class="field"><label for="review-code">شماره مقاله</label><input id="review-code" type="search" name="code" value="{{ request.GET.code }}"></div>
+        <div class="field"><label for="review-title">عنوان مقاله</label><input id="review-title" type="search" name="title" value="{{ request.GET.title }}"></div>
+        <div class="field"><label for="review-presenter">ارائه‌دهنده</label><input id="review-presenter" type="search" name="presenter" value="{{ request.GET.presenter }}"></div>
+        <div class="field"><label for="review-author">نویسنده مسئول / نویسندگان</label><input id="review-author" type="search" name="author" value="{{ request.GET.author }}"></div>
+        <div class="field"><label for="review-field">حوزه موضوعی</label><input id="review-field" type="search" name="field" value="{{ request.GET.field }}"></div>
+        <div class="field"><label for="review-hall">سالن / نشست</label><input id="review-hall" type="search" name="hall" value="{{ request.GET.hall }}"></div>
+    </div>
+    <div class="form-actions"><button type="submit" class="btn btn-primary">جستجو</button><a class="btn btn-secondary" href="?">پاک‌کردن فیلترها</a></div>
+</form>
 <p class="actions" style="margin-bottom: 12px;">
-    <a class="btn btn-secondary" href="?export=csv">خروجی CSV</a>
-    <a class="btn btn-secondary" href="?export=pdf">خروجی PDF</a>
+    <a class="btn btn-secondary" href="?{{ request.GET.urlencode }}&amp;export=csv">خروجی CSV</a>
+    <a class="btn btn-secondary" href="?{{ request.GET.urlencode }}&amp;export=pdf">خروجی PDF</a>
 </p>
 {% include "reviewer/_assignment_table.html" with assignments=assignments kind=kind empty_text="موردی برای نمایش وجود ندارد." %}
 {% endblock %}

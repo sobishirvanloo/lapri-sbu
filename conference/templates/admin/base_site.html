@@ -7,7 +7,10 @@
 <div id="site-name"><a href="{% url 'admin:index' %}">{{ site_header|default:_('مدیریت') }}</a></div>
 {% if has_permission %}<a href="{% url 'content:home' %}">بازگشت به صفحه اصلی</a>{% endif %}
 {% if request.resolver_match.namespace == 'reviewer_admin' and has_permission %}
-    <a href="{% url 'reviewer_admin:professor_access' %}">دسترسی داوری اساتید</a>
+    <a href="{% url 'reviewer_admin:reviews_reviewsection_changelist' %}">باز/بسته‌کردن بخش‌های داوری</a>
+    | <a href="{% url 'reviewer_admin:reviews_review_all_reviews' %}">همه فرم‌ها و دانلود داوری‌ها</a>
+    | <a href="{% url 'reviewer_admin:reviews_paper_bulk_upload' %}">بارگذاری ZIP و CSV مقالات</a>
+    | <a href="{% url 'reviewer_admin:professor_access' %}">دسترسی داوری اساتید</a>
 {% endif %}
 {% if request.resolver_match.namespace == 'student_admin' and has_permission %}
     <a href="{% url 'student_admin:competitions' %}">شرکت‌کنندگان مسابقات (CSV/PDF)</a>

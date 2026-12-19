@@ -57,6 +57,23 @@ class Paper(models.Model):
             raise ValidationError({"kind": "نوع ارائه پس از شروع داوری قابل تغییر نیست."})
 
 
+class ReviewSection(models.Model):
+    """A CSV import creates a closed window; legacy papers without one remain visible."""
+
+    category = models.CharField(max_length=150, verbose_name="حوزه موضوعی")
+    kind = models.CharField(max_length=10, choices=Paper.Kind.choices, verbose_name="نوع ارائه")
+    is_open = models.BooleanField(default=False, verbose_name="باز برای داوران")
+
+    class Meta:
+        verbose_name = "بخش داوری"
+        verbose_name_plural = "بخش‌های داوری"
+        ordering = ("category", "kind")
+        constraints = [models.UniqueConstraint(fields=("category", "kind"), name="unique_review_section")]
+
+    def __str__(self):
+        return f"{self.category} — {self.get_kind_display()}"
+
+
 class Criterion(models.Model):
     class FormKind(models.TextChoices):
         ORAL = "oral", "شفاهی"
