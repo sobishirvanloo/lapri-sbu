@@ -1,0 +1,120 @@
+{% extends "admin/base_site.html" %}
+{% load fa %}
+
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+    <a href="{% url site_namespace|add:':index' %}">پنل مدیریت</a>
+    &rsaquo; مدیریت همه ادمین‌ها و داوران
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="adm-hub" dir="rtl">
+    <div class="adm-hub-intro">
+        <div>
+            <h2>مدیریت یکپارچه همه ادمین‌ها، مدیران و داوران</h2>
+            <p>در این بخش انحصاری مدیر کل می‌توانید تمام مدیران کل، مدیران محتوا، ناظران تصاویر، مدیران شرکت‌کنندگان، مدیران داوری، اپراتورهای چت و تمام داوران را مشاهده، جست‌وجو، ویرایش یا به‌طور کامل از دیتابیس حذف کنید.</p>
+        </div>
+        <div class="adm-hub-actions">
+            <a class="adm-btn adm-btn-primary" href="{% url site_namespace|add:':manage_admins_add' %}">+ ساخت ادمین / داور جدید</a>
+            <a class="adm-btn" href="{% url site_namespace|add:':assign_existing' %}">افزودن عضو موجود</a>
+        </div>
+    </div>
+
+    <div class="adm-kpis" role="navigation" aria-label="فیلتر بر اساس نقش">
+        {% for tab in tabs %}
+            <a class="adm-kpi{% if active_tab == tab.key %} is-blue{% endif %}"
+               href="?role={{ tab.key }}{% if query %}&amp;q={{ query|urlencode }}{% endif %}"
+               {% if active_tab == tab.key %}aria-current="true" style="border-color: var(--adm-primary); box-shadow: 0 0 0 2px rgba(15, 76, 129, 0.2);"{% endif %}>
+                <span>{{ tab.label }}</span>
+                <strong>{{ tab.count|fa_digits }}</strong>
+            </a>
+        {% endfor %}
+    </div>
+
+    <section class="adm-page-card">
+        <form method="get" role="search" class="adm-search-inline" style="margin-bottom: 12px;">
+            <input type="hidden" name="role" value="{{ active_tab }}">
+            <input name="q" type="search" value="{{ query }}" maxlength="150" placeholder="جست‌وجوی نام، نام کاربری، ایمیل، تلفن، دانشگاه یا شاخه داوری..." aria-label="جست‌وجوی حساب">
+            <button type="submit" class="adm-btn adm-btn-primary">جست‌وجو</button>
+            {% if query %}
+                <a class="adm-btn" href="?role={{ active_tab }}">پاک کردن</a>
+            {% endif %}
+        </form>
+
+        <div class="adm-table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>نام و نام کاربری</th>
+                        <th>نقش و سطح دسترسی</th>
+                        <th>تماس / مؤسسه / شاخه داوری</th>
+                        <th>وضعیت</th>
+                        <th>عملیات</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for person in page %}
+                        <tr>
+                            <td>
+                                <strong><bdi>{{ person.display_name }}</bdi></strong>
+                                <div style="font-size: 12px; color: var(--adm-muted);"><bdi dir="ltr">{{ person.username }}</bdi></div>
+                                {% if person.participant_role %}
+                                    <div style="margin-top: 4px;">
+                                        <span class="adm-badge is-info">عضو ثبت‌نامی قبلی: {{ person.get_participant_role_display }}</span>
+                                    </div>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <span class="adm-badge{% if person.is_superuser %} is-danger{% elif person.is_staff %} is-amber{% else %} is-ok{% endif %}">
+                                    {{ person.get_role_display }}
+                                </span>
+                                <div style="font-size: 11px; color: var(--adm-muted); margin-top: 4px;">
+                                    staff: {{ person.is_staff|yesno:'بله,خیر' }} · superuser: {{ person.is_superuser|yesno:'بله,خیر' }}
+                                </div>
+                            </td>
+                            <td style="font-size: 12.5px;">
+                                {% if person.email %}<div>ایمیل: <bdi dir="ltr">{{ person.email }}</bdi></div>{% endif %}
+                                {% if person.phone %}<div>تلفن: <bdi dir="ltr">{{ person.phone }}</bdi></div>{% endif %}
+                                {% if person.institution %}<div>مؤسسه: {{ person.institution }}</div>{% endif %}
+                                {% if person.review_field %}<div>شاخه داوری: <strong>{{ person.review_field }}</strong></div>{% endif %}
+                                {% if not person.email and not person.phone and not person.institution and not person.review_field %}—{% endif %}
+                            </td>
+                            <td>
+                                <span class="adm-badge{% if person.is_active %} is-ok{% else %} is-danger{% endif %}">
+                                    {{ person.is_active|yesno:'فعال,غیرفعال' }}
+                                </span>
+                                {% if person.is_support_banned %}
+                                    <div style="margin-top: 4px;"><span class="adm-badge is-danger">مسدود چت</span></div>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <div style="display: flex; flex-wrap: wrap; gap: 6px;">
+                                    <a class="adm-btn adm-btn-sm adm-btn-primary" href="{% url site_namespace|add:':manage_admins_edit' person.pk %}">ویرایش</a>
+                                    {% if person.pk != request.user.pk %}
+                                        <a class="adm-btn adm-btn-sm adm-btn-danger" href="{% url site_namespace|add:':manage_admins_delete' person.pk %}">حذف از دیتابیس</a>
+                                    {% endif %}
+                                </div>
+                            </td>
+                        </tr>
+                    {% empty %}
+                        <tr><td colspan="5">حسابی با این فیلتر پیدا نشد.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        {% if page.has_other_pages %}
+            <div style="display: flex; gap: 10px; justify-content: center; margin-top: 14px; font-size: 13px;">
+                {% if page.has_previous %}
+                    <a class="adm-btn adm-btn-sm" href="?role={{ active_tab }}&amp;q={{ query|urlencode }}&amp;page={{ page.previous_page_number }}">صفحه قبل</a>
+                {% endif %}
+                <span style="align-self: center;">صفحه {{ page.number|fa_digits }} از {{ page.paginator.num_pages|fa_digits }}</span>
+                {% if page.has_next %}
+                    <a class="adm-btn adm-btn-sm" href="?role={{ active_tab }}&amp;q={{ query|urlencode }}&amp;page={{ page.next_page_number }}">صفحه بعد</a>
+                {% endif %}
+            </div>
+        {% endif %}
+    </section>
+</div>
+{% endblock %}

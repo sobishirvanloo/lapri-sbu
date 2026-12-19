@@ -1,0 +1,65 @@
+{% extends "admin/base_site.html" %}
+{% load fa %}
+
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+    <a href="{% url site_namespace|add:':index' %}">پنل مدیریت</a>
+    &rsaquo; <a href="{% url site_namespace|add:':manage_admins' %}">مدیریت همه ادمین‌ها و داوران</a>
+    &rsaquo; حذف دائمی
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="adm-hub" dir="rtl">
+    <div class="adm-hub-intro">
+        <div>
+            <h2 style="color: #dc2626;">تأیید حذف دائمی حساب از دیتابیس</h2>
+            <p>این عملیات <strong>غیرقابل بازگشت</strong> است و ردیف کاربر را به‌صورت کامل از دیتابیس حذف می‌کند.</p>
+        </div>
+        <div class="adm-hub-actions">
+            <a class="adm-btn" href="{% url site_namespace|add:':manage_admins' %}">بازگشت به فهرست</a>
+        </div>
+    </div>
+
+    <section class="adm-page-card" style="max-width: 720px;">
+        <p>
+            <strong>نام:</strong> <bdi>{{ target.display_name }}</bdi><br>
+            <strong>نام کاربری:</strong> <bdi dir="ltr">{{ target.username }}</bdi><br>
+            <strong>نقش فعلی:</strong> {{ target.get_role_display }}
+            {% if target.participant_role %} (نقش ثبت‌نامی قبلی: {{ target.get_participant_role_display }}){% endif %}<br>
+            <strong>ایمیل:</strong> <bdi dir="ltr">{{ target.email|default:'—' }}</bdi>
+        </p>
+
+        {% if impacts %}
+            <div style="margin: 16px 0; padding: 12px 14px; border-radius: 10px; background: rgba(220, 38, 38, 0.08); border: 1px solid rgba(220, 38, 38, 0.3);">
+                <strong>سوابق وابسته در دیتابیس که تحت تأثیر قرار می‌گیرند:</strong>
+                <ul style="margin: 8px 0 0; padding-right: 20px;">
+                    {% for item in impacts %}
+                        <li>{{ item.label }}: <strong>{{ item.count|fa_digits }}</strong> ({{ item.effect }})</li>
+                    {% endfor %}
+                </ul>
+            </div>
+        {% else %}
+            <p class="adm-note">هیچ سابقهٔ وابسته‌ای برای این حساب در دیتابیس ثبت نشده است.</p>
+        {% endif %}
+
+        {% if is_self %}
+            <p style="color: #dc2626; font-weight: 700;">امکان حذف حساب کاربری فعلی خودتان وجود ندارد.</p>
+        {% elif is_last_super %}
+            <p style="color: #dc2626; font-weight: 700;">این حساب آخرین مدیر کل فعال است و قابل حذف نیست.</p>
+        {% else %}
+            <form method="post" style="margin-top: 16px;">
+                {% csrf_token %}
+                <label style="display: flex; align-items: center; gap: 8px; margin-bottom: 14px; font-weight: 700;">
+                    <input type="checkbox" name="confirm" required>
+                    تأیید می‌کنم که حساب <bdi dir="ltr">{{ target.username }}</bdi> به‌صورت دائمی از دیتابیس حذف شود.
+                </label>
+                <div style="display: flex; gap: 10px;">
+                    <button type="submit" class="adm-btn adm-btn-danger">بله، حذف دائمی از دیتابیس</button>
+                    <a class="adm-btn" href="{% url site_namespace|add:':manage_admins' %}">انصراف</a>
+                </div>
+            </form>
+        {% endif %}
+    </section>
+</div>
+{% endblock %}

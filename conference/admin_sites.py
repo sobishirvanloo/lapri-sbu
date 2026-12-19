@@ -42,9 +42,23 @@ class RoleAdminSite(AdminSite):
         return user.groups.filter(name=self.required_group).exists()
 
     def get_urls(self):
+        from accounts.admin_directory import (
+            manage_admins_create,
+            manage_admins_delete,
+            manage_admins_edit,
+            manage_admins_list,
+        )
         from accounts.role_assignment import assign_existing
 
         return [
+            path("manage-admins/", self.admin_view(
+                lambda request: manage_admins_list(request, self)), name="manage_admins"),
+            path("manage-admins/add/", self.admin_view(
+                lambda request: manage_admins_create(request, self)), name="manage_admins_add"),
+            path("manage-admins/<int:pk>/edit/", self.admin_view(
+                lambda request, pk: manage_admins_edit(request, self, pk)), name="manage_admins_edit"),
+            path("manage-admins/<int:pk>/delete/", self.admin_view(
+                lambda request, pk: manage_admins_delete(request, self, pk)), name="manage_admins_delete"),
             path("assign-existing/", self.admin_view(
                 lambda request: assign_existing(request, self)), name="assign_existing"),
             path("server-status/", self.admin_view(self.server_status_view), name="server_status"),

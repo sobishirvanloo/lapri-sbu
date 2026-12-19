@@ -1,0 +1,54 @@
+{% extends "admin/base_site.html" %}
+
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+    <a href="{% url site_namespace|add:':index' %}">پنل مدیریت</a>
+    &rsaquo; <a href="{% url site_namespace|add:':manage_admins' %}">مدیریت همه ادمین‌ها و داوران</a>
+    &rsaquo; {{ title }}
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="adm-hub" dir="rtl">
+    <div class="adm-hub-intro">
+        <div>
+            <h2>{{ title }}</h2>
+            <p>
+                {% if is_create %}
+                    با انتخاب نقش، پرچم‌های <code>is_staff</code>، <code>is_superuser</code> و عضویت گروه مجوز به‌صورت خودکار و یکپارچه تنظیم می‌شوند.
+                {% else %}
+                    نام کاربری: <bdi dir="ltr"><strong>{{ target.username }}</strong></bdi>
+                    {% if target.participant_role %} · نقش ثبت‌نامی قبلی (حفظ‌شده): <strong>{{ target.get_participant_role_display }}</strong>{% endif %}
+                {% endif %}
+            </p>
+        </div>
+        <div class="adm-hub-actions">
+            <a class="adm-btn" href="{% url site_namespace|add:':manage_admins' %}">بازگشت به فهرست</a>
+            {% if not is_create and target.pk != request.user.pk %}
+                <a class="adm-btn adm-btn-danger" href="{% url site_namespace|add:':manage_admins_delete' target.pk %}">حذف از دیتابیس</a>
+            {% endif %}
+        </div>
+    </div>
+
+    <section class="adm-page-card" style="max-width: 760px;">
+        <form method="post" class="adm-form-stack">
+            {% csrf_token %}
+            {{ form.non_field_errors }}
+            {% for field in form %}
+                <div style="margin-bottom: 12px;">
+                    <label for="{{ field.id_for_label }}" style="display: block; font-weight: 700; margin-bottom: 4px;">{{ field.label }}</label>
+                    {{ field }}
+                    {% if field.help_text %}<div class="adm-note" style="margin-top: 3px;">{{ field.help_text }}</div>{% endif %}
+                    {% if field.errors %}<div style="color: #dc2626; font-size: 12.5px; margin-top: 3px;">{{ field.errors }}</div>{% endif %}
+                </div>
+            {% endfor %}
+            <div style="display: flex; gap: 10px; margin-top: 16px;">
+                <button type="submit" class="adm-btn adm-btn-primary">
+                    {% if is_create %}ایجاد حساب{% else %}ذخیره تغییرات{% endif %}
+                </button>
+                <a class="adm-btn" href="{% url site_namespace|add:':manage_admins' %}">انصراف</a>
+            </div>
+        </form>
+    </section>
+</div>
+{% endblock %}
