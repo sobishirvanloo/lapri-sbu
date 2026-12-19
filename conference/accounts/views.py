@@ -61,7 +61,7 @@ class AreaLoginView(LoginView):
         if (
             request.resolver_match.namespace in ("professor", "reviewer")
             and user.is_authenticated and user.is_active
-            and (user.is_superuser or user.role in self.authentication_form.allowed_roles)
+            and (user.is_superuser or user.has_any_role(self.authentication_form.allowed_roles))
         ):
             return HttpResponseRedirect(self.get_success_url())
         return super().get(request, *args, **kwargs)

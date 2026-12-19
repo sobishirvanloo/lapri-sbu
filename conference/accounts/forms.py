@@ -59,7 +59,7 @@ class AreaAuthenticationForm(AuthenticationForm):
             raise forms.ValidationError(GENERIC_LOGIN_ERROR, code="invalid_login")
         if user.is_superuser:
             return
-        if user.role not in self.allowed_roles:
+        if not user.has_any_role(self.allowed_roles):
             raise forms.ValidationError(GENERIC_LOGIN_ERROR, code="invalid_login")
 
     def clean(self):
@@ -131,7 +131,7 @@ class AreaPasswordResetForm(PasswordResetForm):
         return [
             user
             for user in users
-            if user.is_superuser or user.role in self.allowed_roles
+            if user.is_superuser or user.has_any_role(self.allowed_roles)
         ]
 
 

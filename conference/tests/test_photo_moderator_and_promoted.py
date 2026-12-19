@@ -220,3 +220,77 @@ class PhotoModeratorAndPromotedMemberTests(TestCase):
         self.assertFalse(ma.has_change_permission(_Req(), self.professor))
         self.assertFalse(ma.has_delete_permission(_Req(), self.professor))
         self.assertFalse(ma.has_change_permission(_Req(), self.student))
+
+    def test_promoted_participants_can_still_login_and_use_their_original_portal(self):
+        from accounts.forms import ProfessorPasswordResetForm, ReviewerPasswordResetForm, StudentPasswordResetForm
+        from content.yalda import _participant
+
+        # Standalone photo_moderator MUST remain rejected on participant logins and Yalda
+        for login_url in ("student:login", "professor:login", "reviewer:login"):
+            bad = self.client.post(
+                reverse(login_url),
+                {"username": self.photo_mod.username, "password": PASSWORD},
+            )
+            self.assertEqual(bad.status_code, 200)
+            self.assertNotIn("_auth_user_id", self.client.session)
+        self.assertFalse(_participant(self.photo_mod))
+
+        # Promote student -> photo_moderator, professor -> support_agent, reviewer -> creator_admin
+        reviewer = make_user(
+            "rev_keep_login", User.Roles.REVIEWER,
+            first_name="داور", last_name="نمونه", email="rev-keep@example.com",
+        )
+        self.client.force_login(self.superuser)
+        for person, new_role in (
+            (self.student, User.Roles.PHOTO_MODERATOR),
+            (self.professor, User.Roles.SUPPORT_AGENT),
+            (reviewer, User.Roles.CREATOR_ADMIN),
+        ):
+            self.client.post(
+                reverse("creator_admin:assign_existing"),
+                {
+                    "user_id": person.pk,
+                    "source_role": person.role,
+                    "role": new_role,
+                    "confirm": "on",
+                },
+            )
+        self.student.refresh_from_db()
+        self.professor.refresh_from_db()
+        reviewer.refresh_from_db()
+
+        # Student promoted to photo_moderator can still log into /student/login/ and access /student/ + Yalda
+        self.client.logout()
+        s_login = self.client.post(
+            reverse("student:login"), {"username": self.student.username, "password": PASSWORD}
+        )
+        self.assertRedirects(s_login, reverse("student:dashboard"), fetch_redirect_response=False)
+        self.assertEqual(self.client.get(reverse("student:dashboard")).status_code, 200)
+        self.assertTrue(_participant(self.student))
+        # Password reset allows promoted student on /student/
+        self.assertIn(self.student, list(StudentPasswordResetForm().get_users(self.student.email)))
+        # Still cannot reach professor/reviewer portals or creator dashboard
+        self.assertEqual(self.client.get(reverse("professor:dashboard")).status_code, 403)
+        self.assertEqual(self.client.get(reverse("creator:dashboard")).status_code, 403)
+
+        # Professor promoted to support_agent can still log into /professor/login/ and access /professor/ + Yalda
+        self.client.logout()
+        p_login = self.client.post(
+            reverse("professor:login"), {"username": self.professor.username, "password": PASSWORD}
+        )
+        self.assertRedirects(p_login, reverse("professor:dashboard"), fetch_redirect_response=False)
+        self.assertEqual(self.client.get(reverse("professor:dashboard")).status_code, 200)
+        self.assertTrue(_participant(self.professor))
+        self.assertIn(self.professor, list(ProfessorPasswordResetForm().get_users(self.professor.email)))
+        self.assertEqual(self.client.get(reverse("student:dashboard")).status_code, 403)
+
+        # Reviewer promoted to creator_admin can still log into /reviewer/login/ AND /professor/login/
+        self.client.logout()
+        r_login = self.client.post(
+            reverse("reviewer:login"), {"username": reviewer.username, "password": PASSWORD}
+        )
+        self.assertRedirects(r_login, reverse("reviewer:dashboard"), fetch_redirect_response=False)
+        self.assertEqual(self.client.get(reverse("reviewer:dashboard")).status_code, 200)
+        self.assertEqual(self.client.get(reverse("professor:dashboard")).status_code, 200)
+        self.assertTrue(_participant(reviewer))
+        self.assertIn(reviewer, list(ReviewerPasswordResetForm().get_users(reviewer.email)))

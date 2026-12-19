@@ -20,7 +20,7 @@ class RoleRequiredMixin(AccessMixin):
             return False
         if user.is_superuser and self.allow_superuser:
             return True
-        return user.role in self.allowed_roles
+        return user.has_any_role(self.allowed_roles)
 
     def handle_no_permission(self):
         # Unauthenticated users were already redirected by dispatch().

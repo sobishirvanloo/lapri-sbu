@@ -73,8 +73,11 @@ MAX_LENGTHS = {
 
 
 def _participant(user):
-    return (user.is_authenticated and user.is_active and not user.is_staff and not user.is_superuser
-            and user.role in (User.Roles.STUDENT, *User.PROFESSOR_ROLES))
+    if not user.is_authenticated or not user.is_active or user.is_superuser:
+        return False
+    if user.role in (User.Roles.STUDENT, *User.PROFESSOR_ROLES):
+        return not user.is_staff
+    return user.participant_role in (User.Roles.STUDENT, *User.PROFESSOR_ROLES)
 
 
 def _is_active_superuser(user):

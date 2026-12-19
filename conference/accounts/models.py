@@ -163,6 +163,18 @@ class User(AbstractUser):
             return self.role
         return self.participant_role or ""
 
+    def has_any_role(self, roles):
+        """True if current role or preserved participant_role matches ``roles``.
+
+        ``participant_role`` only ever stores ``student``, ``professor`` or
+        ``reviewer``, so it can never elevate a user to any admin role.
+        """
+        if self.role in roles:
+            return True
+        if self.participant_role in (*self.PROFESSOR_ROLES, self.Roles.STUDENT):
+            return self.participant_role in roles
+        return False
+
     def __str__(self):
         return f"{self.display_name} ({self.get_role_display()})"
 
