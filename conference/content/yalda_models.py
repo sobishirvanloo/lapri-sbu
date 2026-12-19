@@ -169,7 +169,6 @@ class YaldaEntry(ParticipantAnswers):
     class Meta:
         verbose_name = 'اثر یلدایی'
         verbose_name_plural = 'آثار یلدایی'
-        constraints = (models.UniqueConstraint(fields=('user', 'section'), name='yalda_one_entry'),)
 
     @property
     def display_name(self):

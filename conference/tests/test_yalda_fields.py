@@ -155,13 +155,13 @@ class PublicInputsTests(TestCase):
         self.assertNotContains(self.client.get(url('chess')), 'private')
 
     def test_changed_schema_while_processing_image_is_rechecked(self):
-        lock = yalda._lock
+        lock = yalda._lock_with_actor
 
-        def changed(user, section):
+        def changed(user, section, *, allow_superuser=False):
             section.form_fields.create(label='New question', required=True)
-            return lock(user, section)
+            return lock(user, section, allow_superuser=allow_superuser)
 
-        with patch.object(yalda, '_lock', changed):
+        with patch.object(yalda, '_lock_with_actor', changed):
             response = self.upload()
         self.assertFalse(YaldaEntry.objects.exists())
         self.assertIn('تغییر', str(list(get_messages(response.wsgi_request))))

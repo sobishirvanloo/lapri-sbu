@@ -146,10 +146,13 @@ class YaldaActions(TestCase):
         self.assertEqual(Client().post(action).status_code, 302)
         self.assertEqual(self.client.get(action).status_code, 405)
         self.assertEqual(Client(enforce_csrf_checks=True).post(action).status_code, 403)
-        for i, flags in enumerate([{'is_staff': True}, {'is_superuser': True}, {'role': 'creator_admin'}]):
+        for i, flags in enumerate([{'is_staff': True}, {'role': 'creator_admin'}, {'role': 'photo_moderator', 'is_staff': True}]):
             self.client.force_login(User.objects.create_user('staff' + str(i), **flags))
             self.assertEqual(self.upload(self.photo()).status_code, 403)
             self.assertEqual(self.client.post(url('chess')).status_code, 403)
+        superuser = User.objects.create_superuser('yalda_super', password=None)
+        self.client.force_login(superuser)
+        self.assertEqual(self.client.post(url('chess')).status_code, 403)
         self.client.force_login(self.user)
         self.section.submissions_open = False
         self.section.save()
@@ -167,6 +170,56 @@ class YaldaActions(TestCase):
         self.assertEqual(self.client.get(url('gallery', 'golden')).status_code, 404)
         self.assertEqual(self.client.get(url('chess')).status_code, 404)
         self.assertEqual(self.client.get(reverse('content:yalda')).context['sections'], [])
+
+    def test_superuser_can_upload_multiple_photos_while_others_limited_to_one(self):
+        from accounts.models import PhotoReviewNotification
+
+        # Normal student is strictly limited to 1 photo per section
+        self.assertEqual(self.upload(self.photo(), 'golden').status_code, 302)
+        second_stu = self.upload(self.photo(), 'golden')
+        self.assertEqual(second_stu.status_code, 302)
+        self.assertEqual(YaldaEntry.objects.filter(user=self.user, section=self.section).count(), 1)
+        # Student can still upload 1 in the other section
+        self.assertEqual(self.upload(self.photo(), 'yalda').status_code, 302)
+        self.assertEqual(YaldaEntry.objects.filter(user=self.user).count(), 2)
+
+        # Superuser can upload unlimited photos to the same section and keep uploading
+        superuser = User.objects.create_superuser('multi_super', password=None)
+        self.client.force_login(superuser)
+        before_notices = PhotoReviewNotification.objects.count()
+        for idx in range(3):
+            res = self.client.post(
+                url('upload', 'golden'),
+                {'title': f'Super Photo {idx + 1}', 'image': self.photo()},
+            )
+            self.assertEqual(res.status_code, 302)
+        super_entries = list(
+            YaldaEntry.objects.filter(user=superuser, section=self.section).order_by('title')
+        )
+        self.assertEqual(len(super_entries), 3)
+        self.assertTrue(
+            all(e.moderation_status == YaldaEntry.Moderation.APPROVED for e in super_entries)
+        )
+        self.assertEqual(PhotoReviewNotification.objects.count(), before_notices)
+
+        # Upload form remains visible and all 3 entries appear on the Yalda page for superuser
+        page = self.client.get(reverse('content:yalda'))
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, f'action="{url("upload", "golden")}"')
+        self.assertContains(page, 'حالت مدیر کل: ارسال نامحدود تصویر')
+        for entry in super_entries:
+            self.assertContains(page, entry.title)
+            self.assertContains(page, url('delete', 'golden', entry.pk))
+
+        # Superuser still cannot vote on Yalda works
+        self.assertEqual(self.client.post(url('vote', 'golden', super_entries[0].pk)).status_code, 403)
+
+        # Superuser can delete one photo while keeping the others
+        with self.captureOnCommitCallbacks(execute=True):
+            self.assertEqual(
+                self.client.post(url('delete', 'golden', super_entries[0].pk)).status_code, 302
+            )
+        self.assertEqual(YaldaEntry.objects.filter(user=superuser, section=self.section).count(), 2)
 
     def works(self, n):
         return [self.section.entries.create(user=User.objects.create_user(f'author{i}', first_name=f'Name{i}'),

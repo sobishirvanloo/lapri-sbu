@@ -77,8 +77,21 @@ def _participant(user):
             and user.role in (User.Roles.STUDENT, *User.PROFESSOR_ROLES))
 
 
+def _is_active_superuser(user):
+    return bool(user.is_authenticated and user.is_active and user.is_superuser)
+
+
+def _can_upload_photo(user):
+    return _participant(user) or _is_active_superuser(user)
+
+
 def _authorize(user):
     if not _participant(user):
+        raise PermissionDenied
+
+
+def _authorize_photo_upload(user):
+    if not _can_upload_photo(user):
         raise PermissionDenied
 
 
@@ -95,16 +108,22 @@ def _ensure_unlocked(yalda_block, section):
         raise PermissionDenied(section.lock_message or 'مهلت استفاده از این بخش به پایان رسیده است.')
 
 
-def _lock(user, section):
+def _lock_with_actor(user, section, *, allow_superuser=False):
     # Stable existing rows serialize even the first submission/vote. Recheck
     # permissions and CMS switches inside the transaction, after waiting.
     actor = get_object_or_404(User.objects.select_for_update(), pk=user.pk)
-    _authorize(actor)
+    if not (allow_superuser and _is_active_superuser(actor)):
+        _authorize(actor)
     yalda_block = get_object_or_404(ProgramBlock.objects.select_for_update(), slot='yalda', is_published=True)
     locked_section = get_object_or_404(
         YaldaSection.objects.select_for_update(), pk=section.pk, key=section.key, is_published=True
     )
     _ensure_unlocked(yalda_block, locked_section)
+    return locked_section, actor
+
+
+def _lock(user, section):
+    locked_section, _ = _lock_with_actor(user, section)
     return locked_section
 
 
@@ -169,6 +188,9 @@ def _decorate(section, user, copy):
     section.rendered_fields = [_render_field(section.key, f) for f in fields]
     section.has_custom_fields = any(f.custom for f in fields)
     section.mine = None
+    section.my_entries = []
+    section.can_upload_photo = _can_upload_photo(user)
+    section.can_upload_multiple = _is_active_superuser(user)
     section.remaining = 2
     section.total_votes = 0
     section.voted_ids = set()
@@ -177,8 +199,13 @@ def _decorate(section, user, copy):
         votes = section.votes.filter(section__in=published_yalda_sections())
         works = list(_works([section]))
         section.total_votes = sum(work.score for work in works)
+        if section.can_upload_photo:
+            section.my_entries = list(
+                _published_entries().filter(section=section, user=user).order_by('-created_at', 'pk')
+            )
+            if not section.can_upload_multiple and section.my_entries:
+                section.mine = section.my_entries[0]
         if _participant(user):
-            section.mine = _published_entries().filter(section=section, user=user).first()
             slots = list(votes.filter(user=user).values_list('entry_id', flat=True))
             section.remaining -= len(slots)
             section.voted_ids = set(slots) - {None}
@@ -496,7 +523,7 @@ def _signup(request, section):
 @require_POST
 @login_required(login_url='student:login')
 def upload(request, key):
-    _authorize(request.user)
+    _authorize_photo_upload(request.user)
     section = _section(key)
     _ensure_unlocked(published_yalda_event().first(), section)
     if not section.submissions_open:
@@ -517,19 +544,24 @@ def upload(request, key):
                        moderation_status=YaldaEntry.Moderation.PENDING, **builtin)
     try:
         with transaction.atomic():
-            section = _lock(request.user, section)
+            section, actor = _lock_with_actor(request.user, section, allow_superuser=True)
             locked_fields = list(section.form_fields.filter(enabled=True))
             if _input_version(locked_fields) != expected_version:
                 messages.error(request, 'فیلدهای فرم تغییر کرده‌اند. لطفاً صفحه را تازه کنید.')
             elif not section.submissions_open:
                 messages.error(request, 'ارسال اثر بسته است.')
-            elif section.entries.filter(user=request.user).exists():
+            elif not actor.is_superuser and section.entries.filter(user=actor).exists():
                 messages.error(request, 'ابتدا اثر قبلی را حذف کنید.')
             else:
+                if actor.is_superuser:
+                    entry.moderation_status = YaldaEntry.Moderation.APPROVED
                 entry.save(force_insert=True)
-                notify_photo_upload(uploader=request.user, kind=PhotoReviewNotification.Kind.COMPETITION,
-                                    object_key=entry.pk)
-                messages.success(request, 'اثر شما ثبت شد و در انتظار تأیید ادمین است.')
+                if actor.is_superuser:
+                    messages.success(request, 'تصویر با دسترسی مدیر کل ثبت و منتشر شد.')
+                else:
+                    notify_photo_upload(uploader=actor, kind=PhotoReviewNotification.Kind.COMPETITION,
+                                        object_key=entry.pk)
+                    messages.success(request, 'اثر شما ثبت شد و در انتظار تأیید ادمین است.')
     except Exception as exc:
         # Storage isn't transactional. Undo a completed write on INSERT/commit failure.
         if entry.image._committed:
@@ -543,12 +575,12 @@ def upload(request, key):
 @require_POST
 @login_required(login_url='student:login')
 def delete(request, key, pk):
-    _authorize(request.user)
+    _authorize_photo_upload(request.user)
     section = _section(key)
     _ensure_unlocked(published_yalda_event().first(), section)
     with transaction.atomic():
-        section = _lock(request.user, section)
-        work = get_object_or_404(section.entries.select_for_update(), pk=pk, user=request.user)
+        section, actor = _lock_with_actor(request.user, section, allow_superuser=True)
+        work = get_object_or_404(section.entries.select_for_update(), pk=pk, user=actor)
         if not section.submissions_open:
             messages.error(request, 'امکان تغییر اثر بسته است.')
             return redirect('content:yalda')

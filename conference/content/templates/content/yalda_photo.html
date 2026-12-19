@@ -67,10 +67,12 @@
       <!-- ستون چپ (۷ ستون): فرم آپلود عکس توسط کاربر -->
       <div class="lg:col-span-7 bg-[#001D3D] rounded-3xl border border-[#003566] p-5 sm:p-7 flex flex-col justify-between shadow-xl">
         <div>
-          {% if section.words.upload_title or section.submissions_open and not section.mine and section.words.instant %}
+          {% if section.words.upload_title or section.submissions_open and not section.mine and section.words.instant or section.can_upload_multiple %}
           <div class="flex flex-wrap gap-2 items-center justify-between mb-2">
             {% if section.words.upload_title %}<h3 class="text-lg sm:text-xl font-extrabold text-white">{{ section.words.upload_title }}</h3>{% endif %}
-            {% if section.submissions_open and not section.mine and section.words.instant %}
+            {% if section.can_upload_multiple %}
+            <span class="px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/40 text-emerald-300 text-[11px] font-bold">حالت مدیر کل: ارسال نامحدود تصویر</span>
+            {% elif section.submissions_open and not section.mine and section.words.instant %}
             <span class="text-[#10B981] text-[11px] font-bold">{{ section.words.instant }}</span>
             {% endif %}
           </div>
@@ -91,7 +93,7 @@
             {% elif section.words.hidden_work %}
             <p>{{ section.words.hidden_work }}</p>
             {% endif %}
-            {% if section.submissions_open and can_participate %}
+            {% if section.submissions_open and section.can_upload_photo %}
             {% if section.words.replace_hint %}<p class="text-sm">{{ section.words.replace_hint }}</p>{% endif %}
             <form method="post" data-delete data-confirm="{{ section.words.delete_confirm }}" action="{% url 'content:yalda_delete' section.key entry.pk %}">
               {% csrf_token %}
@@ -105,22 +107,50 @@
           {% elif not section.submissions_open %}
           {% if section.words.closed %}<p>{{ section.words.closed }}</p>{% endif %}
           {% else %}
-          {% if section.words.instructions %}<p class="text-xs sm:text-sm text-slate-300 my-5">{{ section.words.instructions }}</p>{% endif %}
+          {% if section.words.instructions and not section.can_upload_multiple %}<p class="text-xs sm:text-sm text-slate-300 my-5">{{ section.words.instructions }}</p>{% endif %}
           <form method="post" action="{% url 'content:yalda_upload' section.key %}" enctype="multipart/form-data">
             {% csrf_token %}
-            <fieldset{% if not can_participate %} disabled data-login-alert="لطفاً ابتدا در سایت لاگین کنید."{% endif %} class="space-y-4" data-image-error="{{ section.words.invalid_image }}" aria-label="{{ section.words.form_label }}">
+            <fieldset{% if not section.can_upload_photo %} disabled data-login-alert="لطفاً ابتدا در سایت لاگین کنید."{% endif %} class="space-y-4" data-image-error="{{ section.words.invalid_image }}" aria-label="{{ section.words.form_label }}">
               {% include 'content/yalda_inputs.html' %}
-            {% if can_participate %}
+            {% if section.can_upload_photo %}
             <button type="submit" class="w-full py-3.5 rounded-xl award-button text-xs sm:text-sm font-extrabold shadow-lg transition cursor-pointer">
               {{ section.words.submit }}
             </button>
             {% endif %}
             </fieldset>
           </form>
-          {% if not can_participate %}
+          {% if not section.can_upload_photo %}
           {% if section.words.login_prompt %}<p class="my-5 text-sm">{{ section.words.login_prompt }}</p>{% endif %}
           {% include 'content/yalda_login.html' %}
           {% endif %}
+          {% endif %}
+          {% if section.can_upload_multiple and section.my_entries %}
+          <div class="mt-6 pt-5 border-t border-[#003566] space-y-3">
+            <h4 class="text-sm font-extrabold text-award">تصاویر ارسال‌شده توسط شما ({{ section.my_entries|length }})</h4>
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+              {% for entry in section.my_entries %}
+              <div class="rounded-2xl bg-[#000814] border border-[#003566] p-2.5 flex flex-col gap-2">
+                <button type="button" data-zoom class="w-full aspect-square overflow-hidden rounded-xl cursor-zoom-in">
+                  <img class="w-full h-full object-cover" src="{% url 'content:yalda_image' entry.pk %}" alt="{{ entry.title }}">
+                </button>
+                <div class="text-xs font-bold text-slate-100 truncate">{{ entry.title }}</div>
+                {% if entry.moderation_status == 'pending' %}
+                <span class="text-[10px] text-amber-300 font-bold">در انتظار تأیید</span>
+                {% elif entry.moderation_status == 'rejected' %}
+                <span class="text-[10px] text-red-300 font-bold">ردشده</span>
+                {% elif not entry.is_visible %}
+                <span class="text-[10px] text-slate-400 font-bold">مخفی</span>
+                {% endif %}
+                {% if section.submissions_open %}
+                <form method="post" data-delete data-confirm="{{ section.words.delete_confirm }}" action="{% url 'content:yalda_delete' section.key entry.pk %}">
+                  {% csrf_token %}
+                  <button class="w-full py-1.5 rounded-lg bg-[#D90429] text-white text-[11px] font-bold cursor-pointer">{{ section.words.delete }}</button>
+                </form>
+                {% endif %}
+              </div>
+              {% endfor %}
+            </div>
+          </div>
           {% endif %}
         </div>
       </div>
