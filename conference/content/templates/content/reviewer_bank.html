@@ -1,0 +1,90 @@
+{% extends 'content/base_public.html' %}
+{% block title %}{{ site_copy.reviewer_bank.title|default:"بانک اطلاعاتی داوران و اساتید" }} | {{ site_settings.short_title }}{% endblock %}
+{% block extra_head %}
+<style>
+.bank-form { display: grid; gap: 16px; margin-top: 20px; }
+.bank-field label { display: block; font-weight: bold; margin-bottom: 6px; color: var(--gold); }
+.bank-field input, .bank-field textarea, .bank-field select {
+    width: 100%; padding: 10px 14px; border-radius: 10px;
+    border: 1px solid var(--line); background: var(--ink); color: #f4f7ff; font: inherit;
+}
+.bank-field input[type="checkbox"] { width: auto; margin-inline-end: 8px; min-height: auto; }
+.bank-field small { display: block; color: #bed3e9; margin-top: 4px; }
+.bank-field .errorlist { color: #ff6b81; list-style: none; padding: 0; margin: 4px 0 0; font-size: 14px; }
+.bank-alert { padding: 14px 18px; border-radius: 12px; margin-bottom: 18px; font-weight: bold; }
+.bank-alert.ok { background: rgba(16, 185, 129, 0.16); border: 1px solid #10b981; color: #a7f3d0; }
+.bank-alert.err { background: rgba(217, 4, 41, 0.18); border: 1px solid #ff4d6d; color: #fecdd3; }
+.guide-table { width: 100%; border-collapse: collapse; margin-top: 14px; }
+.guide-table th, .guide-table td { border: 1px solid var(--line); padding: 10px 12px; text-align: start; vertical-align: top; }
+.guide-table th { background: var(--ink); color: var(--gold); }
+</style>
+{% endblock %}
+{% block content %}
+<section class="wrap special">
+    {% if site_copy.reviewer_bank.kicker %}<strong>{{ site_copy.reviewer_bank.kicker }}</strong>{% endif %}
+    {% if site_copy.reviewer_bank.title %}<h1>{{ site_copy.reviewer_bank.title }}</h1>{% endif %}
+    {% if site_copy.reviewer_bank.subtitle %}<p><strong>{{ site_copy.reviewer_bank.subtitle }}</strong></p>{% endif %}
+    {% if site_copy.reviewer_bank.intro %}<p>{{ site_copy.reviewer_bank.intro }}</p>{% endif %}
+
+    {% if submitted and site_copy.reviewer_bank.success %}
+        <div class="bank-alert ok" role="status">{{ site_copy.reviewer_bank.success }}</div>
+    {% endif %}
+    {% if rate_limited %}
+        <div class="bank-alert err" role="alert">تعداد درخواست‌های ثبت از این نشانی بیش از حد مجاز است. لطفاً چند دقیقه دیگر تلاش کنید.</div>
+    {% endif %}
+
+    {% if fields %}
+        <form method="post" class="bank-form">
+            {% csrf_token %}
+            {{ form.non_field_errors }}
+            {% for field in form %}
+                <div class="bank-field">
+                    {% if field.field.widget.input_type == 'checkbox' %}
+                        <label>{{ field }} {{ field.label }}{% if field.field.required %} *{% endif %}</label>
+                    {% else %}
+                        <label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} *{% endif %}</label>
+                        {{ field }}
+                    {% endif %}
+                    {% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}
+                    {{ field.errors }}
+                </div>
+            {% endfor %}
+            <div>
+                <button type="submit" class="gold">{{ site_copy.reviewer_bank.submit|default:"ثبت اطلاعات" }}</button>
+            </div>
+        </form>
+    {% elif site_copy.reviewer_bank.closed %}
+        <p>{{ site_copy.reviewer_bank.closed }}</p>
+    {% endif %}
+</section>
+
+{% if guide_rows %}
+<section class="wrap special">
+    {% if site_copy.reviewer_bank.guide_title %}<h2>{{ site_copy.reviewer_bank.guide_title }}</h2>{% endif %}
+    <div style="overflow-x: auto;">
+        <table class="guide-table">
+            <thead>
+                <tr>
+                    <th>{{ site_copy.reviewer_bank.guide_col_main|default:"حوزه اصلی تخصصی" }}</th>
+                    <th>{{ site_copy.reviewer_bank.guide_col_sub|default:"زیرشاخه‌ها و کلیدواژه‌های پیشنهادی" }}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for main_cat, sub_cat in guide_rows %}
+                    <tr>
+                        <td><strong>{{ main_cat }}</strong></td>
+                        <td>{{ sub_cat }}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endif %}
+
+{% if site_copy.reviewer_bank.back %}
+<div class="wrap" style="padding-bottom: 32px;">
+    <a class="link" href="{% url 'content:home' %}">{{ site_copy.reviewer_bank.back }}</a>
+</div>
+{% endif %}
+{% endblock %}

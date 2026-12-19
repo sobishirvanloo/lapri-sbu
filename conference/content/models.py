@@ -710,3 +710,106 @@ class SitePopup(models.Model):
         if update_fields is not None:
             kwargs['update_fields'] = set(update_fields) | {'version'}
         super().save(*args, **kwargs)
+
+
+class ReviewerBankField(models.Model):
+    KINDS = (
+        ('text', 'متن کوتاه'),
+        ('multiline', 'متن چندخطی'),
+        ('email', 'ایمیل'),
+        ('number', 'عدد'),
+        ('select', 'انتخاب از فهرست'),
+        ('checkbox', 'تأیید'),
+    )
+    BUILTIN_KEYS = (
+        'full_name',
+        'academic_rank',
+        'education',
+        'specialties',
+        'affiliation',
+        'phone',
+        'email',
+        'notes',
+    )
+
+    key = models.CharField('شناسه ثابت', max_length=40, editable=False, blank=True, unique=True)
+    kind = models.CharField('نوع', choices=KINDS, max_length=12, default='text')
+    label = models.CharField('برچسب', max_length=160)
+    placeholder = models.CharField('متن نمونه', max_length=240, blank=True)
+    help_text = models.CharField('راهنما', max_length=500, blank=True)
+    choices = models.TextField(
+        'گزینه‌ها',
+        max_length=4000,
+        blank=True,
+        help_text='فقط برای فهرست انتخابی؛ هر گزینه در یک خط، حداکثر ۵۰ گزینه.',
+    )
+    order = models.PositiveSmallIntegerField('ترتیب', default=90)
+    enabled = models.BooleanField('فعال', default=True)
+    required = models.BooleanField('اجباری', default=False)
+
+    class Meta:
+        verbose_name = 'فیلد فرم بانک داوران'
+        verbose_name_plural = 'فیلدهای فرم بانک داوران و اساتید'
+        ordering = ('order', 'pk')
+
+    def __str__(self):
+        return self.label
+
+    @property
+    def custom(self):
+        return self.key not in self.BUILTIN_KEYS
+
+    @property
+    def options(self):
+        return [line.strip() for line in self.choices.splitlines() if line.strip()]
+
+    def clean(self):
+        if self.kind == 'select':
+            options = self.options
+            if (
+                not 1 <= len(options) <= 50
+                or len(set(options)) != len(options)
+                or any(len(option) > 100 for option in options)
+            ):
+                raise ValidationError({'choices': 'گزینه‌ها باید کوتاه، غیرخالی و غیرتکراری باشند.'})
+            self.choices = '\n'.join(options)
+        elif self.choices:
+            raise ValidationError({'choices': 'گزینه‌ها فقط برای فهرست انتخابی مجازند.'})
+
+    def save(self, *args, **kwargs):
+        if self._state.adding and not self.key:
+            self.key = f'extra_{uuid4().hex[:16]}'
+        self.full_clean()
+        super().save(*args, **kwargs)
+
+
+class ReviewerBankEntry(models.Model):
+    full_name = models.CharField('نام و نام خانوادگی (فارسی / لاتین)', max_length=200, blank=True)
+    academic_rank = models.CharField('مرتبه علمی', max_length=120, blank=True)
+    education = models.CharField('مقطع و رشته تحصیلی', max_length=200, blank=True)
+    specialties = models.TextField('زمینه‌های تخصصی و کلیدواژه‌ها', max_length=1500, blank=True)
+    affiliation = models.CharField('محل کار / وابستگی سازمانی', max_length=250, blank=True)
+    phone = models.CharField('شماره تماس (همراه / ثابت)', max_length=80, blank=True)
+    email = models.EmailField('پست الکترونیک (ایمیل)', max_length=254, blank=True)
+    notes = models.TextField('وضعیت و توضیحات', max_length=1000, blank=True)
+    answers = models.JSONField('پاسخ‌های سفارشی', default=dict, blank=True)
+    ip_address = models.GenericIPAddressField('IP', null=True, blank=True)
+    created_at = models.DateTimeField('زمان ثبت', auto_now_add=True, db_index=True)
+
+    class Meta:
+        verbose_name = 'ثبت‌نام بانک داوران و اساتید'
+        verbose_name_plural = 'بانک اطلاعات داوران و اساتید'
+        ordering = ('-created_at', '-pk')
+
+    def __str__(self):
+        return self.full_name or self.email or f'رکورد #{self.pk}'
+
+    @property
+    def custom_answers_summary(self):
+        lines = []
+        for answer in (self.answers or {}).values():
+            value = answer.get('value', '')
+            if isinstance(value, bool):
+                value = 'بله' if value else 'خیر'
+            lines.append(f"{answer.get('label', '')}: {value}")
+        return '\n'.join(lines)

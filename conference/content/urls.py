@@ -8,6 +8,7 @@ app_name = "content"
 urlpatterns = [
     path("", views.home, name="home"),
     path('committee/', views.committee, name='committee'),
+    path('reviewers-bank/', views.reviewer_bank, name='reviewer_bank'),
     path('quantum-yalda/', include('content.yalda_urls')),
     path('p/<str:slug>/file/', views.page_file, name='page_file'),
     path('p/<str:slug>/download/', views.page_download, name='page_download'),

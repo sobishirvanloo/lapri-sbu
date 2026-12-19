@@ -4,16 +4,19 @@ from django.core.management.base import BaseCommand
 
 REVIEWER_ADMIN_PERMISSIONS = [
     ("reviews", "paper", ("add", "change", "delete", "view")),
+    ("reviews", "reviewsection", ("add", "change", "view")),
     ("reviews", "criterion", ("add", "change", "delete", "view")),
     ("reviews", "assignment", ("add", "change", "delete", "view")),
     ("reviews", "review", ("change", "view")),
     ("reviews", "score", ("change", "view")),
+    ("content", "reviewerbankentry", ("view", "change", "delete")),
     ("accounts", "user", ("add", "change", "delete", "view")),
     ("audit", "auditlog", ("view",)),
 ]
 
 STUDENT_ADMIN_PERMISSIONS = [
     ('content', 'yaldasignup', ('view',)),
+    ('content', 'reviewerbankentry', ('view', 'change', 'delete')),
     ('support', 'ticket', ('change', 'view')),
     ('support', 'ticketreply', ('add', 'view')),
     ("accounts", "user", ("add", "change", "delete", "view")),
@@ -25,6 +28,7 @@ CREATOR_ADMIN_PERMISSIONS = [
     ('content', 'yaldawinner', ('add', 'change', 'delete', 'view')),
     ('content', 'yaldaentry', ('change', 'view')),
     ('content', 'yaldafield', ('add', 'change', 'delete', 'view')),
+    ('content', 'reviewerbankfield', ('add', 'change', 'delete', 'view')),
     ('content', 'textgroup', ('add', 'change', 'delete', 'view')),
     ('content', 'sitepopup', ('add', 'change', 'delete', 'view')),
     ("content", "sitesettings", ("change", "view")),

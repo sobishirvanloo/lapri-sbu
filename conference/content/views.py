@@ -1,12 +1,19 @@
 """Public site rendered from the editable content models."""
+import math
+from datetime import timedelta
 from pathlib import Path
 
+from django import forms
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.db.models import Exists, Q
 from django.http import FileResponse, Http404
-from django.shortcuts import get_object_or_404, render
+from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
+from django.views.decorators.http import require_http_methods
 from django.views.static import serve as static_serve
 
+from audit.utils import get_client_ip
 from content.models import (
     COMMITTEES,
     DAYS,
@@ -14,6 +21,8 @@ from content.models import (
     ImportantDate,
     Page,
     ProgramBlock,
+    ReviewerBankEntry,
+    ReviewerBankField,
     ScientificCommitteeMember,
     SiteFile,
     SiteSettings,
@@ -149,3 +158,136 @@ def media_file(request, path):
     elif not SiteFile.objects.filter(file=path, is_public=True).exists():
         raise Http404("فایل در دسترس نیست.")
     return static_serve(request, path, document_root=settings.MEDIA_ROOT)
+
+
+def _clean_bank_number(value):
+    text = (value or "").strip()
+    if not text:
+        return ""
+    try:
+        parsed = float(text)
+    except ValueError as exc:
+        raise ValidationError("عدد معتبر وارد کنید.") from exc
+    if not math.isfinite(parsed):
+        raise ValidationError("عدد معتبر وارد کنید.")
+    return text
+
+
+def _build_reviewer_bank_form(fields, data=None):
+    max_lengths = {
+        "full_name": 200,
+        "academic_rank": 120,
+        "education": 200,
+        "specialties": 1500,
+        "affiliation": 250,
+        "phone": 80,
+        "email": 254,
+        "notes": 1000,
+    }
+    form_fields = {}
+    for field in fields:
+        attrs = {"placeholder": field.placeholder} if field.placeholder else {}
+        if field.kind == "email":
+            form_fields[field.key] = forms.EmailField(
+                label=field.label,
+                required=field.required,
+                max_length=254,
+                help_text=field.help_text,
+                widget=forms.EmailInput(attrs={**attrs, "dir": "ltr"}),
+            )
+        elif field.kind == "multiline":
+            form_fields[field.key] = forms.CharField(
+                label=field.label,
+                required=field.required,
+                max_length=max_lengths.get(field.key, 1500),
+                help_text=field.help_text,
+                widget=forms.Textarea(attrs={**attrs, "rows": 3}),
+            )
+        elif field.kind == "number":
+            form_fields[field.key] = forms.CharField(
+                label=field.label,
+                required=field.required,
+                max_length=64,
+                help_text=field.help_text,
+                validators=[_clean_bank_number],
+                widget=forms.NumberInput(attrs={**attrs, "step": "any"}),
+            )
+        elif field.kind == "select":
+            opts = [(o, o) for o in field.options]
+            choices = opts if field.required else [("", "---"), *opts]
+            form_fields[field.key] = forms.ChoiceField(
+                label=field.label,
+                required=field.required,
+                choices=choices,
+                help_text=field.help_text,
+            )
+        elif field.kind == "checkbox":
+            form_fields[field.key] = forms.BooleanField(
+                label=field.label,
+                required=field.required,
+                help_text=field.help_text,
+            )
+        else:
+            form_fields[field.key] = forms.CharField(
+                label=field.label,
+                required=field.required,
+                max_length=max_lengths.get(field.key, 300),
+                help_text=field.help_text,
+                widget=forms.TextInput(attrs=attrs),
+            )
+
+    form_cls = type("ReviewerBankForm", (forms.Form,), form_fields)
+    return form_cls(data)
+
+
+@require_http_methods(["GET", "POST"])
+def reviewer_bank(request):
+    ctx = public_context()
+    fields = list(ReviewerBankField.objects.filter(enabled=True))
+    rate_limited = False
+    if request.method == "POST":
+        form = _build_reviewer_bank_form(fields, request.POST)
+        ip = get_client_ip(request)
+        cutoff = timezone.now() - timedelta(minutes=10)
+        if ip and ReviewerBankEntry.objects.filter(ip_address=ip, created_at__gte=cutoff).count() >= 5:
+            rate_limited = True
+        elif fields and form.is_valid():
+            builtin = {}
+            answers = {}
+            for field in fields:
+                val = form.cleaned_data.get(field.key)
+                if field.custom:
+                    if field.kind == "checkbox":
+                        if val or field.required:
+                            answers[field.key] = {"label": field.label, "kind": field.kind, "value": bool(val)}
+                    elif val not in ("", None):
+                        answers[field.key] = {
+                            "label": field.label,
+                            "kind": field.kind,
+                            "value": val.strip() if isinstance(val, str) else val,
+                        }
+                else:
+                    builtin[field.key] = val or ""
+            ReviewerBankEntry.objects.create(ip_address=ip, answers=answers, **builtin)
+            return redirect(f"{request.path}?submitted=1")
+    else:
+        form = _build_reviewer_bank_form(fields)
+
+    copy = ctx["site_copy"]["reviewer_bank"]
+    guide_rows = [
+        (copy.get(f"cat_{i}_title", ""), copy.get(f"cat_{i}_sub", ""))
+        for i in range(1, 9)
+        if copy.get(f"cat_{i}_title") or copy.get(f"cat_{i}_sub")
+    ]
+    return render(
+        request,
+        "content/reviewer_bank.html",
+        {
+            **ctx,
+            "fields": fields,
+            "form": form,
+            "submitted": request.GET.get("submitted") == "1",
+            "rate_limited": rate_limited,
+            "guide_rows": guide_rows,
+        },
+    )

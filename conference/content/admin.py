@@ -9,7 +9,7 @@ from django.shortcuts import get_object_or_404
 from django.urls import path, reverse
 from django.utils.html import format_html
 
-from admin_sites import creator_admin_site, student_admin_site
+from admin_sites import creator_admin_site, reviewer_admin_site, student_admin_site
 from audit.admin_mixins import AuditAdminMixin, CsvExportMixin
 from audit.models import AuditLog
 from audit.utils import log_event
@@ -19,6 +19,8 @@ from content.models import (
     ImportantDate,
     Page,
     ProgramBlock,
+    ReviewerBankEntry,
+    ReviewerBankField,
     ScientificCommitteeMember,
     SiteFile,
     SiteSettings,
@@ -653,3 +655,63 @@ class ChatWidgetSettingsAdmin(AuditAdminMixin, admin.ModelAdmin):
         from django.shortcuts import redirect
 
         return redirect(reverse("creator_admin:content_chatwidgetsettings_change", args=[obj.pk]))
+
+
+@admin.register(ReviewerBankField, site=creator_admin_site)
+class ReviewerBankFieldAdmin(AuditAdminMixin, admin.ModelAdmin):
+    list_display = ("label", "key", "kind", "order", "enabled", "required")
+    list_filter = ("kind", "enabled", "required")
+    list_editable = ("order", "enabled", "required")
+    search_fields = ("label", "placeholder", "help_text", "key")
+    readonly_fields = ("key",)
+    ordering = ("order", "pk")
+
+
+class ReviewerBankEntryAdmin(AuditAdminMixin, CsvExportMixin, admin.ModelAdmin):
+    list_display = ("full_name", "academic_rank", "education", "affiliation", "phone", "email", "created_at_jalali")
+    search_fields = ("full_name", "academic_rank", "education", "specialties", "affiliation", "phone", "email")
+    list_filter = ("academic_rank", "created_at")
+    readonly_fields = (
+        "full_name",
+        "academic_rank",
+        "education",
+        "specialties",
+        "affiliation",
+        "phone",
+        "email",
+        "notes",
+        "custom_answers_summary",
+        "ip_address",
+        "created_at",
+    )
+    fields = readonly_fields
+    actions = ("export_csv", "export_pdf")
+    csv_filename = "reviewers-bank.csv"
+    pdf_title = "بانک اطلاعاتی داوران و اساتید"
+
+    @admin.display(description="زمان ثبت", ordering="created_at")
+    def created_at_jalali(self, obj):
+        from accounts.templatetags.fa import jdate
+
+        return jdate(obj.created_at, "%Y/%m/%d")
+
+    def get_csv_columns(self, request):
+        return (
+            ("نام و نام خانوادگی", "full_name"),
+            ("مرتبه علمی", "academic_rank"),
+            ("مقطع و رشته تحصیلی", "education"),
+            ("زمینه‌های تخصصی و کلیدواژه‌ها", "specialties"),
+            ("محل کار / وابستگی سازمانی", "affiliation"),
+            ("شماره تماس", "phone"),
+            ("پست الکترونیک", "email"),
+            ("وضعیت و توضیحات", "notes"),
+            ("فیلدهای سفارشی", "custom_answers_summary"),
+            ("زمان ثبت", "created_at_jalali"),
+        )
+
+    def has_add_permission(self, request):
+        return False
+
+
+reviewer_admin_site.register(ReviewerBankEntry, ReviewerBankEntryAdmin)
+student_admin_site.register(ReviewerBankEntry, ReviewerBankEntryAdmin)

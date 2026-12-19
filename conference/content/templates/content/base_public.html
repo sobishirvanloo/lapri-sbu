@@ -30,6 +30,7 @@
                     {% if site_copy.public_chrome.nav_about %}<a href="{{ prefix }}#about">{{ site_copy.public_chrome.nav_about }}</a>{% endif %}
                     {% if site_copy.public_chrome.nav_topics %}<a href="{{ prefix }}#topics">{{ site_copy.public_chrome.nav_topics }}</a>{% endif %}
                     {% for item in nav_pages %}<a href="{{ item.get_absolute_url }}">{{ item.menu_label }}</a>{% endfor %}
+                    {% if site_copy.public_chrome.nav_reviewer_bank %}<a href="{% url 'content:reviewer_bank' %}">{{ site_copy.public_chrome.nav_reviewer_bank }}</a>{% endif %}
                     {% if site_copy.public_chrome.nav_contact %}<a href="{{ prefix }}#contact">{{ site_copy.public_chrome.nav_contact }}</a>{% endif %}
                 </div>
             </details>
