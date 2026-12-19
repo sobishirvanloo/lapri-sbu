@@ -13,6 +13,41 @@ class MealEstimatorTests(TestCase):
         cls.professor = make_user('meal_prof', 'professor')
         cls.reviewer = make_user('meal_reviewer', 'reviewer')
 
+    def test_profile_header_links_to_meal_page_for_each_eligible_role(self):
+        for member, url in ((self.student, reverse('services:lunch')),
+                            (self.professor, reverse('professor:lunch')),
+                            (self.reviewer, reverse('professor:lunch'))):
+            with self.subTest(role=member.role):
+                self.client.force_login(member)
+                page = self.client.get(reverse('accounts:profile'))
+                self.assertContains(page, f'<a class="nav-link" href="{url}">رزرو غذا</a>', html=True)
+                self.assertEqual(self.client.get(url).status_code, 200)
+
+    def test_more_menu_links_to_correct_meal_page_for_guest_and_members(self):
+        for member, url in ((None, reverse('services:lunch')),
+                            (self.student, reverse('services:lunch')),
+                            (self.professor, reverse('professor:lunch')),
+                            (self.reviewer, reverse('professor:lunch'))):
+            with self.subTest(member=member):
+                if member is None:
+                    self.client.logout()
+                else:
+                    self.client.force_login(member)
+                home = self.client.get(reverse('content:home'))
+                self.assertContains(home, f'<a href="{url}">رزرو غذا</a>', html=True)
+
+    def test_meal_link_is_not_shown_to_roles_without_a_meal_page(self):
+        from accounts.models import User
+        from tests.helpers import make_staff_admin
+        creator = make_staff_admin('meal_creator', User.Roles.CREATOR_ADMIN, 'creator_admins')
+        self.client.force_login(creator)
+        self.assertNotContains(self.client.get(reverse('accounts:profile')), '>رزرو غذا</a>')
+        self.assertNotContains(self.client.get(reverse('content:home')), '>رزرو غذا</a>')
+        self.client.logout()
+        guest_link = self.client.get(reverse('services:lunch'))
+        self.assertEqual(guest_link.status_code, 302)
+        self.assertIn('/student/login/', guest_link['Location'])
+
     def test_student_can_choose_each_category_and_see_payment_instructions(self):
         self.client.force_login(self.student)
         page = self.client.get(reverse('services:lunch'))

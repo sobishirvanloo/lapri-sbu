@@ -9,6 +9,11 @@
     {% if dashboard_url %}
         <a class="nav-link" href="{{ dashboard_url }}">پنل اختصاصی</a>
     {% endif %}
+    {% if request.user.role == 'professor' or request.user.role == 'reviewer' %}
+        <a class="nav-link" href="{% url 'professor:lunch' %}">رزرو غذا</a>
+    {% elif request.user.role == 'student' or request.user.role == 'student_admin' or request.user.is_superuser %}
+        <a class="nav-link" href="{% url 'services:lunch' %}">رزرو غذا</a>
+    {% endif %}
     <a class="nav-link" href="{% url 'content:yalda_chess' %}">هزارتوی اپتوژنتیک 3D</a>
     <a class="nav-link" href="{% url 'content:home' %}">صفحه اصلی سایت</a>
     {% if password_change_url %}
