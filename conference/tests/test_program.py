@@ -24,10 +24,12 @@ class ProgramTests(TestCase):
 
     def test_public_sections(self):
         home = self.client.get('/')
-        for target in ('#program', '#schedule', '/committee/', '/quantum-yalda/'):
+        for target in ('#program', '#scientific-committee', '/quantum-yalda/'):
             self.assertContains(home, f'href="{target}"')
+        self.assertNotContains(home, 'href="#schedule"')
+        self.assertNotContains(home, 'href="#dates"')
         self.assertContains(home, 'class="day-poster', count=2)
-        self.assertContains(home, 'class="session-slide', count=3)
+        self.assertNotContains(home, 'class="session-slide')
         committee = self.client.get('/committee/')
         for name in ('علمی', 'اجرایی', 'دانشجویی'):
             self.assertContains(committee, f'کمیتهٔ {name}')
@@ -35,19 +37,14 @@ class ProgramTests(TestCase):
         ProgramBlock.objects.filter(slot='yalda').update(is_published=True, body='شرح ویژهٔ یلدا')
         self.assertContains(self.client.get('/quantum-yalda/'), 'شرح ویژهٔ یلدا')
 
-    def test_grouped_events_and_drafts(self):
+    def test_old_event_schedule_is_not_on_the_home_page(self):
         for kind in ('general', 'oral', 'poster'):
             ImportantDate.objects.create(category=kind, title='event-' + kind)
         ImportantDate.objects.create(title='deadline-only')
         ImportantDate.objects.create(category='oral', title='draft-only', is_published=False)
         html = self.client.get('/').content.decode()
-        self.assertNotIn('draft-only', html)
-        for kind in ('general', 'oral', 'poster'):
-            slide = html.split(f'data-category="{kind}"')[1].split('</article>')[0]
-            self.assertIn('event-' + kind, slide)
-            self.assertEqual(slide.count('event-'), 1)
-            self.assertNotIn('deadline-only', slide)
-        self.assertIn('deadline-only', html)
+        for name in ('event-general', 'event-oral', 'event-poster', 'deadline-only', 'draft-only'):
+            self.assertNotIn(name, html)
 
     def test_editor_background_and_publication(self):
         self.client.force_login(self.editor)

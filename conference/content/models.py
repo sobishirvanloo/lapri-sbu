@@ -89,7 +89,7 @@ class DayProgramItem(models.Model):
     day = models.CharField('روز', max_length=10, choices=DAYS, db_index=True)
     time_text = models.CharField('ساعت', max_length=80, help_text='مثلاً ۰۹:۰۰ تا ۱۰:۳۰')
     title = models.CharField('عنوان برنامه', max_length=200)
-    detail = models.CharField('ارائه‌دهنده، سالن یا توضیح', max_length=240, blank=True)
+    detail = models.CharField('سخنران یا توضیح', max_length=240, blank=True)
     order = models.PositiveSmallIntegerField('ترتیب نمایش', default=0)
     is_published = models.BooleanField('منتشر شود', default=True)
 
@@ -100,6 +100,26 @@ class DayProgramItem(models.Model):
 
     def __str__(self):
         return f"{self.get_day_display()} — {self.time_text} — {self.title}"
+
+
+class ScientificCommitteeMember(models.Model):
+    name = models.CharField('نام و نام خانوادگی', max_length=180)
+    role_title = models.CharField('سمت در کمیته', max_length=180, blank=True)
+    affiliation = models.CharField('دانشگاه یا وابستگی سازمانی', max_length=240, blank=True)
+    description = models.TextField('اطلاعات تکمیلی', blank=True)
+    photo = models.ImageField('عکس عضو', blank=True, upload_to=background_path,
+                              validators=[validate_background],
+                              help_text='JPEG، PNG یا WebP؛ حداکثر ۵ مگابایت')
+    order = models.PositiveSmallIntegerField('ترتیب نمایش', default=0)
+    is_published = models.BooleanField('منتشر شود', default=True)
+
+    class Meta:
+        verbose_name = 'عضو کمیته علمی'
+        verbose_name_plural = 'اسلایدهای کمیته علمی'
+        ordering = ('order', 'pk')
+
+    def __str__(self):
+        return self.name
 
 
 class YaldaSection(Illustrated):
@@ -244,6 +264,10 @@ class SiteSettings(Illustrated):
         blank=True,
         default="مقالات و دستاوردهای علمی در محورهای زیر پذیرفته و بررسی می‌شوند.",
         verbose_name="توضیح محورها",
+    )
+
+    committee_title = models.CharField(
+        max_length=200, default='کمیته علمی', verbose_name='عنوان بخش کمیته علمی'
     )
 
     dates_kicker = models.CharField(

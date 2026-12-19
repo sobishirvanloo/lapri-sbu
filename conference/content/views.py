@@ -8,11 +8,11 @@ from django.views.static import serve as static_serve
 from content.models import (
     COMMITTEES,
     DAYS,
-    SESSIONS,
     DayProgramItem,
     ImportantDate,
     Page,
     ProgramBlock,
+    ScientificCommitteeMember,
     SiteFile,
     SiteSettings,
     TextGroup,
@@ -40,9 +40,6 @@ def public_context():
 
 def home(request):
     blocks = {b.slot: b for b in ProgramBlock.objects.filter(is_published=True)}
-    events = {'dates': [], **{key: [] for key, _ in SESSIONS}}
-    for event in ImportantDate.objects.filter(is_published=True):
-        events[event.category].append(event)
     day_items = {key: [] for key, _ in DAYS}
     for item in DayProgramItem.objects.filter(is_published=True):
         if item.day in day_items:
@@ -50,9 +47,8 @@ def home(request):
     context = {
         **public_context(),
         "topics": Topic.objects.filter(is_published=True),
-        'important_dates': events['dates'],
+        'committee_members': ScientificCommitteeMember.objects.filter(is_published=True),
         'days': [(key, name, blocks.get(key), day_items[key]) for key, name in DAYS],
-        'slides': [(key, name, blocks.get(key), events[key]) for key, name in SESSIONS],
         'featured_files': SiteFile.objects.filter(is_public=True).exclude(background=''),
     }
     return render(request, "content/home.html", context)
@@ -89,6 +85,7 @@ def media_file(request, path):
     """Serve only files explicitly published through the creator panel."""
     if path.startswith('backgrounds/'):
         sources = {
+            'scientificcommitteemember': ScientificCommitteeMember.objects.filter(is_published=True),
             'sitesettings': SiteSettings.objects.filter(pk=1),
             'sitefile': SiteFile.objects.filter(is_public=True),
             'programblock': ProgramBlock.objects.filter(is_published=True),
@@ -97,7 +94,7 @@ def media_file(request, path):
             'page': Page.objects.filter(is_published=True),
         }
         kind = path.split('/')[1]
-        condition = Q(background=path)
+        condition = Q(photo=path) if kind == 'scientificcommitteemember' else Q(background=path)
         if kind in ('yaldasection', 'yaldawinner'):
             sections = published_yalda_sections()
             sources['yaldasection'] = sections

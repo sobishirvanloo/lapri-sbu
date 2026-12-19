@@ -30,17 +30,27 @@
         </div>
     </section>
     {% include 'content/_program.html' %}
-    <section id="dates"><div class="wrap">
-        <div class="controls" hidden><button aria-label="قبلی">→</button><button aria-label="بعدی">←</button></div>
-        <strong>{{ site_settings.dates_kicker }}</strong>
-        <h2>{{ site_settings.dates_title }}</h2><p>{{ site_settings.dates_lead }}</p>
-        {% if important_dates %}
-            <div class="schedule" tabindex="0" role="region" aria-label="زمان‌بندی کنفرانس">
-                {% for item in important_dates %}
-                    <article class="illustrated">{% include 'content/_backdrop.html' %}<small>{{ item.label }}</small><h3>{{ item.title }}</h3><strong>{{ item.date_text }}</strong></article>
-                {% endfor %}
-            </div>
-        {% endif %}
+    <section id="scientific-committee" class="committee-section"><div class="wrap">
+        {% if committee_members %}<div class="controls" hidden><button type="button" aria-label="عضو قبلی">→</button><button type="button" aria-label="عضو بعدی">←</button></div>{% endif %}
+        <h2 id="scientific-committee-title">{{ site_settings.committee_title }}</h2>
+        {% if committee_members %}
+        <div class="schedule committee-slider" tabindex="0" role="region" aria-labelledby="scientific-committee-title">
+            {% for member in committee_members %}
+            <article class="committee-card">
+                <div class="committee-portrait">
+                    {% if member.photo %}<img src="{{ member.photo.url }}" alt="تصویر {{ member.name }}" loading="lazy" width="360" height="360">
+                    {% else %}<span class="committee-initial" aria-hidden="true">{{ member.name|slice:':1' }}</span>{% endif %}
+                </div>
+                <div class="committee-info">
+                    <h3>{{ member.name }}</h3>
+                    {% if member.role_title %}<strong>{{ member.role_title }}</strong>{% endif %}
+                    {% if member.affiliation %}<p>{{ member.affiliation }}</p>{% endif %}
+                    {% if member.description %}<p class="committee-description">{{ member.description|linebreaksbr }}</p>{% endif %}
+                </div>
+            </article>
+            {% endfor %}
+        </div>
+        {% else %}<p>اعضای کمیته علمی به‌زودی معرفی می‌شوند.</p>{% endif %}
     </div></section>
     {% if people_pages %}
         <section id="people" class="wrap">

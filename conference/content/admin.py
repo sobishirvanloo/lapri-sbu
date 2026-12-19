@@ -19,6 +19,7 @@ from content.models import (
     ImportantDate,
     Page,
     ProgramBlock,
+    ScientificCommitteeMember,
     SiteFile,
     SiteSettings,
     SitePopup,
@@ -79,6 +80,17 @@ class DayProgramItemAdmin(AuditAdminMixin, CsvExportMixin, admin.ModelAdmin):
     list_editable = ('time_text', 'order', 'is_published')
     search_fields = ('title', 'detail', 'time_text')
     actions = ('export_csv',)
+
+
+@admin.register(ScientificCommitteeMember, site=creator_admin_site)
+class ScientificCommitteeMemberAdmin(AuditAdminMixin, admin.ModelAdmin):
+    list_display = ('name', 'role_title', 'affiliation', 'order', 'is_published')
+    list_display_links = ('name',)
+    list_editable = ('order', 'is_published')
+    ordering = ('order', 'pk')
+    search_fields = ('name', 'role_title', 'affiliation')
+    list_filter = ('is_published',)
+    fields = ('photo', 'name', 'role_title', 'affiliation', 'description', 'order', 'is_published')
 
 
 @admin.register(YaldaEntry, site=creator_admin_site)
@@ -258,8 +270,8 @@ class SiteSettingsAdmin(AuditAdminMixin, admin.ModelAdmin):
             {"fields": ("topics_kicker", "topics_title", "topics_lead")},
         ),
         (
-            "تاریخ‌های مهم",
-            {"fields": ("dates_kicker", "dates_title", "dates_lead")},
+            "کمیته علمی صفحهٔ اصلی",
+            {"fields": ("committee_title",)},
         ),
         (
             "پانوشت و تماس",

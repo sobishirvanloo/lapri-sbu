@@ -263,3 +263,32 @@ article { flex:0 0 calc((100% - 36px)/3); min-width:0; scroll-snap-align:start; 
     .bar > .nav-back { display:none; }
     .navigation .mobile-back { display:flex; font-size:12px; }
 }
+
+/* Scientific committee: scroll-snap cards share the conference palette. */
+.committee-section { background:#00142b; }
+.committee-section h2 { margin-bottom:18px; }
+.committee-slider { padding-bottom:20px; }
+.committee-slider .committee-card {
+    flex:0 0 calc((100% - 36px)/3); padding:0; overflow:hidden;
+    background:linear-gradient(145deg,#092e52,var(--navy));
+    border:1px solid var(--line); border-radius:16px;
+}
+.committee-portrait {
+    display:grid; place-items:center; aspect-ratio:1 / 1; width:100%;
+    background:radial-gradient(circle at 50% 30%,#22547a,#001d3d 72%);
+    border-bottom:2px solid var(--gold); overflow:hidden;
+}
+.committee-portrait img { display:block; width:100%; height:100%; object-fit:cover; }
+.committee-initial { font-size:clamp(70px,9vw,120px); color:var(--gold); font-weight:800; }
+.committee-info { padding:20px 22px 24px; overflow-wrap:anywhere; }
+.committee-info h3 { color:#fff; margin:0 0 8px; font-size:20px; }
+.committee-info strong { color:var(--gold); display:block; }
+.committee-info p { margin:8px 0 0; line-height:1.8; }
+.committee-info .committee-description { font-size:14px; color:#c6d5e7; }
+@media (max-width:1080px) {
+    .committee-slider .committee-card { flex-basis:calc((100% - 18px)/2); }
+}
+@media (max-width:700px) {
+    .committee-slider .committee-card { flex-basis:min(88%,360px); }
+    .committee-info { padding:16px 18px 20px; }
+}

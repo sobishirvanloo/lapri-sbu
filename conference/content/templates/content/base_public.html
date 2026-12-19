@@ -7,7 +7,7 @@
     <meta name="theme-color" content="#001d3d">
     <title>{% block title %}{{ site_settings.site_title }}{% endblock %}</title>
     <link rel="icon" type="image/png" href="/assets/img/favicon.png">
-    <link rel="stylesheet" href="/assets/css/conference.css?v=16">
+    <link rel="stylesheet" href="/assets/css/conference.css?v=17">
     <script defer src="/assets/js/conference.js?v=4"></script>
     {% block extra_head %}{% endblock %}
 </head>
@@ -26,7 +26,6 @@
                     <a href="{% url 'content:home' %}">بازگشت به صفحه اصلی</a>
                     <button type="button" class="mobile-back" onclick="if (window.history.length > 1) { window.history.back(); } else { window.location.href = '{% url "content:home" %}'; }">بازگشت به صفحه قبل</button>
                     <div class="compact mobile-program">{% include 'content/_menu.html' %}</div>
-                    {% if site_copy.public_chrome.nav_dates %}<a href="{{ prefix }}#dates">{{ site_copy.public_chrome.nav_dates }}</a>{% endif %}
                     {% if people_pages and site_copy.public_chrome.nav_people %}<a href="{{ prefix }}#people">{{ site_copy.public_chrome.nav_people }}</a>{% endif %}
                     {% if site_copy.public_chrome.nav_about %}<a href="{{ prefix }}#about">{{ site_copy.public_chrome.nav_about }}</a>{% endif %}
                     {% if site_copy.public_chrome.nav_topics %}<a href="{{ prefix }}#topics">{{ site_copy.public_chrome.nav_topics }}</a>{% endif %}
@@ -68,7 +67,7 @@
             <strong class="footer-heading">دسترسی سریع</strong>
             <div class="footer-links">
                 <a class="link" href="{{ prefix }}#program">برنامه کنفرانس</a>
-                <a class="link" href="{{ prefix }}#dates">تاریخ‌های مهم</a>
+                <a class="link" href="{{ prefix }}#scientific-committee">{{ site_settings.committee_title }}</a>
                 <a class="link" href="{{ prefix }}#about">درباره کنفرانس</a>
                 <a class="link" href="{{ prefix }}#topics">محورهای علمی</a>
                 <a class="link" href="{% url 'content:yalda' %}">یلدای کوانتومی</a>
