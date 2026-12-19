@@ -45,34 +45,97 @@ class SuperadminToolsTests(TestCase):
                 is_visible=True,
             )
 
-            # Creator admin cannot see vote_adjustment or run vote actions
+            # Creator admin cannot see vote_adjustment, vote_count input, or run vote actions
             self.client.force_login(self.creator_admin)
+            cre_list = self.client.get("/creator/admin/content/yaldaentry/")
+            self.assertEqual(cre_list.status_code, 200)
+            self.assertNotContains(cre_list, 'name="vote_count"')
+            self.assertNotContains(cre_list, 'value="increase_votes"')
             cre_change = self.client.get(f"/creator/admin/content/yaldaentry/{entry.pk}/change/")
             self.assertEqual(cre_change.status_code, 200)
             self.assertNotContains(cre_change, 'name="vote_adjustment"')
 
-            # Superadmin increases and decreases votes
+            # Superadmin sees vote_count input and adjusts votes by arbitrary amount (including Persian digits)
             self.client.force_login(self.superadmin)
+            sup_list = self.client.get("/creator/admin/content/yaldaentry/")
+            self.assertEqual(sup_list.status_code, 200)
+            self.assertContains(sup_list, 'name="vote_count"')
+
             self.client.post(
                 "/creator/admin/content/yaldaentry/",
-                {"action": "increase_votes", "_selected_action": [str(entry.pk)]},
+                {"action": "increase_votes", "vote_count": "12", "_selected_action": [str(entry.pk)]},
             )
             self.client.post(
                 "/creator/admin/content/yaldaentry/",
-                {"action": "increase_votes", "_selected_action": [str(entry.pk)]},
+                {"action": "increase_votes", "vote_count": "۳", "_selected_action": [str(entry.pk)]},
             )
             entry.refresh_from_db()
-            self.assertEqual(entry.vote_adjustment, 2)
+            self.assertEqual(entry.vote_adjustment, 15)
+
+            # Invalid vote_count leaves vote_adjustment unchanged
+            for bad_val in ("0", "-5", "abc", "1000001"):
+                self.client.post(
+                    "/creator/admin/content/yaldaentry/",
+                    {"action": "increase_votes", "vote_count": bad_val, "_selected_action": [str(entry.pk)]},
+                )
+            entry.refresh_from_db()
+            self.assertEqual(entry.vote_adjustment, 15)
 
             gallery = self.client.get("/quantum-yalda/golden/gallery/")
-            self.assertContains(gallery, "2")
+            self.assertContains(gallery, "15")
 
+            self.client.post(
+                "/creator/admin/content/yaldaentry/",
+                {"action": "decrease_votes", "vote_count": "4", "_selected_action": [str(entry.pk)]},
+            )
+            entry.refresh_from_db()
+            self.assertEqual(entry.vote_adjustment, 11)
+
+            # Default blank vote_count falls back to 1
             self.client.post(
                 "/creator/admin/content/yaldaentry/",
                 {"action": "decrease_votes", "_selected_action": [str(entry.pk)]},
             )
             entry.refresh_from_db()
-            self.assertEqual(entry.vote_adjustment, 1)
+            self.assertEqual(entry.vote_adjustment, 10)
+
+    def test_photo_uploader_cannot_see_voter_identities(self):
+        from content.yalda_models import YaldaVote
+
+        with TemporaryDirectory() as tmp, override_settings(MEDIA_ROOT=tmp):
+            ProgramBlock.objects.filter(slot="yalda").update(is_published=True)
+            section = YaldaSection.objects.get(key="golden")
+            section.is_published = True
+            section.save()
+            voter = make_user(
+                "secret_voter_99",
+                User.Roles.STUDENT,
+                first_name="ناشناس‌رأی",
+                last_name="مخفی",
+                email="secret-voter@example.com",
+                phone="09129998877",
+            )
+            entry = YaldaEntry.objects.create(
+                section=section,
+                user=self.student,
+                title="عکس من",
+                image=picture(),
+                moderation_status=YaldaEntry.Moderation.APPROVED,
+                is_visible=True,
+            )
+            YaldaVote.objects.create(user=voter, section=section, entry=entry, slot=1)
+
+            self.client.force_login(self.student)
+            for page_url in (
+                "/quantum-yalda/",
+                "/quantum-yalda/golden/gallery/",
+                f"/quantum-yalda/golden/gallery/{entry.pk}/",
+                "/profile/",
+            ):
+                resp = self.client.get(page_url)
+                self.assertEqual(resp.status_code, 200)
+                for secret in ("secret_voter_99", "ناشناس‌رأی", "secret-voter@example.com", "09129998877"):
+                    self.assertNotContains(resp, secret)
 
     def test_server_csv_export_command_writes_private_csv_without_passwords(self):
         with TemporaryDirectory() as tmp:

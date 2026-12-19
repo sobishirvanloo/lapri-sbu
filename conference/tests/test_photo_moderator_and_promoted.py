@@ -71,6 +71,7 @@ class PhotoModeratorAndPromotedMemberTests(TestCase):
         self.assertNotContains(yalda_page, 'value="export_csv"')
         self.assertNotContains(yalda_page, 'value="export_pdf"')
         self.assertNotContains(yalda_page, 'value="vote_adjustment"')
+        self.assertNotContains(yalda_page, 'name="vote_count"')
 
         # Full creator_admin & superadmin endpoints are denied
         for forbidden_url in (

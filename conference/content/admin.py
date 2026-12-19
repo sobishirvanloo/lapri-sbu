@@ -3,6 +3,7 @@ from typing import ClassVar
 
 from django import forms
 from django.contrib import admin, messages
+from django.contrib.admin.helpers import ActionForm
 from django.core.exceptions import PermissionDenied
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404
@@ -95,13 +96,41 @@ class ScientificCommitteeMemberAdmin(AuditAdminMixin, admin.ModelAdmin):
     fields = ('photo', 'name', 'role_title', 'affiliation', 'description', 'order', 'is_published')
 
 
+MAX_VOTE_DELTA = 1_000_000
+_PERSIAN_DIGIT_MAP = str.maketrans('۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩', '01234567890123456789')
+
+
+class VoteAmountActionForm(ActionForm):
+    vote_count = forms.CharField(
+        label='تعداد رأی:',
+        required=False,
+        initial='1',
+        max_length=10,
+        widget=forms.TextInput(attrs={
+            'inputmode': 'numeric',
+            'style': 'width: 82px; text-align: center;',
+            'placeholder': 'تعداد',
+            'aria-label': 'تعداد رأی برای افزایش یا کاهش',
+        }),
+    )
+
+
 @admin.register(YaldaEntry, site=creator_admin_site)
 class YaldaEntryAdmin(AuditAdminMixin, CsvExportMixin, admin.ModelAdmin):
+    action_form = VoteAmountActionForm
     list_display = ('photo_thumbnail', 'title', 'uploader_contact', 'section', 'created_at', 'moderation_status', 'is_visible', 'current_votes')
     list_filter = ('moderation_status', 'section', 'is_visible')
     readonly_fields = ('title', 'section', 'organization', 'description', 'uploader_contact', 'preview', 'current_votes')
     fields = (*readonly_fields, 'moderation_status', 'is_visible')
     search_fields = ('title', 'user__username', 'user__email', 'user__phone')
+
+    def changelist_view(self, request, extra_context=None):
+        response = super().changelist_view(request, extra_context=extra_context)
+        if not request.user.is_superuser and hasattr(response, 'context_data'):
+            form = response.context_data.get('action_form')
+            if form is not None and 'vote_count' in form.fields:
+                form.fields.pop('vote_count', None)
+        return response
 
     def get_fields(self, request, obj=None):
         fields = list(self.fields)
@@ -166,27 +195,47 @@ class YaldaEntryAdmin(AuditAdminMixin, CsvExportMixin, admin.ModelAdmin):
                   object_repr='تأیید آثار عکاسی', details={'count': count})
         self.message_user(request, f'{count} عکس تأیید شد.', messages.SUCCESS)
 
-    @admin.action(description='افزایش ۱ رأی برای عکس‌های انتخاب‌شده (فقط مدیر کل)')
+    def _parse_vote_count(self, request):
+        raw = str(request.POST.get('vote_count', '')).strip()
+        if not raw:
+            return 1
+        normalized = raw.translate(_PERSIAN_DIGIT_MAP)
+        if not normalized.isascii() or not normalized.isdecimal():
+            return None
+        amount = int(normalized)
+        if amount < 1 or amount > MAX_VOTE_DELTA:
+            return None
+        return amount
+
+    @admin.action(description='افزایش رأی عکس‌های انتخاب‌شده (تعداد دلخواه — فقط مدیر کل)')
     def increase_votes(self, request, queryset):
         if not request.user.is_superuser:
             raise PermissionDenied
+        amount = self._parse_vote_count(request)
+        if amount is None:
+            self.message_user(request, 'تعداد رأی باید عددی صحیح بین ۱ تا ۱٬۰۰۰٬۰۰۰ باشد.', messages.ERROR)
+            return
         from django.db.models import F
 
-        count = queryset.update(vote_adjustment=F('vote_adjustment') + 1)
+        count = queryset.update(vote_adjustment=F('vote_adjustment') + amount)
         log_event(event=AuditLog.Event.ADMIN_CHANGE, area='creator', user=request.user, request=request,
-                  object_repr='افزایش دستی آرای عکس', details={'count': count, 'delta': 1})
-        self.message_user(request, f'۱ رأی به {count} عکس اضافه شد.', messages.SUCCESS)
+                  object_repr='افزایش دستی آرای عکس', details={'count': count, 'delta': amount})
+        self.message_user(request, f'{amount} رأی به {count} عکس اضافه شد.', messages.SUCCESS)
 
-    @admin.action(description='کاهش ۱ رأی برای عکس‌های انتخاب‌شده (فقط مدیر کل)')
+    @admin.action(description='کاهش رأی عکس‌های انتخاب‌شده (تعداد دلخواه — فقط مدیر کل)')
     def decrease_votes(self, request, queryset):
         if not request.user.is_superuser:
             raise PermissionDenied
+        amount = self._parse_vote_count(request)
+        if amount is None:
+            self.message_user(request, 'تعداد رأی باید عددی صحیح بین ۱ تا ۱٬۰۰۰٬۰۰۰ باشد.', messages.ERROR)
+            return
         from django.db.models import F
 
-        count = queryset.update(vote_adjustment=F('vote_adjustment') - 1)
+        count = queryset.update(vote_adjustment=F('vote_adjustment') - amount)
         log_event(event=AuditLog.Event.ADMIN_CHANGE, area='creator', user=request.user, request=request,
-                  object_repr='کاهش دستی آرای عکس', details={'count': count, 'delta': -1})
-        self.message_user(request, f'۱ رأی از {count} عکس کم شد.', messages.SUCCESS)
+                  object_repr='کاهش دستی آرای عکس', details={'count': count, 'delta': -amount})
+        self.message_user(request, f'{amount} رأی از {count} عکس کم شد.', messages.SUCCESS)
 
     @admin.action(description='رد عکس‌های انتخاب‌شده')
     def reject_photos(self, request, queryset):
