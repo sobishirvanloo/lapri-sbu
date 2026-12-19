@@ -7,7 +7,12 @@ None of them is the default ``admin.site``: that one is never registered in
 Access rule for every site:
     active + is_staff AND (is_superuser OR member of the site's group)
 """
+from pathlib import Path
+import shutil
+
+from django.conf import settings
 from django.contrib.admin import AdminSite
+from django.core.exceptions import PermissionDenied
 from django.template.response import TemplateResponse
 from django.urls import path
 
@@ -33,6 +38,68 @@ class RoleAdminSite(AdminSite):
         if self.required_roles and user.role not in self.required_roles:
             return False
         return user.groups.filter(name=self.required_group).exists()
+
+    def get_urls(self):
+        return [
+            path("server-status/", self.admin_view(self.server_status_view), name="server_status"),
+        ] + super().get_urls()
+
+    @staticmethod
+    def _read_ram_stats():
+        info = {}
+        try:
+            with open("/proc/meminfo", encoding="utf-8") as fh:
+                for line in fh:
+                    if ":" not in line:
+                        continue
+                    key, val = line.split(":", 1)
+                    parts = val.strip().split()
+                    if parts and parts[0].isdigit():
+                        info[key] = int(parts[0]) * 1024
+        except OSError:
+            return None
+        total = info.get("MemTotal", 0)
+        if not total:
+            return None
+        available = info.get("MemAvailable", info.get("MemFree", 0))
+        used = max(0, total - available)
+        gib = 1024 ** 3
+        mib = 1024 ** 2
+        return {
+            "total_gb": round(total / gib, 2),
+            "used_gb": round(used / gib, 2),
+            "free_gb": round(available / gib, 2),
+            "total_mb": round(total / mib, 1),
+            "used_mb": round(used / mib, 1),
+            "free_mb": round(available / mib, 1),
+            "used_pct": round(used * 100 / total, 1),
+        }
+
+    @staticmethod
+    def _read_disk_stats(target_path):
+        usage = shutil.disk_usage(target_path)
+        gib = 1024 ** 3
+        return {
+            "path": str(target_path),
+            "total_gb": round(usage.total / gib, 2),
+            "used_gb": round(usage.used / gib, 2),
+            "free_gb": round(usage.free / gib, 2),
+            "used_pct": round(usage.used * 100 / usage.total, 1) if usage.total else 0.0,
+        }
+
+    def server_status_view(self, request):
+        if not request.user.is_superuser:
+            raise PermissionDenied
+        media_root = Path(settings.MEDIA_ROOT)
+        disk_target = media_root if media_root.exists() else Path(settings.BASE_DIR)
+        context = {
+            **self.each_context(request),
+            "title": "وضعیت منابع سرور (رم و فضا)",
+            "ram": self._read_ram_stats(),
+            "disk_app": self._read_disk_stats(Path(settings.BASE_DIR)),
+            "disk_media": self._read_disk_stats(disk_target),
+        }
+        return TemplateResponse(request, "admin/server_status.html", context)
 
 
 class ReviewerAdminSite(RoleAdminSite):

@@ -97,11 +97,28 @@ class ScientificCommitteeMemberAdmin(AuditAdminMixin, admin.ModelAdmin):
 
 @admin.register(YaldaEntry, site=creator_admin_site)
 class YaldaEntryAdmin(AuditAdminMixin, CsvExportMixin, admin.ModelAdmin):
-    list_display = ('photo_thumbnail', 'title', 'uploader_contact', 'section', 'created_at', 'moderation_status', 'is_visible')
+    list_display = ('photo_thumbnail', 'title', 'uploader_contact', 'section', 'created_at', 'moderation_status', 'is_visible', 'current_votes')
     list_filter = ('moderation_status', 'section', 'is_visible')
-    readonly_fields = ('title', 'section', 'organization', 'description', 'uploader_contact', 'preview')
+    readonly_fields = ('title', 'section', 'organization', 'description', 'uploader_contact', 'preview', 'current_votes')
     fields = (*readonly_fields, 'moderation_status', 'is_visible')
     search_fields = ('title', 'user__username', 'user__email', 'user__phone')
+
+    def get_fields(self, request, obj=None):
+        fields = list(self.fields)
+        if request.user.is_superuser:
+            fields.append('vote_adjustment')
+        return tuple(fields)
+
+    def get_actions(self, request):
+        actions = super().get_actions(request)
+        if not request.user.is_superuser:
+            actions.pop('increase_votes', None)
+            actions.pop('decrease_votes', None)
+        return actions
+
+    @admin.display(description='تعداد آرا')
+    def current_votes(self, obj):
+        return max(0, obj.votes.count() + obj.vote_adjustment)
 
     @admin.display(description='اطلاعات ارسال‌کننده')
     def uploader_contact(self, obj):
@@ -112,7 +129,7 @@ class YaldaEntryAdmin(AuditAdminMixin, CsvExportMixin, admin.ModelAdmin):
 
     def get_queryset(self, request):
         return super().get_queryset(request).select_related('user')
-    actions = ('approve_photos', 'reject_photos', 'export_csv', 'export_pdf')
+    actions = ('approve_photos', 'reject_photos', 'increase_votes', 'decrease_votes', 'export_csv', 'export_pdf')
     csv_filename = 'yalda-entries.csv'
     pdf_title = 'آثار ارسالی یلدای کوانتومی'
 
@@ -145,6 +162,28 @@ class YaldaEntryAdmin(AuditAdminMixin, CsvExportMixin, admin.ModelAdmin):
         log_event(event=AuditLog.Event.ADMIN_CHANGE, area='creator', user=request.user, request=request,
                   object_repr='تأیید آثار عکاسی', details={'count': count})
         self.message_user(request, f'{count} عکس تأیید شد.', messages.SUCCESS)
+
+    @admin.action(description='افزایش ۱ رأی برای عکس‌های انتخاب‌شده (فقط مدیر کل)')
+    def increase_votes(self, request, queryset):
+        if not request.user.is_superuser:
+            raise PermissionDenied
+        from django.db.models import F
+
+        count = queryset.update(vote_adjustment=F('vote_adjustment') + 1)
+        log_event(event=AuditLog.Event.ADMIN_CHANGE, area='creator', user=request.user, request=request,
+                  object_repr='افزایش دستی آرای عکس', details={'count': count, 'delta': 1})
+        self.message_user(request, f'۱ رأی به {count} عکس اضافه شد.', messages.SUCCESS)
+
+    @admin.action(description='کاهش ۱ رأی برای عکس‌های انتخاب‌شده (فقط مدیر کل)')
+    def decrease_votes(self, request, queryset):
+        if not request.user.is_superuser:
+            raise PermissionDenied
+        from django.db.models import F
+
+        count = queryset.update(vote_adjustment=F('vote_adjustment') - 1)
+        log_event(event=AuditLog.Event.ADMIN_CHANGE, area='creator', user=request.user, request=request,
+                  object_repr='کاهش دستی آرای عکس', details={'count': count, 'delta': -1})
+        self.message_user(request, f'۱ رأی از {count} عکس کم شد.', messages.SUCCESS)
 
     @admin.action(description='رد عکس‌های انتخاب‌شده')
     def reject_photos(self, request, queryset):

@@ -20,7 +20,8 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.files.base import ContentFile
 from django.core.paginator import Paginator
 from django.db import IntegrityError, transaction
-from django.db.models import Count, Prefetch, Q
+from django.db.models import Count, F, Prefetch, Q, Value
+from django.db.models.functions import Greatest
 from django.http import FileResponse, Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -115,7 +116,11 @@ def _works(sections):
     return (_published_entries().filter(section__in=sections, is_visible=True,
                                         moderation_status=YaldaEntry.Moderation.APPROVED)
             .select_related('user')
-            .annotate(score=Count('votes')).order_by('-score', '-created_at', 'pk'))
+            .annotate(
+                raw_score=Count('votes'),
+                score=Greatest(Value(0), F('raw_score') + F('vote_adjustment')),
+            )
+            .order_by('-score', '-created_at', 'pk'))
 
 
 def _input_version(fields):
@@ -170,15 +175,15 @@ def _decorate(section, user, copy):
     leaders = {winner.rank: winner for winner in section.published_winners}
     if section.key in PHOTO_KEYS:
         votes = section.votes.filter(section__in=published_yalda_sections())
-        section.total_votes = votes.filter(entry__is_visible=True,
-                                           entry__moderation_status=YaldaEntry.Moderation.APPROVED).count()
+        works = list(_works([section]))
+        section.total_votes = sum(work.score for work in works)
         if _participant(user):
             section.mine = _published_entries().filter(section=section, user=user).first()
             slots = list(votes.filter(user=user).values_list('entry_id', flat=True))
             section.remaining -= len(slots)
             section.voted_ids = set(slots) - {None}
         if not leaders:
-            for rank, work in enumerate(_works([section]).filter(score__gt=0)[:3], 1):
+            for rank, work in enumerate([w for w in works if w.score > 0][:3], 1):
                 leaders[rank] = SimpleNamespace(rank=rank, name=work.display_name,
                                                detail=f'{work.title} — {work.score} رأی',
                                                background='', avatar_url=_leader_avatar_url(work.user))

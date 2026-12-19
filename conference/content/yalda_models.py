@@ -163,6 +163,7 @@ class YaldaEntry(ParticipantAnswers):
         default=Moderation.APPROVED, db_index=True,
     )
     is_visible = models.BooleanField('نمایش در گالری', default=True)
+    vote_adjustment = models.IntegerField('تعدیل دستی آرا', default=0)
     created_at = models.DateTimeField('زمان ارسال', auto_now_add=True)
 
     class Meta:
