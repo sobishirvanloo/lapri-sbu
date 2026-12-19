@@ -280,14 +280,16 @@ class UnreadWorkTests(TestCase):
     def test_widget_and_panel_include_bumped_live_chat_assets(self):
         self.client.force_login(self.student)
         home = self.client.get("/")
-        self.assertContains(home, "support/chat.js?v=4")
+        self.assertContains(home, "support/chat.js?v=5")
+        self.assertContains(home, "support/chat.css?v=4")
         self.assertContains(home, reverse("support:chat_send"))
         self.assertContains(home, "data-csrf-token=")
 
         self.client.force_login(self.agent)
         panel = self.client.get(reverse("support:panel"))
         self.assertContains(panel, "support/support.css?v=2")
-        self.assertContains(panel, "support/panel.js?v=3")
+        self.assertContains(panel, "support/panel.js?v=4")
+        self.assertContains(panel, 'id="agent-shared"')
 
 
 from django.test import TransactionTestCase, override_settings

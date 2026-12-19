@@ -9,6 +9,7 @@ urlpatterns = [
     path("contact/", views.contact, name="contact"),
     path("chat/history/", views.chat_history, name="chat_history"),
     path("chat/send/", views.chat_send, name="chat_send"),
+    path("support/agent-avatar/<str:token>/", views.agent_avatar, name="agent_avatar"),
     path("support/login/", views.SupportLoginView.as_view(), name="login"),
     path("support/logout/", views.SupportLogoutView.as_view(), name="logout"),
     path(

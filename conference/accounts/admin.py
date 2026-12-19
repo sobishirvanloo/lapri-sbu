@@ -112,6 +112,7 @@ class BaseSiteUserAdmin(AuditAdminMixin, CsvExportMixin, UserAdmin):
             user.is_staff = True
             user.is_superuser = True
         elif user.role in (
+            User.Roles.PHOTO_MODERATOR,
             User.Roles.REVIEWER_ADMIN,
             User.Roles.STUDENT_ADMIN,
             User.Roles.CREATOR_ADMIN,
@@ -159,11 +160,22 @@ class BaseSiteUserAdmin(AuditAdminMixin, CsvExportMixin, UserAdmin):
 
     def save_model(self, request, obj, form, change):
         if request.user.is_superuser:
+            if not change and obj.role in (*User.PROFESSOR_ROLES, User.Roles.STUDENT) and not obj.participant_role:
+                obj.participant_role = obj.role
+            elif change and obj.pk:
+                prev = User.objects.filter(pk=obj.pk).values("role", "participant_role").first()
+                if prev:
+                    if not prev["participant_role"] and prev["role"] in (*User.PROFESSOR_ROLES, User.Roles.STUDENT):
+                        obj.participant_role = prev["role"]
+                    elif obj.role in (*User.PROFESSOR_ROLES, User.Roles.STUDENT) and not obj.participant_role:
+                        obj.participant_role = obj.role
             self._apply_role_flags(obj)
             self._guard_last_superuser(request, obj, change)
         else:
             # Area admins may only manage users of their own role.
             obj.role = self.area_role
+            if not obj.participant_role and obj.role in (*User.PROFESSOR_ROLES, User.Roles.STUDENT):
+                obj.participant_role = obj.role
             obj.is_staff = False
             obj.is_superuser = False
 
@@ -450,15 +462,34 @@ class StudentSiteUserAdmin(BaseSiteUserAdmin):
     def get_queryset(self, request):
         if request.user.is_superuser:
             return super().get_queryset(request)
-        return User.objects.filter(role__in=(User.Roles.STUDENT, User.Roles.PROFESSOR),
-                                   is_staff=False, is_superuser=False)
+        return User.objects.filter(
+            Q(role__in=(User.Roles.STUDENT, User.Roles.PROFESSOR), is_staff=False, is_superuser=False)
+            | ~Q(participant_role="")
+        ).exclude(is_superuser=True)
+
+    def has_change_permission(self, request, obj=None):
+        if obj is not None and not request.user.is_superuser:
+            if obj.is_staff or obj.is_superuser or obj.role not in (User.Roles.STUDENT, User.Roles.PROFESSOR):
+                return False
+        return super().has_change_permission(request, obj)
+
+    def has_delete_permission(self, request, obj=None):
+        if obj is not None and not request.user.is_superuser:
+            if obj.is_staff or obj.is_superuser or obj.role not in (User.Roles.STUDENT, User.Roles.PROFESSOR):
+                return False
+        return super().has_delete_permission(request, obj)
 
     def save_model(self, request, obj, form, change):
         # The student-area manager may edit a professor's profile, but may not
         # silently turn the account into a student or grant administrative access.
         if not request.user.is_superuser and change:
             original = self.get_queryset(request).filter(pk=obj.pk).first()
-            if original is None:
+            if (
+                original is None
+                or original.is_staff
+                or original.is_superuser
+                or original.role not in (User.Roles.STUDENT, User.Roles.PROFESSOR)
+            ):
                 raise PermissionDenied
             obj.role = original.role
         if request.user.is_superuser:

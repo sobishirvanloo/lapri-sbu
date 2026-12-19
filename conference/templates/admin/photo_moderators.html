@@ -1,0 +1,143 @@
+{% extends "admin/base_site.html" %}
+{% load fa %}
+
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+    <a href="{% url 'creator_admin:index' %}">مدیریت محتوای سایت</a>
+    &rsaquo; مدیریت ناظران تصاویر
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="adm-hub" dir="rtl">
+    <div class="adm-hub-intro">
+        <div>
+            <h2>مدیریت ناظران تصاویر (دسترسی محدود فقط به تأیید عکس)</h2>
+            <p>ناظر تصاویر فقط به داشبورد بررسی تصاویر، صف تأیید پروفایل و صف تأیید عکس‌های مسابقات دسترسی دارد و هیچ دسترسی دیگری به تنظیمات سایت ندارد. ورود ناظران از نشانی <bdi dir="ltr">/creator/login/</bdi> انجام می‌شود.</p>
+        </div>
+        <div class="adm-hub-actions">
+            <a class="adm-btn" href="{% url 'creator_admin:photo_review' %}">داشبورد بررسی تصاویر</a>
+        </div>
+    </div>
+
+    <div class="adm-groups">
+        <section class="adm-group">
+            <div class="adm-group-head">
+                <div>
+                    <h2>ساخت حساب مستقل ناظر تصاویر</h2>
+                    <p>ایجاد اکانت جدید مخصوص تأیید عکس (بدون دسترسی به سایر بخش‌های محتوا)</p>
+                </div>
+            </div>
+            <div class="adm-group-body" style="padding: 16px 18px;">
+                <form method="post" class="adm-form-stack">
+                    {% csrf_token %}
+                    <input type="hidden" name="operation" value="create">
+                    {{ form.as_div }}
+                    <div>
+                        <button type="submit" class="adm-btn adm-btn-primary">ساخت حساب ناظر تصاویر</button>
+                    </div>
+                </form>
+            </div>
+        </section>
+
+        <section class="adm-group">
+            <div class="adm-group-head">
+                <div>
+                    <h2>تخصیص از اعضای ثبت‌نامی سایت</h2>
+                    <p>جست‌وجوی دانشجو یا استاد ثبت‌نامی — نام او در فهرست کلی شرکت‌کنندگان حفظ می‌شود</p>
+                </div>
+            </div>
+            <div class="adm-group-body" style="padding: 14px 18px;">
+                <form method="get" role="search" class="adm-search-inline" style="border-bottom: 0; padding-top: 0;">
+                    <input name="q" type="search" value="{{ query }}" maxlength="120" placeholder="جست‌وجوی نام، نام کاربری یا ایمیل..." aria-label="جست‌وجوی عضو">
+                    <button type="submit" class="adm-btn adm-btn-primary">جست‌وجو</button>
+                </form>
+                {% if query %}
+                    {% if candidates %}
+                        <div class="adm-table-wrap">
+                            <table style="min-width: 0;">
+                                <thead>
+                                    <tr><th>عضو</th><th>نقش فعلی</th><th>عملیات</th></tr>
+                                </thead>
+                                <tbody>
+                                    {% for person in candidates %}
+                                        <tr>
+                                            <td>
+                                                <strong><bdi>{{ person.display_name }}</bdi></strong>
+                                                <div style="font-size: 12px; color: var(--adm-muted);"><bdi dir="ltr">{{ person.username }}</bdi>{% if person.email %} · <bdi dir="ltr">{{ person.email }}</bdi>{% endif %}</div>
+                                            </td>
+                                            <td><span class="adm-badge">{{ person.get_role_display }}</span></td>
+                                            <td>
+                                                <form method="post">
+                                                    {% csrf_token %}
+                                                    <input type="hidden" name="operation" value="promote">
+                                                    <input type="hidden" name="user_id" value="{{ person.pk }}">
+                                                    <button type="submit" class="adm-btn adm-btn-sm adm-btn-primary">اعطای دسترسی تأیید عکس</button>
+                                                </form>
+                                            </td>
+                                        </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    {% else %}
+                        <p class="adm-note">عضو فعالی با این مشخصات پیدا نشد.</p>
+                    {% endif %}
+                {% else %}
+                    <p class="adm-note">برای ارتقای یکی از اعضای ثبت‌نامی، نام، نام کاربری یا ایمیل او را جست‌وجو کنید.</p>
+                {% endif %}
+            </div>
+        </section>
+
+        <section class="adm-group is-full">
+            <div class="adm-group-head">
+                <div>
+                    <h2>فهرست ناظران تصاویر فعلی ({{ moderators|length|fa_digits }})</h2>
+                    <p>با لغو دسترسی، اعضای ثبت‌نامی به نقش قبلی خود بازمی‌گردند و حساب‌های مستقل غیرفعال می‌شوند.</p>
+                </div>
+            </div>
+            <div class="adm-group-body" style="padding: 14px 18px;">
+                {% if moderators %}
+                    <div class="adm-table-wrap">
+                        <table style="min-width: 0;">
+                            <thead>
+                                <tr><th>نام و نام کاربری</th><th>منشأ حساب</th><th>وضعیت</th><th>عملیات</th></tr>
+                            </thead>
+                            <tbody>
+                                {% for mod in moderators %}
+                                    <tr>
+                                        <td>
+                                            <strong><bdi>{{ mod.display_name }}</bdi></strong>
+                                            <div style="font-size: 12px; color: var(--adm-muted);"><bdi dir="ltr">{{ mod.username }}</bdi>{% if mod.email %} · <bdi dir="ltr">{{ mod.email }}</bdi>{% endif %}</div>
+                                        </td>
+                                        <td>
+                                            {% if mod.participant_role %}
+                                                <span class="adm-badge is-info">عضو ثبت‌نامی ({{ mod.get_participant_role_display }})</span>
+                                            {% else %}
+                                                <span class="adm-badge">حساب مستقل</span>
+                                            {% endif %}
+                                        </td>
+                                        <td>
+                                            <span class="adm-badge{% if mod.is_active %} is-ok{% else %} is-danger{% endif %}">{{ mod.is_active|yesno:'فعال,غیرفعال' }}</span>
+                                        </td>
+                                        <td>
+                                            <form method="post">
+                                                {% csrf_token %}
+                                                <input type="hidden" name="operation" value="revoke">
+                                                <input type="hidden" name="user_id" value="{{ mod.pk }}">
+                                                <button type="submit" class="adm-btn adm-btn-sm adm-btn-danger">لغو دسترسی</button>
+                                            </form>
+                                        </td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    <p class="adm-note">هنوز ناظر تصاویر مستقلی تعریف نشده است.</p>
+                {% endif %}
+            </div>
+        </section>
+    </div>
+</div>
+{% endblock %}

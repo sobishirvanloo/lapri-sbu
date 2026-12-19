@@ -98,6 +98,15 @@
                 </div>
                 <div class="adm-item">
                     <div class="adm-item-main">
+                        <a class="adm-item-title" href="{% url 'creator_admin:photo_moderators' %}">مدیریت ناظران تصاویر (ادمین جزئی تأیید عکس)</a>
+                        <span class="adm-item-desc">ساخت اکانت مستقل یا تخصیص از اعضای ثبت‌نامی فقط برای بخش تأیید عکس‌ها.</span>
+                    </div>
+                    <div class="adm-item-actions">
+                        <a class="adm-btn adm-btn-sm adm-btn-primary" href="{% url 'creator_admin:photo_moderators' %}">مدیریت</a>
+                    </div>
+                </div>
+                <div class="adm-item">
+                    <div class="adm-item-main">
                         <a class="adm-item-title" href="{% url 'creator_admin:content_sitepopup_changelist' %}">اعلان‌های پاپ‌آپ سایت <span class="adm-badge is-info">{{ creator_stats.popups_active|default:0|fa_digits }} فعال</span></a>
                         <span class="adm-item-desc">ساخت و زمان‌بندی پاپ‌آپ‌های اطلاع‌رسانی در صفحات سایت.</span>
                     </div>

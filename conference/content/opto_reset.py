@@ -33,7 +33,7 @@ def maze_reset_view(request):
     """Creator-admin-only search, review and deliberate per-user reset."""
     from admin_sites import creator_admin_site
 
-    if not creator_admin_site.has_permission(request):
+    if not request.user.is_creator_admin or not creator_admin_site.has_permission(request):
         from django.core.exceptions import PermissionDenied
         raise PermissionDenied
     raw_id = request.POST.get('user_id', '') if request.method == 'POST' else request.GET.get('user_id', '')

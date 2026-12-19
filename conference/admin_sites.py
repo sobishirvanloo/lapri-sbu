@@ -162,7 +162,23 @@ class CreatorAdminSite(RoleAdminSite):
     index_title = "مدیریت محتوای سایت"
     index_template = "admin/creator_index.html"
 
+    def has_permission(self, request):
+        user = getattr(request, "user", None)
+        if user is None or not user.is_active or not user.is_staff:
+            return False
+        if user.is_superuser:
+            return True
+        if user.role == "creator_admin" and user.groups.filter(name="creator_admins").exists():
+            return True
+        if user.role == "photo_moderator" and user.groups.filter(name="photo_moderators").exists():
+            return True
+        return False
+
     def index(self, request, extra_context=None):
+        if not request.user.is_superuser and request.user.role == "photo_moderator":
+            from django.shortcuts import redirect
+
+            return redirect("creator_admin:photo_review")
         from accounts.admin_stats import creator_hub_stats
 
         return super().index(request, {**(extra_context or {}), "creator_stats": creator_hub_stats(request.user)})
@@ -181,6 +197,7 @@ class CreatorAdminSite(RoleAdminSite):
             ).count(),
             'new_photo_count': notices.filter(read_at__isnull=True).count(),
             'notices': notices.select_related('uploader')[:50],
+            'show_contact_info': request.user.is_creator_admin,
         })
         response = TemplateResponse(request, 'admin/photo_review.html', context)
         response['Cache-Control'] = 'private, no-store'
@@ -217,11 +234,13 @@ class CreatorAdminSite(RoleAdminSite):
         return redirect(notice_queue_url(notice.kind))
 
     def get_urls(self):
+        from accounts.photo_moderators import photo_moderators
         from content.opto_solutions import superadmin_opto_solutions
         from content.opto_reset import maze_reset_view
 
         return [
             path('opto-maze-reset/', self.admin_view(maze_reset_view), name='opto_maze_reset'),
+            path('photo-moderators/', self.admin_view(photo_moderators), name='photo_moderators'),
             path('photo-review/', self.admin_view(self.photo_review), name='photo_review'),
             path('photo-review/notifications/', self.admin_view(self.photo_notification_feed),
                  name='photo_notification_feed'),

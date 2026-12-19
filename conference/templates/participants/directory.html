@@ -55,8 +55,8 @@
                                     {% if person.get_full_name %}<div class="comp-muted"><bdi dir="ltr">{{ person.username }}</bdi></div>{% endif %}
                                 </td>
                                 <td>
-                                    <span class="adm-badge{% if person.is_reviewer %} is-info{% endif %}">
-                                        {% if person.is_reviewer %}استاد و داور{% else %}{{ person.get_role_display }}{% endif %}
+                                    <span class="adm-badge{% if person.is_reviewer or person.is_staff %} is-info{% endif %}">
+                                        {% if person.participant_role and person.role != person.participant_role %}{{ person.get_participant_role_display }} · {{ person.get_role_display }}{% elif person.is_reviewer %}استاد و داور{% else %}{{ person.get_role_display }}{% endif %}
                                     </span>
                                 </td>
                                 <td>
@@ -69,8 +69,14 @@
                                     </span>
                                 </td>
                                 <td>
-                                    {% if person.is_student %}
+                                    {% if person.is_student and not person.is_staff and not person.is_superuser %}
                                         <a class="adm-btn adm-btn-sm adm-btn-primary" href="{% url 'student_admin:accounts_user_change' person.pk %}">ویرایش دانشجو</a>
+                                    {% elif person.is_staff or person.is_superuser or person.role not in 'professor,reviewer' %}
+                                        {% if user.is_superuser %}
+                                            <a class="adm-btn adm-btn-sm" href="{% url 'student_admin:accounts_user_change' person.pk %}">ویرایش (مدیر کل)</a>
+                                        {% else %}
+                                            <span class="adm-badge">فقط مشاهده</span>
+                                        {% endif %}
                                     {% else %}
                                         <a class="adm-btn adm-btn-sm" href="{% url 'student_admin:professor_detail' person.pk %}">{% if person.is_reviewer %}فقط مشاهده{% else %}ویرایش استاد{% endif %}</a>
                                     {% endif %}

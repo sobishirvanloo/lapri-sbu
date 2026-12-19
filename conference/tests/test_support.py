@@ -368,26 +368,131 @@ class SupportChatTests(TestCase):
         self.assertEqual(detail.status_code, 200)
         self.assertNotIn("secret@example.com", json.dumps(detail.json()))
 
-    def test_idor_agent_cannot_touch_other_agents_room(self):
+    def test_shared_inbox_allows_fastest_online_agent_and_blocks_non_agents(self):
         other_agent = make_agent("op2")
         room = ChatRoom.objects.create(user=self.user, agent=self.agent)
         ChatMessage.objects.create(
-            room=room, sender=self.user, sender_name="مینا", sender_username="chatter", body="خصوصی"
+            room=room, sender=self.user, sender_name="مینا", sender_username="chatter", body="سوال فوری"
         )
+        # Non-agents are still strictly blocked
+        for outsider in (
+            self.user,
+            make_staff_admin("creator_no_chat", User.Roles.CREATOR_ADMIN, "creator_admins"),
+        ):
+            self.client.force_login(outsider)
+            self.assertEqual(
+                self.client.get(reverse("support:api_room_detail", args=[room.pk])).status_code, 403
+            )
+            self.assertEqual(
+                self.client.post(
+                    reverse("support:api_room_detail", args=[room.pk]),
+                    data=json.dumps({"body": "نفوذ"}),
+                    content_type="application/json",
+                ).status_code,
+                403,
+            )
+
+        # Second online agent sees the room in shared pool and can reply first (takes ownership)
         self.client.force_login(other_agent)
+        listing = self.client.get(reverse("support:api_rooms")).json()
+        self.assertEqual([r["id"] for r in listing["shared"]], [room.pk])
         self.assertEqual(
-            self.client.get(reverse("support:api_room_detail", args=[room.pk])).status_code, 403
+            self.client.get(reverse("support:api_room_detail", args=[room.pk])).status_code, 200
         )
         resp = self.client.post(
             reverse("support:api_room_detail", args=[room.pk]),
-            data=json.dumps({"body": "نفوذ"}),
+            data=json.dumps({"body": "من سریع‌تر پاسخ دادم"}),
             content_type="application/json",
         )
-        self.assertEqual(resp.status_code, 403)
+        self.assertEqual(resp.status_code, 200)
+        payload = resp.json()
+        self.assertTrue(payload["ok"])
+        self.assertTrue(payload["agent_changed"])
+        self.assertEqual(payload["agent"]["id"], other_agent.pk)
+        room.refresh_from_db()
+        self.assertEqual(room.agent, other_agent)
+        self.assertEqual(ChatMessage.objects.filter(room=room, is_agent=True).count(), 1)
+
+        # Once closed, another agent who does not own the room cannot access or reopen it
+        self.assertEqual(self.client.post(reverse("support:api_close", args=[room.pk])).status_code, 200)
+        self.client.force_login(self.agent)
+        self.assertEqual(
+            self.client.get(reverse("support:api_room_detail", args=[room.pk])).status_code, 403
+        )
         self.assertEqual(self.client.post(reverse("support:api_claim", args=[room.pk])).status_code, 409)
         self.assertEqual(self.client.post(reverse("support:api_close", args=[room.pk])).status_code, 409)
         self.assertEqual(self.client.post(reverse("support:api_ban", args=[room.pk])).status_code, 403)
-        self.assertEqual(ChatMessage.objects.filter(room=room, is_agent=True).count(), 0)
+
+    def test_idle_chat_auto_closes_after_one_hour_and_reroutes_to_least_busy(self):
+        agent_busy = make_agent("busy1")
+        agent_free = make_agent("free1")
+        services.touch_agent_online(agent_busy)
+        services.touch_agent_online(agent_free)
+        old_room = ChatRoom.objects.create(user=self.user, agent=agent_busy)
+        ChatMessage.objects.create(
+            room=old_room, sender=self.user, sender_name="مینا", sender_username="chatter", body="قدیمی"
+        )
+        ChatRoom.objects.filter(pk=old_room.pk).update(
+            updated_at=timezone.now() - timedelta(minutes=65)
+        )
+        # Keep agent_busy busier with another active room
+        ChatRoom.objects.create(user=make_student("other_busy"), agent=agent_busy)
+
+        self.client.force_login(self.user)
+        hist = self.client.get(reverse("support:chat_history")).json()
+        self.assertTrue(hist["expired"])
+        self.assertIsNone(hist["room_id"])
+        old_room.refresh_from_db()
+        self.assertEqual(old_room.status, ChatRoom.Status.CLOSED)
+
+        # Sending again creates a fresh room assigned to the least-busy online agent
+        new_msg = self.client.post(
+            reverse("support:chat_send"),
+            data=json.dumps({"body": "پیام جدید بعد از یک ساعت"}),
+            content_type="application/json",
+        )
+        self.assertEqual(new_msg.status_code, 200)
+        payload = new_msg.json()
+        self.assertNotEqual(payload["room_id"], old_room.pk)
+        self.assertEqual(payload["agent"]["id"], agent_free.pk)
+
+    def test_agent_avatar_endpoint_security_and_delivery(self):
+        import io
+        from django.core.files.base import ContentFile
+        from PIL import Image
+
+        buf = io.BytesIO()
+        Image.new("RGB", (32, 32), (2, 132, 199)).save(buf, format="WEBP")
+        self.agent.avatar.save("agent.webp", ContentFile(buf.getvalue()), save=True)
+        try:
+            url = services.agent_avatar_url(self.agent)
+            self.assertTrue(url.startswith("/support/agent-avatar/"))
+            # Anonymous denied
+            self.assertEqual(self.client.get(url).status_code, 403)
+            # Logged-in chat user receives hardened WebP
+            self.client.force_login(self.user)
+            resp = self.client.get(url)
+            self.assertEqual(resp.status_code, 200)
+            self.assertEqual(resp["Content-Type"], "image/webp")
+            self.assertEqual(resp["X-Content-Type-Options"], "nosniff")
+            self.assertIn("sandbox", resp["Content-Security-Policy"])
+            self.assertIn("no-store", resp["Cache-Control"])
+            # Forged token and non-agent token return 404
+            self.assertEqual(
+                self.client.get(reverse("support:agent_avatar", args=["bad-token"])).status_code, 404
+            )
+            student_token = services.agent_avatar_token(self.user)
+            self.assertEqual(
+                self.client.get(reverse("support:agent_avatar", args=[student_token])).status_code, 404
+            )
+            # Payload includes avatar URL on agent and agent message
+            payload = services.agent_payload(self.agent)
+            self.assertEqual(payload["avatar_url"], url)
+            room = ChatRoom.objects.create(user=self.user, agent=self.agent)
+            sent = services.post_agent_message(self.agent, room, "پاسخ با عکس")
+            self.assertEqual(sent["message"]["sender_avatar_url"], url)
+        finally:
+            self.agent.avatar.delete(save=False)
 
     def test_chat_history_is_private_and_requires_login(self):
         first, second = make_student("h1"), make_student("h2")

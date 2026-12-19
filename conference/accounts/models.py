@@ -32,6 +32,7 @@ class User(AbstractUser):
         REVIEWER = "reviewer", "داور"
         STUDENT = "student", "دانشجو"
         SUPPORT_AGENT = "support_agent", "ادمین پاسخگو"
+        PHOTO_MODERATOR = "photo_moderator", "ناظر تصاویر"
         REVIEWER_ADMIN = "reviewer_admin", "مدیر داوری"
         STUDENT_ADMIN = "student_admin", "مدیر شرکت‌کنندگان"
         CREATOR_ADMIN = "creator_admin", "مدیر محتوا"
@@ -39,6 +40,11 @@ class User(AbstractUser):
 
     # Ordinary reviewers are professors with the extra right to review.
     PROFESSOR_ROLES = (Roles.PROFESSOR, Roles.REVIEWER)
+    PARTICIPANT_ROLE_CHOICES = (
+        (Roles.PROFESSOR, "استاد"),
+        (Roles.REVIEWER, "داور"),
+        (Roles.STUDENT, "دانشجو"),
+    )
 
     role = models.CharField(
         max_length=20,
@@ -46,6 +52,14 @@ class User(AbstractUser):
         default=Roles.STUDENT,
         db_index=True,
         verbose_name="نقش",
+    )
+    participant_role = models.CharField(
+        "نقش شرکت‌کننده (حفظ‌شده پس از ارتقا)",
+        max_length=20,
+        choices=PARTICIPANT_ROLE_CHOICES,
+        blank=True,
+        default="",
+        db_index=True,
     )
 
     institution = models.CharField("دانشگاه یا مؤسسه", max_length=150, blank=True)
@@ -138,6 +152,16 @@ class User(AbstractUser):
     @property
     def is_creator_admin(self):
         return self.is_superuser or self.role == self.Roles.CREATOR_ADMIN
+
+    @property
+    def is_photo_moderator(self):
+        return self.is_superuser or self.role in (self.Roles.CREATOR_ADMIN, self.Roles.PHOTO_MODERATOR)
+
+    @property
+    def effective_participant_role(self):
+        if self.role in (*self.PROFESSOR_ROLES, self.Roles.STUDENT):
+            return self.role
+        return self.participant_role or ""
 
     def __str__(self):
         return f"{self.display_name} ({self.get_role_display()})"

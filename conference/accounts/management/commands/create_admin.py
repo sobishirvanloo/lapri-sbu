@@ -49,6 +49,7 @@ class Command(BaseCommand):
             "--role",
             required=True,
             choices=[
+                User.Roles.PHOTO_MODERATOR,
                 User.Roles.REVIEWER_ADMIN,
                 User.Roles.STUDENT_ADMIN,
                 User.Roles.CREATOR_ADMIN,
@@ -105,6 +106,8 @@ class Command(BaseCommand):
                 "نمی‌توان اولین/تنها superadmin فعال را غیرفعال ساخت."
             )
 
+        if not created and not user.participant_role and user.role in (*User.PROFESSOR_ROLES, User.Roles.STUDENT):
+            user.participant_role = user.role
         user.role = role
         user.email = (options["email"] or user.email or "").strip()
         user.first_name = (options["first_name"] or user.first_name or "").strip()
@@ -168,6 +171,8 @@ class Command(BaseCommand):
         )
         if role == User.Roles.SUPPORT_AGENT:
             self.stdout.write("login at https://<domain>/support/")
+        elif role == User.Roles.PHOTO_MODERATOR:
+            self.stdout.write("login at https://<domain>/creator/login/ (photo-review only)")
         elif role != User.Roles.SUPERADMIN:
             self.stdout.write(
                 f"login at https://<domain>/{ROLE_AREAS[role]}/admin/"

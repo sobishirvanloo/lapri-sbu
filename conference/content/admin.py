@@ -114,6 +114,9 @@ class YaldaEntryAdmin(AuditAdminMixin, CsvExportMixin, admin.ModelAdmin):
         if not request.user.is_superuser:
             actions.pop('increase_votes', None)
             actions.pop('decrease_votes', None)
+        if not request.user.is_creator_admin:
+            actions.pop('export_csv', None)
+            actions.pop('export_pdf', None)
         return actions
 
     @admin.display(description='تعداد آرا')

@@ -89,7 +89,7 @@ class StudentLoginForm(AreaAuthenticationForm):
 
 
 class CreatorLoginForm(AreaAuthenticationForm):
-    allowed_roles = (User.Roles.CREATOR_ADMIN,)
+    allowed_roles = (User.Roles.CREATOR_ADMIN, User.Roles.PHOTO_MODERATOR)
 
 
 class PasswordOnlySaveMixin:

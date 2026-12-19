@@ -1,6 +1,6 @@
 {% load static %}
 {% if chat_settings.is_enabled|default_if_none:True %}
-<link rel="stylesheet" href="{% static 'support/chat.css' %}?v=3">
+<link rel="stylesheet" href="{% static 'support/chat.css' %}?v=4">
 <div id="support-chat-root"
      dir="rtl"
      class="{% if chat_settings.default_theme == 'teal' %}chat-theme-teal {% endif %}{% if not chat_settings.robot_animations %}animations-paused{% endif %}"
@@ -19,7 +19,8 @@
         <div class="support-chat-header">
             <div class="support-chat-title">
                 <span class="support-chat-avatar" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <img id="support-chat-header-photo" class="support-chat-header-photo" alt="" hidden />
+                    <svg id="support-chat-header-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"/>
                     </svg>
                 </span>
@@ -139,5 +140,5 @@
         <span class="support-chat-launcher-dot" aria-hidden="true"></span>
     </button>
 </div>
-<script src="{% static 'support/chat.js' %}?v=4" defer></script>
+<script src="{% static 'support/chat.js' %}?v=5" defer></script>
 {% endif %}

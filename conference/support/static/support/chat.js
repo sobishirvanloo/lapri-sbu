@@ -10,6 +10,8 @@
     var themeToggleBtn = document.getElementById("support-chat-theme-toggle");
     var authenticated = root.dataset.authenticated === "1";
     var agentEl = document.getElementById("support-chat-agent");
+    var headerPhotoEl = document.getElementById("support-chat-header-photo");
+    var headerIconEl = document.getElementById("support-chat-header-icon");
     var waitingText = root.dataset.waitingText || "در انتظار اتصال به اپراتور…";
     var agentPrefix = root.dataset.agentPrefix || "پاسخگوی شما:";
     var welcomeText = root.dataset.welcomeText || "سلام! چطور می‌توانیم کمکتان کنیم؟ پیام‌تان را بنویسید.";
@@ -86,12 +88,31 @@
         })();
     }
 
+    function safeAvatarUrl(url) {
+        if (typeof url !== "string") return "";
+        return /^\/support\/agent-avatar\//.test(url) ? url : "";
+    }
+
     function setAgent(agent) {
-        if (!agentEl) return;
-        if (agent && agent.name) {
-            agentEl.textContent = agentPrefix + " " + agent.name;
-        } else {
-            agentEl.textContent = waitingText;
+        if (agentEl) {
+            if (agent && agent.name) {
+                agentEl.textContent = agentPrefix + " " + agent.name;
+            } else {
+                agentEl.textContent = waitingText;
+            }
+        }
+        var photoUrl = agent ? safeAvatarUrl(agent.avatar_url) : "";
+        if (headerPhotoEl && headerIconEl) {
+            if (photoUrl) {
+                if (headerPhotoEl.getAttribute("src") !== photoUrl) headerPhotoEl.setAttribute("src", photoUrl);
+                headerPhotoEl.alt = (agent && agent.name) ? agent.name : "اپراتور پشتیبانی";
+                headerPhotoEl.removeAttribute("hidden");
+                headerIconEl.setAttribute("hidden", "");
+            } else {
+                headerPhotoEl.setAttribute("hidden", "");
+                headerPhotoEl.removeAttribute("src");
+                headerIconEl.removeAttribute("hidden");
+            }
         }
     }
 
@@ -198,7 +219,28 @@
         var time = isNaN(date.getTime()) ? "" : date.toLocaleTimeString("fa-IR", { hour: "2-digit", minute: "2-digit" });
         meta.textContent = who + (time ? " · " + time : "");
         el.appendChild(meta);
-        messagesEl.appendChild(el);
+        if (message.is_agent) {
+            var row = document.createElement("div");
+            row.className = "support-chat-row in";
+            var avatar = document.createElement("span");
+            avatar.className = "support-chat-msg-avatar";
+            avatar.setAttribute("aria-hidden", "true");
+            var avatarUrl = safeAvatarUrl(message.sender_avatar_url);
+            if (avatarUrl) {
+                var img = document.createElement("img");
+                img.src = avatarUrl;
+                img.alt = message.sender_name || "پشتیبانی";
+                img.loading = "lazy";
+                avatar.appendChild(img);
+            } else {
+                avatar.textContent = (message.sender_name || "پ").trim().charAt(0) || "پ";
+            }
+            row.appendChild(avatar);
+            row.appendChild(el);
+            messagesEl.appendChild(row);
+        } else {
+            messagesEl.appendChild(el);
+        }
         scrollToEnd();
     }
 
@@ -209,6 +251,22 @@
         clearInterval(pingTimer);
         clearTimeout(reconnectTimer);
         clearTimeout(pollTimer);
+    }
+
+    function resetRoomForNextMessage(reason) {
+        currentRoomId = null;
+        lastMessageId = 0;
+        lastAgentId = undefined;
+        seenMessages = Object.create(null);
+        setAgent(null);
+        showNotice("");
+        submitBtn.disabled = false;
+        input.disabled = false;
+        if (reason === "expired") {
+            appendSystem("گفت‌وگوی قبلی پس از یک ساعت عدم فعالیت بسته شد. با ارسال پیام جدید، به سرخلوت‌ترین اپراتور آنلاین متصل می‌شوید.");
+        } else {
+            appendSystem("این گفت‌وگو بسته شد. با ارسال پیام جدید، گفت‌وگوی تازه آغاز و به اپراتور آنلاین متصل می‌شوید.");
+        }
     }
 
     function schedulePoll() {
@@ -266,8 +324,12 @@
             } else if (data.type === "chat.error") {
                 showNotice(data.text || "ارسال پیام ناموفق بود.");
             } else if (data.type === "chat.closed") {
-                appendSystem("این گفت‌وگو بسته شد. برای شروع دوباره صفحه را تازه کنید.");
-                setClosedState();
+                if (data.reason === "banned") {
+                    showNotice("امکان ارسال پیام برای شما مسدود شده است.");
+                    setClosedState();
+                } else {
+                    resetRoomForNextMessage(data.reason || "closed");
+                }
             }
         };
         ws.onerror = function () {
@@ -307,8 +369,11 @@
                     return;
                 }
                 if (currentRoomId !== null && data.room_id === null) {
-                    appendSystem("این گفت‌وگو بسته شد. برای شروع دوباره صفحه را تازه کنید.");
-                    setClosedState();
+                    resetRoomForNextMessage(data.expired ? "expired" : "closed");
+                    return;
+                }
+                if (data.room_id === null && data.expired && initialLoaded) {
+                    resetRoomForNextMessage("expired");
                     return;
                 }
                 if (data.room_id) currentRoomId = data.room_id;
@@ -368,7 +433,7 @@
             .then(function (res) {
                 if (!res.ok || !res.data.ok) {
                     showNotice((res.data && res.data.text) || "ارسال پیام ناموفق بود.");
-                    if (res.data && res.data.close) setClosedState();
+                    if (res.data && res.data.code === "banned") setClosedState();
                     return;
                 }
                 showNotice("");

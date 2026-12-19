@@ -45,13 +45,20 @@ CREATOR_ADMIN_PERMISSIONS = [
 ]
 
 
+PHOTO_MODERATOR_PERMISSIONS = [
+    ("accounts", "avatarreview", ("view", "change")),
+    ("content", "yaldaentry", ("view", "change")),
+]
+
+
 class Command(BaseCommand):
-    help = "Creates/updates the reviewer_admins, student_admins and creator_admins groups."
+    help = "Creates/updates the reviewer_admins, student_admins, creator_admins and photo_moderators groups."
 
     def handle(self, *args, **options):
         self._sync("reviewer_admins", REVIEWER_ADMIN_PERMISSIONS)
         self._sync("student_admins", STUDENT_ADMIN_PERMISSIONS)
         self._sync("creator_admins", CREATOR_ADMIN_PERMISSIONS)
+        self._sync("photo_moderators", PHOTO_MODERATOR_PERMISSIONS)
         support_group, _ = Group.objects.get_or_create(name='support_agents')
         support_group.permissions.clear()  # Role-gated chat, no admin-model permissions.
         memberships = User.groups.through

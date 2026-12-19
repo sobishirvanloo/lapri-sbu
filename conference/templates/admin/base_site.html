@@ -48,14 +48,22 @@
                 <a class="adm-pill{% if request.resolver_match.url_name == 'support_ticket_changelist' %} is-active{% endif %}" href="{% url 'student_admin:support_ticket_changelist' %}">تیکت‌ها</a>
                 <a class="adm-pill{% if request.resolver_match.url_name == 'support_agents' %} is-active{% endif %}" href="{% url 'student_admin:support_agents' %}">ادمین‌های پاسخگو</a>
             {% elif request.resolver_match.namespace == 'creator_admin' %}
-                <span class="adm-nav-label">دسترسی سریع محتوا:</span>
-                <a class="adm-pill{% if request.resolver_match.url_name == 'index' %} is-active{% endif %}" href="{% url 'creator_admin:index' %}">صفحه اصلی پنل</a>
-                <a class="adm-pill is-alert{% if request.resolver_match.url_name == 'photo_review' %} is-active{% endif %}" href="{% url 'creator_admin:photo_review' %}" id="photo-notification-link" data-feed="{% url 'creator_admin:photo_notification_feed' %}">بررسی تصاویر <span class="adm-pill-badge" id="photo-notification-count" aria-live="polite"></span></a>
-                <a class="adm-pill{% if request.resolver_match.url_name == 'content_sitepopup_changelist' %} is-active{% endif %}" href="{% url 'creator_admin:content_sitepopup_changelist' %}">اعلان‌های پاپ‌آپ</a>
-                <a class="adm-pill{% if request.resolver_match.url_name == 'content_sitesettings_changelist' %} is-active{% endif %}" href="{% url 'creator_admin:content_sitesettings_changelist' %}">تنظیمات سایت</a>
-                <a class="adm-pill{% if request.resolver_match.url_name == 'content_programblock_changelist' %} is-active{% endif %}" href="{% url 'creator_admin:content_programblock_changelist' %}">برنامه و پوسترها</a>
-                <a class="adm-pill{% if request.resolver_match.url_name == 'content_yaldasection_changelist' %} is-active{% endif %}" href="{% url 'creator_admin:content_yaldasection_changelist' %}">یلدای کوانتومی</a>
-                <a class="adm-pill{% if request.resolver_match.url_name == 'opto_maze_reset' %} is-active{% endif %}" href="{% url 'creator_admin:opto_maze_reset' %}">بازنشانی امتیاز بازی</a>
+                {% if user.role == 'photo_moderator' and not user.is_superuser %}
+                    <span class="adm-nav-label">بررسی تصاویر:</span>
+                    <a class="adm-pill is-alert{% if request.resolver_match.url_name == 'photo_review' %} is-active{% endif %}" href="{% url 'creator_admin:photo_review' %}" id="photo-notification-link" data-feed="{% url 'creator_admin:photo_notification_feed' %}">داشبورد بررسی تصاویر <span class="adm-pill-badge" id="photo-notification-count" aria-live="polite"></span></a>
+                    <a class="adm-pill{% if request.resolver_match.url_name == 'accounts_avatarreview_changelist' %} is-active{% endif %}" href="{% url 'creator_admin:accounts_avatarreview_changelist' %}">تصاویر پروفایل</a>
+                    <a class="adm-pill{% if request.resolver_match.url_name == 'content_yaldaentry_changelist' %} is-active{% endif %}" href="{% url 'creator_admin:content_yaldaentry_changelist' %}?moderation_status__exact=pending">عکس‌های مسابقه</a>
+                {% else %}
+                    <span class="adm-nav-label">دسترسی سریع محتوا:</span>
+                    <a class="adm-pill{% if request.resolver_match.url_name == 'index' %} is-active{% endif %}" href="{% url 'creator_admin:index' %}">صفحه اصلی پنل</a>
+                    <a class="adm-pill is-alert{% if request.resolver_match.url_name == 'photo_review' %} is-active{% endif %}" href="{% url 'creator_admin:photo_review' %}" id="photo-notification-link" data-feed="{% url 'creator_admin:photo_notification_feed' %}">بررسی تصاویر <span class="adm-pill-badge" id="photo-notification-count" aria-live="polite"></span></a>
+                    <a class="adm-pill{% if request.resolver_match.url_name == 'photo_moderators' %} is-active{% endif %}" href="{% url 'creator_admin:photo_moderators' %}">ناظران تصاویر</a>
+                    <a class="adm-pill{% if request.resolver_match.url_name == 'content_sitepopup_changelist' %} is-active{% endif %}" href="{% url 'creator_admin:content_sitepopup_changelist' %}">اعلان‌های پاپ‌آپ</a>
+                    <a class="adm-pill{% if request.resolver_match.url_name == 'content_sitesettings_changelist' %} is-active{% endif %}" href="{% url 'creator_admin:content_sitesettings_changelist' %}">تنظیمات سایت</a>
+                    <a class="adm-pill{% if request.resolver_match.url_name == 'content_programblock_changelist' %} is-active{% endif %}" href="{% url 'creator_admin:content_programblock_changelist' %}">برنامه و پوسترها</a>
+                    <a class="adm-pill{% if request.resolver_match.url_name == 'content_yaldasection_changelist' %} is-active{% endif %}" href="{% url 'creator_admin:content_yaldasection_changelist' %}">یلدای کوانتومی</a>
+                    <a class="adm-pill{% if request.resolver_match.url_name == 'opto_maze_reset' %} is-active{% endif %}" href="{% url 'creator_admin:opto_maze_reset' %}">بازنشانی امتیاز بازی</a>
+                {% endif %}
             {% endif %}
         </div>
 

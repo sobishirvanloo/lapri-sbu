@@ -15,6 +15,7 @@ from audit.models import AuditLog
 from audit.utils import log_event
 
 ROLE_GROUPS = {
+    User.Roles.PHOTO_MODERATOR: 'photo_moderators',
     User.Roles.REVIEWER_ADMIN: 'reviewer_admins',
     User.Roles.STUDENT_ADMIN: 'student_admins',
     User.Roles.CREATOR_ADMIN: 'creator_admins',
@@ -47,10 +48,14 @@ def assign_member(request, role):
     if person.role != request.POST.get('source_role') or person.role == role:
         return HttpResponseBadRequest('نقش حساب تغییر کرده است؛ دوباره جست‌وجو کنید.')
     previous = person.role
+    update_fields = ['role', 'is_staff', 'is_superuser']
+    if not person.participant_role and previous in (*User.PROFESSOR_ROLES, User.Roles.STUDENT):
+        person.participant_role = previous
+        update_fields.append('participant_role')
     person.role = role
     person.is_staff = role != User.Roles.SUPPORT_AGENT
     person.is_superuser = False
-    person.save(update_fields=['role', 'is_staff', 'is_superuser'])
+    person.save(update_fields=update_fields)
     group, _ = Group.objects.get_or_create(name=ROLE_GROUPS[role])
     person.groups.add(group)
     person.groups.remove(*Group.objects.filter(name__in=ADMIN_GROUPS).exclude(pk=group.pk))

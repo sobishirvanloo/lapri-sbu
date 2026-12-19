@@ -63,6 +63,11 @@ class UserChatConsumer(AsyncJsonWebsocketConsumer):
                 await self.close(code=4403)
             return
 
+        for old_room_id, old_user_id, old_agent_id in result.get("expired_rooms") or ():
+            await self.channel_layer.group_send(
+                AGENT_INBOX_GROUP,
+                {"type": "inbox.event", "event": {"kind": "room_closed", "room_id": old_room_id, "agent_id": old_agent_id}},
+            )
         room_id = result["room_id"]
         agent = result.get("agent")
         if room_id != self.room_id:
@@ -110,7 +115,7 @@ class UserChatConsumer(AsyncJsonWebsocketConsumer):
             await self.channel_layer.group_discard(room_group(self.room_id), self.channel_name)
             self.room_id = None
             self._last_agent_id = None
-        await self.send_json({"type": "chat.closed"})
+        await self.send_json({"type": "chat.closed", "reason": event.get("reason", "closed")})
 
 
 class AgentInboxConsumer(AsyncJsonWebsocketConsumer):

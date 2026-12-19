@@ -7,7 +7,7 @@ from django.contrib.auth.views import LoginView, LogoutView, redirect_to_login
 from django.core.exceptions import PermissionDenied
 from django.db.models import Count, Exists, F, OuterRef, Q, Subquery
 from django.db import transaction
-from django.http import JsonResponse
+from django.http import FileResponse, Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse_lazy
 from django.views.decorators.cache import never_cache
@@ -124,6 +124,26 @@ def contact(request):
 
 
 @never_cache
+@require_http_methods(["GET", "HEAD"])
+def agent_avatar(request, token):
+    """Serve sanitized WebP avatar strictly for active support agents/superadmins via signed token."""
+    if not request.user.is_authenticated or not request.user.is_active:
+        return HttpResponse(status=403)
+    agent = services.resolve_agent_from_avatar_token(token)
+    if agent is None or not agent.avatar:
+        raise Http404
+    try:
+        stream = agent.avatar.open("rb")
+    except (OSError, ValueError) as exc:
+        raise Http404 from exc
+    response = FileResponse(stream, content_type="image/webp", filename="agent-avatar.webp")
+    response["X-Content-Type-Options"] = "nosniff"
+    response["Content-Security-Policy"] = "default-src 'none'; sandbox"
+    response["Cache-Control"] = "private, no-store"
+    return response
+
+
+@never_cache
 @require_GET
 def chat_history(request):
     if not request.user.is_authenticated:
@@ -135,21 +155,37 @@ def chat_history(request):
         resp = JsonResponse({"banned": True, "room_id": None, "agent": None, "messages": []})
         resp["Cache-Control"] = "private, no-store"
         return resp
+    expired_rooms = services.expire_idle_rooms(user=user)
+    if expired_rooms:
+        def broadcast_expired():
+            for old_room_id, old_user_id, old_agent_id in expired_rooms:
+                notify_room(old_room_id, {"type": "chat.closed", "reason": "expired"}, user_id=old_user_id)
+                notify_agents("room_closed", room_id=old_room_id, agent_id=old_agent_id)
+        transaction.on_commit(broadcast_expired)
     room = services.open_room_for(user)
     if room is None:
-        resp = JsonResponse({"room_id": None, "agent": None, "messages": []})
+        resp = JsonResponse(
+            {
+                "room_id": None,
+                "agent": None,
+                "messages": [],
+                "expired": bool(expired_rooms),
+            }
+        )
         resp["Cache-Control"] = "private, no-store"
         return resp
     after_raw = request.GET.get("after", "").strip()
+    base_qs = room.messages.select_related("sender")
     if after_raw.isdecimal() and len(after_raw) <= 18:
-        messages_qs = list(room.messages.filter(pk__gt=int(after_raw)).order_by("pk")[:200])
+        messages_qs = list(base_qs.filter(pk__gt=int(after_raw)).order_by("pk")[:200])
     else:
-        messages_qs = list(reversed(list(room.messages.order_by("-pk")[:200])))
+        messages_qs = list(reversed(list(base_qs.order_by("-pk")[:200])))
     resp = JsonResponse(
         {
             "room_id": room.pk,
             "agent": services.agent_payload(room.agent),
             "messages": [services.serialize_message(m) for m in messages_qs],
+            "expired": bool(expired_rooms),
         }
     )
     resp["Cache-Control"] = "private, no-store"
@@ -188,6 +224,8 @@ def chat_send(request):
     agent = result.get("agent") or {}
 
     def broadcast():
+        for old_room_id, old_user_id, old_agent_id in result.get("expired_rooms") or ():
+            notify_agents("room_closed", room_id=old_room_id, agent_id=old_agent_id)
         notify_room(room_id, {"type": "chat.message", "message": result["message"]}, user_id=user_id)
         if result.get("agent_changed"):
             notify_room(room_id, {"type": "chat.agent", "agent": result["agent"]}, user_id=user_id)
@@ -231,11 +269,12 @@ def _room_brief(room):
 
 
 def _authorize_room(user, room):
+    # Unified shared inbox: any active support agent/superadmin may handle any OPEN room.
+    if room.status == ChatRoom.Status.OPEN and services.can_operate_chat(user):
+        return
     if user.is_superuser or room.agent_id == user.pk:
         return
-    if room.agent_id is None and room.status == ChatRoom.Status.OPEN:
-        return
-    raise PermissionDenied("این گفت‌وگو به اپراتور دیگری تخصیص یافته است.")
+    raise PermissionDenied("این گفت‌وگو بسته شده و به اپراتور دیگری تخصیص یافته است.")
 
 
 def _room_queryset():
@@ -322,6 +361,13 @@ def api_ticket_detail(request, pk):
 @require_GET
 def api_rooms(request):
     user = request.user
+    expired_rooms = services.expire_idle_rooms()
+    if expired_rooms:
+        def broadcast_expired():
+            for old_room_id, old_user_id, old_agent_id in expired_rooms:
+                notify_room(old_room_id, {"type": "chat.closed", "reason": "expired"}, user_id=old_user_id)
+                notify_agents("room_closed", room_id=old_room_id, agent_id=old_agent_id)
+        transaction.on_commit(broadcast_expired)
     mine = (
         _room_queryset()
         .filter(agent=user, status=ChatRoom.Status.OPEN)
@@ -333,24 +379,34 @@ def api_rooms(request):
         .distinct()
         .order_by("created_at")
     )
+    shared = (
+        _room_queryset()
+        .filter(agent__isnull=False, status=ChatRoom.Status.OPEN)
+        .exclude(agent=user)
+        .order_by("-updated_at")
+    )
     recent = (
         _room_queryset()
         .filter(agent=user, status=ChatRoom.Status.CLOSED)
         .order_by("-updated_at")[:15]
     )
-    mine_list, queue_list = list(mine), list(queue)
-    mine_list.sort(
-        key=lambda r: (
+    mine_list, queue_list, shared_list = list(mine), list(queue), list(shared)
+
+    def _sort_key(r):
+        return (
             0 if (r.unread_count or 0) > 0 else (1 if r.last_is_agent is False else 2),
             -r.updated_at.timestamp(),
         )
-    )
-    active_rooms = mine_list + queue_list
+
+    mine_list.sort(key=_sort_key)
+    shared_list.sort(key=_sort_key)
+    active_rooms = mine_list + queue_list + shared_list
     return JsonResponse(
         {
             "me": {"id": user.pk, "name": user.display_name},
             "mine": [_room_brief(r) for r in mine_list],
             "queue": [_room_brief(r) for r in queue_list],
+            "shared": [_room_brief(r) for r in shared_list],
             "recent": [_room_brief(r) for r in recent],
             "unread_chat_count": sum(r.unread_count for r in active_rooms),
             "unread_rooms_count": sum(1 for r in active_rooms if (r.unread_count or 0) > 0),
@@ -367,7 +423,7 @@ def api_room_detail(request, pk):
     _authorize_room(request.user, room)
 
     if request.method == "GET":
-        messages_qs = list(reversed(list(room.messages.order_by("-pk")[:300])))
+        messages_qs = list(reversed(list(room.messages.select_related("sender").order_by("-pk")[:300])))
         previous_read_id = room.agent_last_read_message_id
         mark_read = request.GET.get("mark_read") != "0"
         if mark_read and room.agent_id == request.user.pk:
@@ -408,9 +464,11 @@ def api_room_detail(request, pk):
 
     def broadcast():
         notify_room(result["room_id"], {"type": "chat.message", "message": result["message"]}, user_id=room_user_id)
-        if result.get("claimed"):
+        if result.get("claimed") or result.get("agent_changed"):
             notify_room(result["room_id"], {"type": "chat.agent", "agent": result["agent"]}, user_id=room_user_id)
             notify_agents("room_claimed", room_id=result["room_id"], agent_id=request.user.pk)
+        else:
+            notify_agents("message", room_id=result["room_id"], agent_id=request.user.pk)
     transaction.on_commit(broadcast)
     return JsonResponse(
         {
@@ -418,6 +476,7 @@ def api_room_detail(request, pk):
             "message": result["message"],
             "agent": result["agent"],
             "claimed": result.get("claimed", False),
+            "agent_changed": result.get("agent_changed", False),
         }
     )
 
@@ -450,7 +509,7 @@ def api_close(request, pk):
     agent_id = request.user.pk
 
     def broadcast():
-        notify_room(pk, {"type": "chat.closed"}, user_id=room_user_id)
+        notify_room(pk, {"type": "chat.closed", "reason": "closed"}, user_id=room_user_id)
         notify_agents("room_closed", room_id=pk, agent_id=agent_id)
 
     transaction.on_commit(broadcast)
@@ -461,8 +520,12 @@ def api_close(request, pk):
 @require_POST
 def api_ban(request, pk):
     room = get_object_or_404(ChatRoom.objects.select_related("user", "agent"), pk=pk)
-    if not (request.user.is_superuser or room.agent_id == request.user.pk):
-        raise PermissionDenied("این گفت‌وگو به اپراتور دیگری تخصیص یافته است.")
+    if not (
+        (room.status == ChatRoom.Status.OPEN and services.can_operate_chat(request.user))
+        or request.user.is_superuser
+        or room.agent_id == request.user.pk
+    ):
+        raise PermissionDenied("این گفت‌وگو بسته شده و به اپراتور دیگری تخصیص یافته است.")
     target = room.user
     if target.is_superuser or target.is_staff:
         return JsonResponse({"ok": False, "text": "این حساب قابل مسدودسازی نیست."}, status=400)
@@ -471,7 +534,7 @@ def api_ban(request, pk):
     agent_id = request.user.pk
 
     def broadcast():
-        notify_room(pk, {"type": "chat.closed"}, user_id=target_id)
+        notify_room(pk, {"type": "chat.closed", "reason": "banned"}, user_id=target_id)
         notify_agents("user_banned", room_id=pk, agent_id=agent_id)
 
     transaction.on_commit(broadcast)

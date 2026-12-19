@@ -1,8 +1,11 @@
 """Support domain helpers: rate limiting, least-busy chat routing, sanitization, and bans."""
+import hashlib
 from datetime import timedelta
 
+from django.core import signing
 from django.db import transaction
 from django.db.models import Count, Q
+from django.urls import reverse
 from django.utils import timezone
 
 from accounts.models import User
@@ -13,6 +16,8 @@ from support.models import ChatMessage, ChatRoom, SupportAgentStatus, Ticket
 CHAT_RATE_LIMIT_PER_MIN = 10
 TICKET_RATE_LIMIT_PER_HOUR = 2
 AGENT_ONLINE_TTL_SECONDS = 120
+CHAT_IDLE_TIMEOUT = timedelta(hours=1)
+AGENT_AVATAR_SALT = "support-agent-avatar"
 MAX_CHAT_LENGTH = 2000
 MAX_TICKET_SUBJECT = 200
 MAX_TICKET_LENGTH = 4000
@@ -121,20 +126,78 @@ def pick_least_busy_online_agent():
 # ---------------------------------------------------------------------------
 # Chat rooms and messages
 # ---------------------------------------------------------------------------
+def agent_avatar_token(agent):
+    return signing.Signer(salt=AGENT_AVATAR_SALT).sign(str(agent.pk))
+
+
+def resolve_agent_from_avatar_token(token):
+    try:
+        raw_pk = signing.Signer(salt=AGENT_AVATAR_SALT).unsign(token)
+        pk = int(raw_pk)
+    except (signing.BadSignature, TypeError, ValueError):
+        return None
+    return (
+        User.objects.filter(
+            Q(role=User.Roles.SUPPORT_AGENT) | Q(is_superuser=True),
+            pk=pk,
+            is_active=True,
+            is_support_banned=False,
+        )
+        .first()
+    )
+
+
+def agent_avatar_url(agent):
+    if agent is None or not getattr(agent, "avatar", None):
+        return ""
+    name = getattr(agent.avatar, "name", "")
+    if not name:
+        return ""
+    version = hashlib.sha256(name.encode("utf-8")).hexdigest()[:10]
+    token = agent_avatar_token(agent)
+    return f"{reverse('support:agent_avatar', args=[token])}?v={version}"
+
+
 def agent_payload(agent):
     if agent is None:
         return None
-    return {"id": agent.pk, "name": agent.display_name}
+    return {
+        "id": agent.pk,
+        "name": agent.display_name,
+        "avatar_url": agent_avatar_url(agent),
+    }
 
 
 def serialize_message(message):
+    avatar_url = ""
+    if message.is_agent and message.sender_id:
+        avatar_url = agent_avatar_url(message.sender)
     return {
         "id": message.pk,
         "body": message.body,
         "is_agent": message.is_agent,
         "sender_name": message.sender_name,
+        "sender_avatar_url": avatar_url,
         "created_at": message.created_at.isoformat(),
     }
+
+
+def expire_idle_rooms(*, user=None):
+    """Auto-close open rooms idle longer than CHAT_IDLE_TIMEOUT.
+
+    Returns a list of ``(room_id, user_id, agent_id)`` tuples closed by this call.
+    """
+    cutoff = timezone.now() - CHAT_IDLE_TIMEOUT
+    qs = ChatRoom.objects.filter(status=ChatRoom.Status.OPEN, updated_at__lt=cutoff)
+    if user is not None:
+        qs = qs.filter(user=user)
+    with transaction.atomic():
+        rows = list(qs.select_for_update().values_list("pk", "user_id", "agent_id"))
+        if rows:
+            ChatRoom.objects.filter(pk__in=[r[0] for r in rows]).update(
+                status=ChatRoom.Status.CLOSED
+            )
+    return rows
 
 
 def open_room_for(user):
@@ -147,6 +210,7 @@ def open_room_for(user):
 
 
 def open_room_snapshot(user):
+    expire_idle_rooms(user=user)
     room = open_room_for(user)
     if room is None:
         return None
@@ -166,6 +230,7 @@ def _assign_best_agent(room):
 def get_or_create_open_room(user):
     # Serialize room creation per user (no partial unique index on MySQL).
     User.objects.select_for_update().filter(pk=user.pk).first()
+    expire_idle_rooms(user=user)
     room = (
         ChatRoom.objects.select_for_update()
         .select_related("agent")
@@ -221,12 +286,13 @@ def post_user_chat_message(user, body, ip=None):
         return {"ok": False, "code": "empty", "text": "متن پیام خالی است."}
     if is_support_banned(user):
         return {"ok": False, "code": "banned", "text": "امکان ارسال پیام برای شما مسدود شده است.", "close": True}
+    expired_rooms = expire_idle_rooms(user=user)
     room = get_or_create_open_room(user)
     if chat_rate_limited(user, ip):
         return {"ok": False, "code": "rate_limit", "text": "تعداد پیام‌ها زیاد است؛ کمی بعد دوباره تلاش کنید."}
     room = ChatRoom.objects.select_for_update().select_related("agent").get(pk=room.pk)
     if room.status != ChatRoom.Status.OPEN:
-        return {"ok": False, "code": "closed", "text": "این گفت‌وگو بسته شده است.", "close": True}
+        return {"ok": False, "code": "closed", "text": "این گفت‌وگو بسته شده است."}
     agent_changed = False
     if room.agent_id is None and _assign_best_agent(room):
         agent_changed = True
@@ -239,12 +305,13 @@ def post_user_chat_message(user, body, ip=None):
         "message": serialize_message(message),
         "agent": agent_payload(room.agent),
         "agent_changed": agent_changed,
+        "expired_rooms": expired_rooms,
     }
 
 
 @transaction.atomic
 def post_agent_message(agent, room, body, ip=None):
-    """Store a support reply; claims an unassigned room for this agent."""
+    """Store a support reply; unified shared pool lets the fastest online agent reply."""
     text = clean_plain_text(body, max_length=MAX_CHAT_LENGTH)
     if not text:
         return {"ok": False, "code": "empty", "text": "متن پیام خالی است."}
@@ -253,12 +320,14 @@ def post_agent_message(agent, room, body, ip=None):
         return {"ok": False, "code": "closed", "text": "این گفت‌وگو بسته شده است."}
     if is_support_banned(room.user):
         return {"ok": False, "code": "banned", "text": "کاربر مسدود شده است."}
-    if room.agent_id is not None and room.agent_id != agent.pk and not agent.is_superuser:
-        return {"ok": False, "code": "forbidden", "text": "این گفت‌وگو به اپراتور دیگری تخصیص یافته است."}
+    if not can_operate_chat(agent):
+        return {"ok": False, "code": "forbidden", "text": "دسترسی پاسخ‌گویی ندارید."}
     if chat_rate_limited(agent):
         return {"ok": False, "code": "rate_limit", "text": "تعداد پیام‌ها زیاد است؛ کمی بعد دوباره تلاش کنید."}
-    claimed = room.agent_id is None
-    if claimed:
+    previous_agent_id = room.agent_id
+    claimed = previous_agent_id is None
+    agent_changed = previous_agent_id != agent.pk
+    if agent_changed:
         room.agent = agent
     newest_user_msg_id = (
         room.messages.filter(is_agent=False).order_by("-pk").values_list("pk", flat=True).first()
@@ -277,11 +346,14 @@ def post_agent_message(agent, room, body, ip=None):
         "message": serialize_message(message),
         "agent": agent_payload(room.agent),
         "claimed": claimed,
+        "agent_changed": agent_changed,
     }
 
 
 @transaction.atomic
 def claim_room(agent, room_id):
+    if not can_operate_chat(agent):
+        return None
     room = (
         ChatRoom.objects.select_for_update()
         .select_related("user", "agent")
@@ -290,23 +362,25 @@ def claim_room(agent, room_id):
     )
     if room is None:
         return None
-    if room.agent_id is not None and room.agent_id != agent.pk:
-        return None
-    room.agent = agent
-    room.save(update_fields=["agent"])
+    if room.agent_id != agent.pk:
+        room.agent = agent
+        room.save(update_fields=["agent"])
     return room
 
 
 @transaction.atomic
 def close_room(actor, room_id):
+    if not can_operate_chat(actor):
+        return None
     room = ChatRoom.objects.select_for_update().filter(pk=room_id).first()
     if room is None:
         return None
-    if not actor.is_superuser and room.agent_id != actor.pk:
-        return None
-    if room.status != ChatRoom.Status.CLOSED:
-        room.status = ChatRoom.Status.CLOSED
-        room.save(update_fields=["status"])
+    if room.status != ChatRoom.Status.OPEN:
+        if not actor.is_superuser and room.agent_id != actor.pk:
+            return None
+        return room
+    room.status = ChatRoom.Status.CLOSED
+    room.save(update_fields=["status"])
     return room
 
 

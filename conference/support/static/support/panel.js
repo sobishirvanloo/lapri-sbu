@@ -19,6 +19,7 @@
     var ticketsBadgeEl = document.getElementById("agent-tickets-badge");
     var queueBadgeEl = document.getElementById("agent-queue-badge");
     var mineBadgeEl = document.getElementById("agent-mine-badge");
+    var sharedBadgeEl = document.getElementById("agent-shared-badge");
     var soundToggleBtn = document.getElementById("agent-sound-toggle");
     var desktopNotifyBtn = document.getElementById("agent-desktop-notify");
     var toastStackEl = document.getElementById("agent-toast-stack");
@@ -35,6 +36,7 @@
     var noticeEl = document.getElementById("agent-panel-notice");
     var queueEl = document.getElementById("agent-queue");
     var mineEl = document.getElementById("agent-mine");
+    var sharedEl = document.getElementById("agent-shared");
     var recentEl = document.getElementById("agent-recent");
     var chatEl = document.getElementById("agent-chat");
     var emptyEl = document.getElementById("agent-empty");
@@ -324,7 +326,8 @@
         var preview = document.createElement("span");
         preview.className = "support-room-preview";
         var t = shortTime(room.last_message_at || room.updated_at);
-        preview.textContent = "@" + room.user.username +
+        var ownerTag = (room.agent && room.agent.id !== myId && room.status === "open") ? ("پاسخگو: " + room.agent.name + " · ") : "";
+        preview.textContent = ownerTag + "@" + room.user.username +
             (t ? " · " + t : "") +
             (room.last_message ? " · " + room.last_message : "");
 
@@ -485,10 +488,12 @@
             .then(function (data) {
                 var mine = data.mine || [];
                 var queue = data.queue || [];
+                var shared = data.shared || [];
                 var recent = data.recent || [];
                 var unreadChat = Number(data.unread_chat_count || 0);
                 var queueUnread = queue.reduce(function (sum, r) { return sum + Number(r.unread_count || 0); }, 0);
                 var mineUnread = mine.reduce(function (sum, r) { return sum + Number(r.unread_count || 0); }, 0);
+                var sharedUnread = shared.reduce(function (sum, r) { return sum + Number(r.unread_count || 0); }, 0);
 
                 latestChatUnread = unreadChat;
                 chatUnreadEl.textContent = faNum(unreadChat);
@@ -497,11 +502,13 @@
                 if (chipChatUnread) chipChatUnread.classList.toggle("has-unread", unreadChat > 0);
                 setSectionBadge(queueBadgeEl, queue.length, queueUnread > 0);
                 setSectionBadge(mineBadgeEl, mineUnread, mineUnread > 0);
+                setSectionBadge(sharedBadgeEl, sharedUnread, sharedUnread > 0);
                 updateDocumentTitle();
 
-                notifyRoomUpdates(mine.concat(queue));
+                notifyRoomUpdates(mine.concat(queue, shared));
                 renderList(queueEl, queue, "صف انتظار خالی است.");
                 renderList(mineEl, mine, "گفت‌وگوی فعالی ندارید.");
+                if (sharedEl) renderList(sharedEl, shared, "گفت‌وگوی فعال دیگری نیست.");
                 renderList(recentEl, recent, "موردی نیست.");
             })
             .catch(function () { showNotice("دریافت فهرست گفت‌وگوها ناموفق بود."); });
@@ -549,9 +556,10 @@
         var isMine = room.agent && room.agent.id === myId;
         var isOpen = room.status === "open";
         var unassigned = !room.agent;
-        claimBtn.hidden = !(isOpen && unassigned);
-        closeBtn.hidden = !(isOpen && isMine);
-        banBtn.hidden = !(isMine || unassigned);
+        claimBtn.hidden = !(isOpen && !isMine);
+        claimBtn.textContent = unassigned ? "پذیرش گفت‌وگو" : "برعهده گرفتن";
+        closeBtn.hidden = !isOpen;
+        banBtn.hidden = !(isOpen || isMine || unassigned);
         replyInput.disabled = !canReply;
         replyForm.querySelector("button").disabled = !canReply;
         if (userBanned) showError("این کاربر مسدود شده است.");
@@ -695,7 +703,7 @@
             try { data = JSON.parse(evt.data); } catch (e) { return; }
             if (data.type === "inbox.event") {
                 var ev = data.event || {};
-                var roomId = (ev.kind === "message" || ev.kind === "room_closed" || ev.kind === "user_banned") ? ev.room_id : null;
+                var roomId = (ev.kind === "message" || ev.kind === "room_closed" || ev.kind === "room_claimed" || ev.kind === "user_banned") ? ev.room_id : null;
                 scheduleWsRefresh(roomId);
             }
         };

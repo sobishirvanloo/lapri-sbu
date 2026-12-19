@@ -99,6 +99,7 @@ def register(request):
                     elif User.objects.filter(phone=user.phone).exists():
                         form.add_error('phone', form.fields['phone'].error_messages['unique'])
                     else:
+                        user.participant_role = user.role
                         user.save(force_insert=True)
             except ValidationError as exc:
                 form.add_error(None, exc)

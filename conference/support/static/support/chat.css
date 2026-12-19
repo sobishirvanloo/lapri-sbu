@@ -208,8 +208,12 @@
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
+    overflow: hidden;
 }
 .support-chat-avatar svg { width: 22px; height: 22px; }
+.support-chat-header-photo { width: 100%; height: 100%; object-fit: cover; display: block; }
+.support-chat-header-photo[hidden],
+.support-chat-avatar svg[hidden] { display: none; }
 .support-chat-title strong { display: block; font-size: 13px; font-weight: 800; }
 .support-chat-agent { display: block; font-size: 11px; color: #bae6fd; font-weight: 700; margin-top: 2px; }
 .support-chat-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
@@ -252,6 +256,31 @@
 }
 .support-chat-messages::-webkit-scrollbar { width: 5px; }
 .support-chat-messages::-webkit-scrollbar-thumb { background: #94a3b8; border-radius: 999px; }
+
+.support-chat-row {
+    display: flex;
+    align-items: flex-end;
+    gap: 6px;
+    max-width: 92%;
+}
+.support-chat-row.in { align-self: flex-start; }
+.support-chat-msg-avatar {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    overflow: hidden;
+    flex-shrink: 0;
+    background: var(--chat-header-bg);
+    color: var(--chat-header-text);
+    border: 1px solid var(--chat-border);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    font-weight: 800;
+}
+.support-chat-msg-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.support-chat-row .support-chat-bubble { max-width: 100%; }
 
 .support-chat-bubble {
     max-width: 85%;

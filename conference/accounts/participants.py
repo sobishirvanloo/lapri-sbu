@@ -40,7 +40,8 @@ class SupportAgentCreationForm(UserCreationForm):
 
 def participants():
     return User.objects.filter(
-        role__in=(*User.PROFESSOR_ROLES, User.Roles.STUDENT), is_staff=False, is_superuser=False
+        Q(role__in=(*User.PROFESSOR_ROLES, User.Roles.STUDENT), is_staff=False, is_superuser=False)
+        | ~Q(participant_role='')
     )
 
 
@@ -53,9 +54,9 @@ def participant_stats(request):
 
     base = participants().aggregate(
         total=Count('pk'), active=Count('pk', filter=Q(is_active=True)),
-        students=Count('pk', filter=Q(role=User.Roles.STUDENT)),
-        faculty=Count('pk', filter=Q(role__in=User.PROFESSOR_ROLES)),
-        reviewers=Count('pk', filter=Q(role=User.Roles.REVIEWER)),
+        students=Count('pk', filter=Q(role=User.Roles.STUDENT) | Q(participant_role=User.Roles.STUDENT)),
+        faculty=Count('pk', filter=Q(role__in=User.PROFESSOR_ROLES) | Q(participant_role__in=User.PROFESSOR_ROLES)),
+        reviewers=Count('pk', filter=Q(role=User.Roles.REVIEWER) | Q(participant_role=User.Roles.REVIEWER)),
     )
     golden_count = YaldaEntry.objects.filter(section__key='golden').count()
     yalda_count = YaldaEntry.objects.filter(section__key='yalda').count()
@@ -124,7 +125,7 @@ def directory(request, faculty=False):
         raise PermissionDenied
     people = participants()
     if faculty:
-        people = people.filter(role__in=User.PROFESSOR_ROLES)
+        people = people.filter(Q(role__in=User.PROFESSOR_ROLES) | Q(participant_role__in=User.PROFESSOR_ROLES))
     query = request.GET.get('q', '').strip()[:150]
     for term in query.split():
         people = people.filter(
@@ -279,16 +280,22 @@ def professor(request, pk=None):
     if pk is None:
         if not request.user.has_perm('accounts.add_user'):
             raise PermissionDenied
-        person = User(role=User.Roles.PROFESSOR)
+        person = User(role=User.Roles.PROFESSOR, participant_role=User.Roles.PROFESSOR)
         form = ProfessorCreationForm(data, instance=person)
         title = 'افزودن استاد'
     else:
-        people = participants().filter(role__in=User.PROFESSOR_ROLES)
+        people = participants().filter(Q(role__in=User.PROFESSOR_ROLES) | Q(participant_role__in=User.PROFESSOR_ROLES))
         if data is not None:
             # Re-read under the same lock used to grant review privileges.
             people = people.select_for_update()
         person = get_object_or_404(people, pk=pk)
-        if person.is_reviewer or not request.user.has_perm('accounts.change_user'):
+        if (
+            person.is_reviewer
+            or person.is_staff
+            or person.is_superuser
+            or person.role != User.Roles.PROFESSOR
+            or not request.user.has_perm('accounts.change_user')
+        ):
             if data is not None:
                 raise PermissionDenied
             return admin_page(request, 'participants/profile.html', person=person, title='مشخصات استاد')

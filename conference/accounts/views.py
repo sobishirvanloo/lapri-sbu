@@ -141,12 +141,17 @@ class CreatorLoginView(AreaLoginView):
     authentication_form = CreatorLoginForm
     redirect_authenticated_user = False
 
+    def get_success_url(self):
+        if self.request.user.is_authenticated and self.request.user.role == User.Roles.PHOTO_MODERATOR:
+            return reverse("creator_admin:photo_review")
+        return super().get_success_url()
+
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context.update(
             {
                 "area": "creator",
-                "page_title": "ورود مدیران محتوا",
+                "page_title": "ورود مدیران محتوا و ناظران تصاویر",
                 "login_action": reverse("creator:login"),
                 "reset_url": reverse("creator:password_reset"),
             }
@@ -233,7 +238,7 @@ class StudentPasswordChangeView(BasePasswordChangeView):
 
 class CreatorPasswordChangeView(BasePasswordChangeView):
     area = "creator"
-    allowed_roles = (User.Roles.CREATOR_ADMIN,)
+    allowed_roles = (User.Roles.CREATOR_ADMIN, User.Roles.PHOTO_MODERATOR)
     allow_superuser = True
     login_url = "/creator/login/"
     success_url = reverse_lazy("creator:password_change_done")
@@ -469,6 +474,7 @@ def _profile_links(user):
         User.Roles.REVIEWER: ("reviewer:dashboard", "reviewer:password_change", AuditLog.Area.REVIEWER),
         User.Roles.REVIEWER_ADMIN: ("reviewer:dashboard", "reviewer:password_change", AuditLog.Area.REVIEWER),
         User.Roles.CREATOR_ADMIN: ("creator:dashboard", "creator:password_change", AuditLog.Area.CREATOR),
+        User.Roles.PHOTO_MODERATOR: ("creator_admin:photo_review", "creator:password_change", AuditLog.Area.CREATOR),
         User.Roles.SUPPORT_AGENT: ("support:panel", "support:password_change", AuditLog.Area.SUPPORT),
     }
     dash_name, pw_name, area = mapping.get(user.role, ("content:home", "", AuditLog.Area.SYSTEM))
