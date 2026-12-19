@@ -34,7 +34,8 @@ for (const schedule of document.querySelectorAll('.schedule')) {
     controls.addEventListener('click', event => {
         if (event.target.matches('button')) {
             const step = cards[0].offsetWidth + parseFloat(getComputedStyle(schedule).gap);
-            schedule.scrollBy({left: event.target === controls.firstElementChild ? step : -step});
+            // Chromium can snap smooth RTL scrolling back to the same card.
+            schedule.scrollBy({left: event.target === controls.firstElementChild ? step : -step, behavior: 'instant'});
         }
     });
     schedule.addEventListener('scroll', update);
