@@ -42,7 +42,11 @@ class RoleAdminSite(AdminSite):
         return user.groups.filter(name=self.required_group).exists()
 
     def get_urls(self):
+        from accounts.role_assignment import assign_existing
+
         return [
+            path("assign-existing/", self.admin_view(
+                lambda request: assign_existing(request, self)), name="assign_existing"),
             path("server-status/", self.admin_view(self.server_status_view), name="server_status"),
         ] + super().get_urls()
 

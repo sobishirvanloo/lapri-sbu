@@ -17,6 +17,7 @@ from django.views.decorators.http import require_http_methods
 from accounts.emails import send_password_setup_email
 from accounts.forms import AccountAdminPasswordForm
 from accounts.models import AvatarReview, User
+from accounts.role_assignment import ROLE_GROUPS, ADMIN_GROUPS
 from accounts.photo_moderation import approve_avatar, reject_avatar
 from admin_sites import creator_admin_site, reviewer_admin_site, student_admin_site
 from audit.admin_mixins import AuditAdminMixin, CsvExportMixin
@@ -29,12 +30,6 @@ ADMIN_ROLES = (
     User.Roles.CREATOR_ADMIN,
     User.Roles.SUPERADMIN,
 )
-ROLE_GROUPS = {
-    User.Roles.REVIEWER_ADMIN: "reviewer_admins",
-    User.Roles.STUDENT_ADMIN: "student_admins",
-    User.Roles.CREATOR_ADMIN: "creator_admins",
-}
-ADMIN_GROUPS = tuple(ROLE_GROUPS.values())
 
 
 class BaseSiteUserAdmin(AuditAdminMixin, CsvExportMixin, UserAdmin):

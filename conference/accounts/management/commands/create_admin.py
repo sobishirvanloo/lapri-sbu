@@ -8,14 +8,10 @@ from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.core.management import call_command
 from django.core.management.base import BaseCommand, CommandError
+from accounts.role_assignment import ROLE_GROUPS
 
 User = get_user_model()
 
-ROLE_GROUPS = {
-    User.Roles.REVIEWER_ADMIN: "reviewer_admins",
-    User.Roles.STUDENT_ADMIN: "student_admins",
-    User.Roles.CREATOR_ADMIN: "creator_admins",
-}
 ROLE_AREAS = {
     User.Roles.REVIEWER_ADMIN: "reviewer",
     User.Roles.STUDENT_ADMIN: "student",
@@ -115,12 +111,12 @@ class Command(BaseCommand):
         user.last_name = (options["last_name"] or user.last_name or "").strip()
         user.is_active = not options["inactive"]
 
-        # Every administrator can reach the corresponding admin site.
+        # Support operators are not Django admin staff.
         if role == User.Roles.SUPERADMIN:
             user.is_staff = True
             user.is_superuser = True
         else:
-            user.is_staff = True
+            user.is_staff = role != User.Roles.SUPPORT_AGENT
             user.is_superuser = False
 
         password = options["password"]

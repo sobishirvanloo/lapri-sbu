@@ -1,5 +1,6 @@
 """Idempotent creation of the administration groups."""
 from django.contrib.auth.models import Group, Permission
+from accounts.models import User
 from django.core.management.base import BaseCommand
 
 REVIEWER_ADMIN_PERMISSIONS = [
@@ -51,6 +52,17 @@ class Command(BaseCommand):
         self._sync("reviewer_admins", REVIEWER_ADMIN_PERMISSIONS)
         self._sync("student_admins", STUDENT_ADMIN_PERMISSIONS)
         self._sync("creator_admins", CREATOR_ADMIN_PERMISSIONS)
+        support_group, _ = Group.objects.get_or_create(name='support_agents')
+        support_group.permissions.clear()  # Role-gated chat, no admin-model permissions.
+        memberships = User.groups.through
+        batch = []
+        for pk in User.objects.filter(role=User.Roles.SUPPORT_AGENT).values_list('pk', flat=True).iterator():
+            batch.append(memberships(user_id=pk, group_id=support_group.pk))
+            if len(batch) == 500:
+                memberships.objects.bulk_create(batch, ignore_conflicts=True)
+                batch = []
+        if batch:
+            memberships.objects.bulk_create(batch, ignore_conflicts=True)
         self.stdout.write(self.style.SUCCESS("Groups are up to date."))
 
     def _sync(self, group_name, spec):

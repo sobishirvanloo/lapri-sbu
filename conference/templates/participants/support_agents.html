@@ -20,6 +20,27 @@
     </div>
 
     <div class="adm-groups">
+        {% if user.is_superuser %}
+        <section class="adm-group">
+            <div class="adm-group-head"><div><h2>افزودن عضو موجود به پاسخگویان چت</h2><p>حساب، رمز و سابقه حفظ می‌شود، اما نقش قبلی جایگزین خواهد شد. حساب غیرفعال، غیرفعال می‌ماند.</p></div></div>
+            <div class="adm-group-body" style="padding: 16px 18px;">
+                <form method="get" class="adm-form-stack"><label for="existing-agent-query">جستجو بر پایه نام، نام کاربری، ایمیل یا تلفن</label><input id="existing-agent-query" type="search" name="q" value="{{ query }}" maxlength="150" autocomplete="off" required><button class="adm-btn" type="submit">جستجوی عضو</button></form>
+                {% if query %}
+                <p>نتایج: {{ candidates.paginator.count|fa_digits }}</p>
+                <div class="adm-table-wrap"><table><thead><tr><th>عضو</th><th>نقش فعلی</th><th>انتساب</th></tr></thead><tbody>
+                    {% for person in candidates %}<tr><td>{{ person.display_name }} — <bdi dir="ltr">{{ person.username }}</bdi></td><td>{{ person.get_role_display }}{% if not person.is_active %} (غیرفعال){% endif %}</td><td>
+                        {% if person.role != 'support_agent' %}<form method="post">{% csrf_token %}
+                            <input type="hidden" name="action" value="assign_existing"><input type="hidden" name="user_id" value="{{ person.pk }}"><input type="hidden" name="source_role" value="{{ person.role }}">
+                            <label><input type="checkbox" name="confirm" required> تغییر نقش این حساب را تأیید می‌کنم.</label><button type="submit" class="adm-btn adm-btn-primary">افزودن به پاسخگویان</button>
+                        </form>{% else %}از پیش عضو است{% endif %}
+                    </td></tr>{% empty %}<tr><td colspan="3">عضوی پیدا نشد.</td></tr>{% endfor %}
+                </tbody></table></div>
+                {% if candidates.has_previous %}<a href="?q={{ query|urlencode }}&page={{ candidates.previous_page_number }}">صفحه قبل</a>{% endif %}
+                {% if candidates.has_next %}<a href="?q={{ query|urlencode }}&page={{ candidates.next_page_number }}">صفحه بعد</a>{% endif %}
+                {% endif %}
+            </div>
+        </section>
+        {% endif %}
         <section class="adm-group">
             <div class="adm-group-head">
                 <div>

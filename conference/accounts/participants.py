@@ -221,6 +221,13 @@ def support_agents(request):
     """Participants admin creates limited chat-support agent accounts."""
     if not student_admin_site.has_permission(request) or not request.user.has_perm('accounts.add_user'):
         raise PermissionDenied
+    if request.method == 'POST' and request.POST.get('action') == 'assign_existing':
+        if not request.user.is_superuser:
+            raise PermissionDenied
+        from accounts.role_assignment import assign_member
+
+        result = assign_member(request, User.Roles.SUPPORT_AGENT)
+        return result or redirect('student_admin:support_agents')
     form = SupportAgentCreationForm(request.POST or None)
     if request.method == 'POST' and form.is_valid():
         agent = form.save(commit=False)
@@ -229,6 +236,11 @@ def support_agents(request):
         agent.is_superuser = False
         agent.is_active = True
         agent.save()
+        from accounts.role_assignment import ROLE_GROUPS
+        from django.contrib.auth.models import Group
+
+        group, _ = Group.objects.get_or_create(name=ROLE_GROUPS[User.Roles.SUPPORT_AGENT])
+        agent.groups.add(group)
         log_event(
             event=AuditLog.Event.ADMIN_ADD,
             area='support',
@@ -240,11 +252,19 @@ def support_agents(request):
         messages.success(request, f'ادمین پاسخگو {agent.display_name} ساخته شد.')
         return redirect('student_admin:support_agents')
     agents = User.objects.filter(role=User.Roles.SUPPORT_AGENT).order_by('username')
+    query = request.GET.get('q', '').strip()[:150] if request.user.is_superuser else ''
+    if request.user.is_superuser:
+        from accounts.role_assignment import search_members
+        candidates = Paginator(search_members(query), 25).get_page(request.GET.get('page'))
+    else:
+        candidates = None
     return admin_page(
         request,
         'participants/support_agents.html',
         form=form,
         agents=agents,
+        query=query,
+        candidates=candidates,
         title='ادمین‌های پاسخگوی چت',
     )
 

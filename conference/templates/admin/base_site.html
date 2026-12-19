@@ -62,6 +62,13 @@
         {% if user.is_superuser %}
             <div class="adm-superbar">
                 <span class="adm-nav-label">مدیر کل:</span>
+                {% if request.resolver_match.namespace == 'reviewer_admin' %}
+                    <a class="adm-pill is-super" href="{% url 'reviewer_admin:assign_existing' %}">جستجو و افزودن عضو موجود</a>
+                {% elif request.resolver_match.namespace == 'student_admin' %}
+                    <a class="adm-pill is-super" href="{% url 'student_admin:assign_existing' %}">جستجو و افزودن عضو موجود</a>
+                {% elif request.resolver_match.namespace == 'creator_admin' %}
+                    <a class="adm-pill is-super" href="{% url 'creator_admin:assign_existing' %}">جستجو و افزودن عضو موجود</a>
+                {% endif %}
                 <a class="adm-pill is-super{% if request.resolver_match.namespace == 'reviewer_admin' %} is-active{% endif %}" href="{% url 'reviewer_admin:index' %}">مدیریت داوری</a>
                 <a class="adm-pill is-super{% if request.resolver_match.namespace == 'student_admin' %} is-active{% endif %}" href="{% url 'student_admin:index' %}">مدیریت شرکت‌کنندگان</a>
                 <a class="adm-pill is-super{% if request.resolver_match.namespace == 'creator_admin' %} is-active{% endif %}" href="{% url 'creator_admin:index' %}">مدیریت محتوا</a>

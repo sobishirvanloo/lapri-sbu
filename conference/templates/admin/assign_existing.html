@@ -1,0 +1,39 @@
+{% extends 'admin/base_site.html' %}
+{% load fa %}
+{% block content %}
+<div class="adm-hub participants" dir="rtl">
+    <h2>جستجوی اعضای موجود و افزودن به گروه مدیریتی</h2>
+    <p>این ابزار فقط برای مدیر کل است. حساب و رمز فعلی حفظ می‌شود؛ نقش قبلی جایگزین می‌شود و ممکن است دسترسی پنل قبلی قطع شود. نقش ادمین پاسخگو فقط به پنل چت راه دارد. حساب غیرفعال همچنان غیرفعال می‌ماند.</p>
+    <form method="get" class="adm-form-stack">
+        <label for="member-query">نام، نام خانوادگی، نام کاربری، ایمیل یا شماره تلفن</label>
+        <input id="member-query" type="search" name="q" value="{{ query }}" maxlength="150" autocomplete="off" required>
+        <button type="submit" class="adm-btn adm-btn-primary">جستجو</button>
+    </form>
+    {% if query %}
+        <p>نتایج جستجو: {{ page.paginator.count|fa_digits }}</p>
+        <div class="adm-table-wrap">
+            <table><thead><tr><th>کاربر</th><th>نقش فعلی</th><th>وضعیت</th><th>نقش جدید و تأیید</th></tr></thead><tbody>
+                {% for person in page %}
+                <tr>
+                    <td><strong>{{ person.display_name }}</strong><br><bdi dir="ltr">{{ person.username }}</bdi><br><bdi dir="ltr">{{ person.email }}</bdi></td>
+                    <td>{{ person.get_role_display }}</td>
+                    <td>{{ person.is_active|yesno:'فعال,غیرفعال' }}</td>
+                    <td><form method="post">
+                        {% csrf_token %}<input type="hidden" name="user_id" value="{{ person.pk }}">
+                        <input type="hidden" name="source_role" value="{{ person.role }}">
+                        <label for="role-{{ person.pk }}">گروه مقصد</label>
+                        <select id="role-{{ person.pk }}" name="role">
+                        {% for value, label in role_choices %}<option value="{{ value }}"{% if value == default_role %} selected{% endif %}>{{ label }}</option>{% endfor %}
+                        </select>
+                        <label><input type="checkbox" name="confirm" required> تأیید می‌کنم که نقش قبلی این حساب جایگزین شود.</label>
+                        <button type="submit" class="adm-btn adm-btn-primary">انتساب به گروه</button>
+                    </form></td>
+                </tr>
+                {% empty %}<tr><td colspan="4">عضوی پیدا نشد.</td></tr>{% endfor %}
+            </tbody></table>
+        </div>
+        {% if page.has_previous %}<a href="?q={{ query|urlencode }}&page={{ page.previous_page_number }}">صفحه قبل</a>{% endif %}
+        {% if page.has_next %}<a href="?q={{ query|urlencode }}&page={{ page.next_page_number }}">صفحه بعد</a>{% endif %}
+    {% endif %}
+</div>
+{% endblock %}
