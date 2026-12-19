@@ -405,3 +405,56 @@ class ReviewerDeletionSafetyTests(TestCase):
         )
         self.reviewer.refresh_from_db()
         self.assertFalse(self.reviewer.is_active)
+
+
+class StudentParticipantDeletionRegressionTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        seed()
+        cls.superadmin = User.objects.create_superuser(
+            username="del-root",
+            password="Str0ng-Passw0rd!",
+            email="del-root@example.com",
+        )
+        cls.student_admin = make_staff_admin(
+            "del-stu-adm", User.Roles.STUDENT_ADMIN, "student_admins"
+        )
+        cls.student = make_student("del-student")
+
+    def test_superadmin_can_delete_student_with_opto_sessions_and_chat_history(self):
+        from django.urls import reverse
+        from content.yalda_models import OptoMazeAttempt, OptoMazeRunSession, OptoMazeScore
+        from support.models import ChatMessage, ChatRoom, Ticket
+
+        OptoMazeScore.objects.create(user=self.student, total_score=100, max_level=1)
+        attempt = OptoMazeAttempt.objects.create(
+            user=self.student, level=1, attempt_number=1, score=100, time_ms=1000, run_jti="att-del-1"
+        )
+        session = OptoMazeRunSession.objects.create(
+            user=self.student, level=1, run_jti="run-del-1", started_at=1.0
+        )
+        # Both __str__ methods must succeed without AttributeError
+        self.assertIn("del-student", str(attempt))
+        self.assertIn("del-student", str(session))
+
+        room = ChatRoom.objects.create(user=self.student, agent=self.superadmin)
+        ChatMessage.objects.create(
+            room=room, sender=self.student, sender_name="s", sender_username="del-student", body="hello"
+        )
+        Ticket.objects.create(user=self.student, subject="subj", message="body")
+
+        del_url = reverse("student_admin:accounts_user_delete", args=[self.student.pk])
+
+        # Non-superuser student_admin still cannot delete users with support history
+        self.client.force_login(self.student_admin)
+        self.assertEqual(self.client.post(del_url, {"post": "yes"}).status_code, 403)
+        self.assertTrue(User.objects.filter(pk=self.student.pk).exists())
+
+        # Superadmin gets a clean 200 confirmation page and 302 deletion
+        self.client.force_login(self.superadmin)
+        get_resp = self.client.get(del_url)
+        self.assertEqual(get_resp.status_code, 200)
+        post_resp = self.client.post(del_url, {"post": "yes"})
+        self.assertEqual(post_resp.status_code, 302)
+        self.assertFalse(User.objects.filter(pk=self.student.pk).exists())
+

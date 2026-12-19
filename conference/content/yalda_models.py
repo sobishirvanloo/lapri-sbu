@@ -266,6 +266,10 @@ class OptoMazeAttempt(models.Model):
             models.Index(fields=('level', 'is_official', '-score', 'time_ms')),
         )
 
+    def __str__(self):
+        kind = 'رسمی' if self.is_official else 'تمرینی'
+        return f"{self.user.username} - L{self.level} #{self.attempt_number} ({kind}): {self.score}"
+
 
 class OptoMazeRunSession(models.Model):
     user = models.ForeignKey(
@@ -293,5 +297,5 @@ class OptoMazeRunSession(models.Model):
         )
 
     def __str__(self):
-        kind = 'رسمی' if self.is_official else 'تمرینی'
-        return f"{self.user.username} - L{self.level} #{self.attempt_number} ({kind}): {self.score}"
+        state = 'پایان‌یافته' if self.consumed_at else 'در حال اجرا'
+        return f"{self.user.username} - L{self.level} ({state}) [{self.run_jti[:8]}]"

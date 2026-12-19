@@ -198,6 +198,14 @@ class BaseSiteUserAdmin(AuditAdminMixin, CsvExportMixin, UserAdmin):
             return False
         return super().has_delete_permission(request, obj)
 
+    def get_deleted_objects(self, objs, request):
+        deleted_objects, model_count, perms_needed, protected = super().get_deleted_objects(objs, request)
+        # Support chat/ticket admins deny standalone log deletion, which would otherwise
+        # block even a superadmin from deleting a user account that has chat history.
+        if request.user.is_superuser:
+            perms_needed = set()
+        return deleted_objects, model_count, perms_needed, protected
+
     def delete_model(self, request, obj):
         if self._has_final_reviews(obj):
             self.message_user(
