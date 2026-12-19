@@ -20,7 +20,8 @@
 (security_headers) {
 	header {
 		X-Content-Type-Options "nosniff"
-		X-Frame-Options "DENY"
+		# Default to DENY if upstream omitted XFO; preserve Django's PDF SAMEORIGIN.
+		?X-Frame-Options "DENY"
 		Referrer-Policy "strict-origin-when-cross-origin"
 		-Server
 	}

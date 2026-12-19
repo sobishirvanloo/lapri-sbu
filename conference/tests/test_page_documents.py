@@ -1,6 +1,7 @@
 """Published document pages render in a full-viewport viewer with a safe download."""
 import tempfile
 from io import BytesIO
+from pathlib import Path
 
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
@@ -109,6 +110,18 @@ class PageDocumentTests(TestCase):
             page.save()
             self.assertNotContains(self.client.get('/'), 'href="/p/committee/"')
             self.assertEqual(self.client.get(page.get_absolute_url()).status_code, 200)
+
+    def test_caddy_does_not_override_sameorigin_for_inline_documents(self):
+        """The reverse proxy must not turn a viewable PDF into a blocked iframe."""
+        caddyfile = (Path(__file__).resolve().parents[2] / 'Caddyfile').read_text()
+        self.assertIn('?X-Frame-Options "DENY"', caddyfile)
+        self.assertNotIn('\n\t\tX-Frame-Options "DENY"', caddyfile)
+        with tempfile.TemporaryDirectory() as media, override_settings(MEDIA_ROOT=media):
+            page = Page.objects.create(slug='proxy-check', title='فایل',
+                                       document=SimpleUploadedFile('check.pdf', PDF_DATA))
+            self.assertEqual(self.client.get(reverse('content:page_file', args=[page.slug]))['X-Frame-Options'],
+                             'SAMEORIGIN')
+            self.assertEqual(self.client.get(page.get_absolute_url())['X-Frame-Options'], 'DENY')
 
     def test_participant_manager_cannot_upload_page_document(self):
         self.client.force_login(self.student_manager)
