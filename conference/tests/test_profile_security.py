@@ -1,5 +1,6 @@
 """Security and functional verification tests for header auth bar, user profile, avatar upload, and live game scoring."""
 import json
+import re
 from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -311,10 +312,13 @@ class HeaderProfileAvatarSecurityTests(TestCase):
         # 4. Landing and game pages both include signed Top-3 avatar URLs
         landing = self.client.get("/quantum-yalda/")
         game_page = self.client.get("/quantum-yalda/opto-mouse-maze/")
-        self.assertContains(landing, leaders[0]["avatar_url"])
-        self.assertContains(landing, leaders[2]["avatar_url"])
-        self.assertContains(game_page, leaders[0]["avatar_url"])
-        self.assertContains(game_page, leaders[2]["avatar_url"])
+        # Each page signs at render time; timestamped URLs may change across
+        # a one-second boundary, so validate their signed identities instead.
+        for page in (landing, game_page):
+            tokens = re.findall(r'/quantum-yalda/leader-avatar/([^/"<>]+)/', page.content.decode())
+            signed_ids = {signing.loads(token, salt='quantum-yalda-leader-avatar') for token in tokens}
+            self.assertTrue({players[0].pk, players[2].pk}.issubset(signed_ids))
+            self.assertNotIn(players[3].pk, signed_ids)
 
         # 5. Valid Top-3 avatar serves WebP with strict headers; forged Rank-4 / tampered tokens return 404
         av_resp = self.client.get(leaders[0]["avatar_url"])
