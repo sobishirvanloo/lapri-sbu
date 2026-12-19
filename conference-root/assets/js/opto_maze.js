@@ -49,6 +49,7 @@
     var hudAttemptPill = document.getElementById("hud-attempt-pill");
     var hudTime = document.getElementById("hud-time");
     var hudHeat = document.getElementById("hud-heat");
+    var hudHeatMeter = document.getElementById("hud-heat-meter");
     var hudHeatPill = document.getElementById("hud-heat-pill");
     var hudDetectors = document.getElementById("hud-detectors");
     var hudPulses = document.getElementById("hud-pulses");
@@ -1020,10 +1021,10 @@
 
     function getDefaultRadius(aspect) {
         var tanHalf = Math.tan((42 * Math.PI / 180) / 2);
-        var a = Math.max(0.65, aspect || 1.6);
+        var a = Math.max(0.55, aspect || 1.6);
         var rHoriz = 8.9 / (tanHalf * a);
         var rVert = (5.4 * Math.cos(0.62) + 0.9) / tanHalf;
-        return Math.max(12.2, Math.min(28, Math.max(rHoriz, rVert)));
+        return Math.max(12.2, Math.min(a < 1 ? 40 : 28, Math.max(rHoriz, rVert)));
     }
 
     // -----------------------------------------------------------------------
@@ -1049,8 +1050,9 @@
     renderer.toneMappingExposure = 1.08;
 
     var scene = new THREE.Scene();
-    scene.background = new THREE.Color(0xffffff);
-    scene.fog = new THREE.Fog(0xffffff, 24, 48);
+    // Dark studio backdrop separates the luminous optical board from the controls.
+    scene.background = new THREE.Color(0x071827);
+    scene.fog = new THREE.Fog(0x071827, 24, 48);
 
     var camera = new THREE.PerspectiveCamera(42, 16 / 10, 0.1, 80);
 
@@ -2657,6 +2659,7 @@
         }
         if (hudTime) hudTime.textContent = elapsedS.toFixed(1) + "s";
         if (hudHeat) hudHeat.textContent = Math.round(Math.min(100, state.heat)) + "%";
+        if (hudHeatMeter) hudHeatMeter.style.width = Math.max(0, Math.min(100, state.heat)) + "%";
         if (hudHeatPill) {
             hudHeatPill.classList.toggle("is-overheat", state.overheatLock > 0);
             hudHeatPill.classList.toggle("is-warm", state.overheatLock <= 0 && state.heat >= 68);
@@ -2740,7 +2743,7 @@
         }, kind === "alert" ? 720 : (kind === "win" ? 1500 : 280));
     }
 
-    (function scheduleBlink() {
+    if (liveCam) (function scheduleBlink() {
         setTimeout(function () {
             if (liveCam) {
                 liveCam.classList.add("is-blinking");
@@ -2895,6 +2898,14 @@
         btn.addEventListener("mouseup", up);
         btn.addEventListener("mouseleave", up);
         btn.addEventListener("touchend", up);
+        btn.addEventListener("touchcancel", up);
+    });
+    function releaseDirections() {
+        Object.keys(state.keys).forEach(function (dir) { state.keys[dir] = false; });
+    }
+    window.addEventListener("blur", releaseDirections);
+    document.addEventListener("visibilitychange", function () {
+        if (document.hidden) releaseDirections();
     });
 
     var raycaster = new THREE.Raycaster();
@@ -2916,7 +2927,7 @@
 
     function setZoom(nextRadius) {
         state.cam.manualZoom = true;
-        state.cam.radius = Math.max(8.0, Math.min(28, nextRadius));
+        state.cam.radius = Math.max(8.0, Math.min(40, nextRadius));
         updateCamera();
     }
 
@@ -3223,14 +3234,16 @@
             while (diff < -Math.PI) diff += Math.PI * 2;
             state.mouse.angle += diff * Math.min(1, dt * 14);
             state.mouse.bank += (Math.max(-0.25, Math.min(0.25, diff * 0.5)) - state.mouse.bank) * Math.min(1, dt * 10);
-            if (mouseCard && !mouseCard.classList.contains("is-moving")) {
+            if ((mouseCard && !mouseCard.classList.contains("is-moving")) ||
+                (!mouseCard && mouseStateEl && mouseStateEl.textContent !== "در حال حرکت")) {
                 setMouseTelemetry("در حال حرکت", true, null);
             }
         } else {
             state.mouse.vx *= Math.max(0, 1 - dt * 14);
             state.mouse.vy *= Math.max(0, 1 - dt * 14);
             state.mouse.bank *= Math.max(0, 1 - dt * 10);
-            if (mouseCard && mouseCard.classList.contains("is-moving")) {
+            if ((mouseCard && mouseCard.classList.contains("is-moving")) ||
+                (!mouseCard && mouseStateEl && mouseStateEl.textContent === "در حال حرکت")) {
                 setMouseTelemetry(state.overheatLock > 0 ? "توقف موش: داغی منبع لیزر" : "آماده به حرکت", false, null);
             }
         }
@@ -3299,6 +3312,7 @@
     }
 
     function updateOperatorMotion(dt) {
+        if (!liveImgWrap && !pupilEls.length) return;
         opMotion.time += dt;
         var mouseTargetX = ((state.mouse.x / COLS) - 0.5) * 2;
         var mouseTargetY = ((state.mouse.y / ROWS) - 0.5) * 2;

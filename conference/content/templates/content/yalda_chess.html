@@ -3,10 +3,10 @@
 {% block extra_head %}
 <link rel="stylesheet" href="/assets/css/yalda-utilities.css">
 <link rel="stylesheet" href="/assets/css/yalda.css?v=7">
-<link rel="stylesheet" href="/assets/css/opto_maze.css?v=16">
+<link rel="stylesheet" href="/assets/css/opto_maze.css?v=17">
 <script defer src="/assets/js/yalda.js?v=7"></script>
 <script defer src="/assets/js/vendor/three.min.js"></script>
-<script defer src="/assets/js/opto_maze.js?v=14"></script>
+<script defer src="/assets/js/opto_maze.js?v=15"></script>
 {% endblock %}
 {% block content %}
 <div id="yalda" dir="rtl">
@@ -17,18 +17,6 @@
 
       <!-- نوار بالای صفحه بازی -->
       <div class="opto-topbar">
-        {% if section.words.page_badge or section.title or section.words.page_intro %}
-        <div>
-          {% if section.words.page_badge %}
-          <div class="opto-topbar-badge">
-            <span>{{ section.words.page_badge }}</span>
-          </div>
-          {% endif %}
-          {% if section.title %}<h1>{{ section.title }}</h1>{% endif %}
-          {% if section.words.page_intro %}<p>{{ section.words.page_intro }}</p>{% endif %}
-        </div>
-        {% endif %}
-
         <div class="flex flex-wrap items-center gap-2">
           {% if request.user.is_authenticated and request.user.is_superuser %}
           <a href="{% url 'creator_admin:opto_maze_solutions' %}" class="opto-back-btn" style="background:#052e16;border-color:#34d399;color:#6ee7b7;">
@@ -63,78 +51,43 @@
         <div class="opto-login-blur">
         {% endif %}
 
-        <!-- نوار وضعیت بالا + قاب زنده اپراتور و موش -->
+        <!-- وضعیت ضروری بازی؛ آمار و تنظیمات تکمیلی به‌صورت اختیاری -->
         <div class="opto-hud">
-          <div class="opto-hud-left">
-            <div class="opto-hud-title-row">
-              <h2 class="opto-hud-title">هزارتوی اپتوژنتیک (Opto-Mouse Maze Pro 3D)</h2>
+          <div class="opto-hud-title-row">
+            <div>
+              <span class="opto-eyebrow">آزمایشگاه فوتونیک / میز اپتیک M6</span>
+              <h1 class="opto-hud-title">هزارتوی اپتوژنتیک</h1>
+            </div>
+            <button type="button" id="opto-pause-btn" class="opto-btn opto-pause-btn" title="توقف موقت و تار کردن صفحه بازی">⏸ توقف</button>
+          </div>
+          <div class="opto-stats" aria-label="وضعیت بازی">
+            <span class="opto-pill">مرحله <strong id="hud-level">1 / 10</strong></span>
+            <span class="opto-pill">سنسور <strong id="hud-detectors">0 / 1</strong></span>
+            <span class="opto-pill" id="hud-time-pill">زمان <strong id="hud-time">0.0s</strong></span>
+            <span class="opto-pill opto-heat-pill" id="hud-heat-pill">دما <strong id="hud-heat">0%</strong><span class="opto-heat-track" aria-hidden="true"><span id="hud-heat-meter"></span></span></span>
+            <span class="opto-pill opto-ir-pill" id="hud-ir-pill" hidden>💳 کارت IR 1064nm فعال (موس روی میز)</span>
+            <span class="opto-pill opto-gate-pill" id="hud-gate-pill" hidden>دروازه زرد: <strong id="hud-gate">0.0s</strong></span>
+          </div>
+          <details class="opto-more">
+            <summary>جزئیات و تنظیمات</summary>
+            <div class="opto-hud-secondary">
+              <div class="opto-stats">
+                <span class="opto-pill" id="hud-attempt-pill">تلاش <strong id="hud-attempt">۱ از ۲</strong></span>
+                <span class="opto-pill">پالس <strong id="hud-pulses">0</strong></span>
+                <span class="opto-pill" id="hud-errors-pill">خطاها <strong id="hud-errors">0</strong></span>
+                <span class="opto-pill">المان‌ها <strong id="hud-elements">0 / 0</strong></span>
+                <span class="opto-pill">امتیاز <strong id="hud-score">0</strong></span>
+              </div>
               <div class="opto-hud-actions">
-                <button type="button" id="opto-fullscreen-btn" class="opto-btn opto-fs-cta" data-fullframe-toggle title="فول‌فریم کردن بازی (ESC برای خروج)">⛶ فول‌فریم کامل</button>
-                <button type="button" id="opto-pause-btn" class="opto-btn opto-pause-btn" title="توقف موقت و تار کردن صفحه بازی">⏸ توقف</button>
-                <button type="button" id="opto-zoom-in" class="opto-btn" title="بزرگ‌نمایی">+</button>
-                <button type="button" id="opto-zoom-out" class="opto-btn" title="کوچک‌نمایی">−</button>
-                <button type="button" id="opto-cam-reset" class="opto-btn">🎥 بازنشانی دوربین</button>
+                <button type="button" id="opto-cam-reset" class="opto-btn">بازنشانی دوربین</button>
                 <button type="button" id="opto-sound-btn" class="opto-btn">🔊 صدا: روشن</button>
-                <button type="button" id="opto-exit-btn" class="opto-btn opto-exit-btn" title="خروج از بازی و بازگشت">🚪 خروج از بازی</button>
+                <button type="button" id="opto-exit-btn" class="opto-btn opto-exit-btn">خروج از بازی</button>
               </div>
             </div>
-            <div class="opto-stats">
-              <span class="opto-pill">مرحله: <strong id="hud-level">1 / 10</strong></span>
-              <span class="opto-pill" id="hud-attempt-pill">تلاش: <strong id="hud-attempt">۱ از ۲</strong></span>
-              <span class="opto-pill" id="hud-time-pill">زمان: <strong id="hud-time">0.0s</strong></span>
-              <span class="opto-pill" id="hud-heat-pill">دمای منبع لیزر: <strong id="hud-heat">0%</strong></span>
-              <span class="opto-pill">سنسور: <strong id="hud-detectors">0 / 1</strong></span>
-              <span class="opto-pill">پالس نوری: <strong id="hud-pulses">0</strong></span>
-              <span class="opto-pill" id="hud-errors-pill">خطاها: <strong id="hud-errors">0</strong></span>
-              <span class="opto-pill">المان‌ها: <strong id="hud-elements">0 / 0</strong></span>
-              <span class="opto-pill">امتیاز کل: <strong id="hud-score">0</strong></span>
-              <span class="opto-pill opto-ir-pill" id="hud-ir-pill" hidden>💳 کارت IR 1064nm فعال (موس روی میز)</span>
-              <span class="opto-pill opto-gate-pill" id="hud-gate-pill" hidden>دروازه زرد: <strong id="hud-gate">0.0s</strong></span>
-            </div>
-          </div>
-
-          <!-- قاب دوربین زنده اختصاصی اپراتور + کارت انیمیشنی موش آزمایشگاهی -->
-          <div class="opto-cam-stack">
-            <div id="opto-mouse-card" class="opto-mouse-card" aria-label="وضعیت انیمیشنی موش آزمایشگاهی">
-              <img src="/assets/img/game_mous.png" alt="موش آزمایشگاهی اپتوژنتیک" class="opto-mouse-mascot">
-              <span id="opto-mouse-state" class="opto-mouse-state">آماده به حرکت</span>
-            </div>
-
-            <div id="opto-live-cam" class="opto-live-cam" aria-label="دوربین زنده اپراتور آزمایشگاه">
-              <div id="opto-live-img-wrap" class="opto-live-img-wrap">
-                <img src="/assets/img/game_operator.png" alt="اپراتور آزمایشگاه اپتوژنتیک" class="opto-live-img">
-                <div class="opto-eye-lid left" aria-hidden="true"></div>
-                <div class="opto-eye-lid right" aria-hidden="true"></div>
-                <div class="opto-lens-glint left" aria-hidden="true"><span class="opto-eye-pupil"></span></div>
-                <div class="opto-lens-glint right" aria-hidden="true"><span class="opto-eye-pupil"></span></div>
-                <div class="opto-crt-glow" aria-hidden="true"></div>
-                <div class="opto-hand-spark left" aria-hidden="true"></div>
-                <div class="opto-hand-spark right" aria-hidden="true"></div>
-              </div>
-              <div class="opto-live-scanline" aria-hidden="true"></div>
-              <div class="opto-live-tint" aria-hidden="true"></div>
-              <span class="opto-live-badge"><span class="opto-live-dot"></span> LIVE</span>
-              <div id="opto-live-caption" class="opto-live-caption">اپراتور آزمایشگاه • در حال رصد</div>
-            </div>
-          </div>
+          </details>
         </div>
 
-        <!-- چیدمان ستونی المان‌های اپتیکی در کنار میز اپتیکی سه‌بعدی -->
         <div class="opto-bench-row">
-          <aside class="opto-tools-dock" aria-label="ستون المان‌های اپتیکی">
-            <div class="opto-tools-dock-head">
-              <div class="opto-tools-dock-title">
-                <span class="opto-dock-icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 22 8.5 22 15.5 12 22 2 15.5 2 8.5 12 2"/><line x1="12" y1="22" x2="12" y2="15.5"/><polyline points="22 8.5 12 15.5 2 8.5"/></svg>
-                </span>
-                <span>تجهیزات میز اپتیک M6</span>
-              </div>
-              <span id="opto-economy-badge" class="opto-economy-badge">درگ روی حفره‌های M6 · گام ۱۵°</span>
-            </div>
-            <div id="opto-tools" class="opto-tools-col"></div>
-            <div id="opto-tool-actions" class="opto-tool-actions"></div>
-          </aside>
-
           <!-- بوم سه‌بعدی WebGL میز اپتیکی -->
           <div class="opto-canvas-wrap">
             <canvas id="opto-maze-canvas"></canvas>
@@ -142,6 +95,10 @@
               <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
               <span>فول‌فریم</span>
             </button>
+            <div class="opto-zoom-controls" aria-label="بزرگ‌نمایی میز">
+              <button type="button" id="opto-zoom-in" class="opto-btn" aria-label="بزرگ‌نمایی دوربین">+</button>
+              <button type="button" id="opto-zoom-out" class="opto-btn" aria-label="کوچک‌نمایی دوربین">−</button>
+            </div>
             <span class="opto-cam-hint">درگ المان روی حفره M6 · چرخش ۱۵°: کلیک / راست‌کلیک / اسکرول / Q·E·R · حرکت: WASD / جهت‌نما</span>
 
             <div id="opto-replay-bar" class="opto-replay-bar" hidden>
@@ -161,9 +118,10 @@
                 <div id="opto-brief-warning" class="opto-brief-warning" hidden>
                   ⚠ روی دتکتورها فقط عدد هدف نمایش داده می‌شود. برخورد پرتو با توان بیش از حد یا طول موج اشتباه بیش از ۰.۵ ثانیه باعث سوختن دتکتور و ریست فوری مرحله می‌شود.
                 </div>
-                <p class="opto-brief-rules">
-                  می‌توانید هر مرحله را به‌تعداد نامحدود برای تمرین بازی کنید، اما فقط <strong>۲ تلاش موفق اول</strong> شما در جدول امتیازات ثبت و قفل می‌شود. برای مراحل ۵ تا ۱۰ اعداد آزمایش در هر تلاش اختصاصی است. بازی بدون توقف (Real-Time) بوده و محدودیت زمانی باخت ندارد.
-                </p>
+                <details class="opto-brief-rules"><summary>قوانین تلاش و امتیاز</summary>
+                  <p>می‌توانید هر مرحله را به‌تعداد نامحدود برای تمرین بازی کنید، اما فقط <strong>۲ تلاش موفق اول</strong> شما در جدول امتیازات ثبت و قفل می‌شود. برای مراحل ۵ تا ۱۰ اعداد آزمایش در هر تلاش اختصاصی است. بازی بدون توقف (Real-Time) بوده و محدودیت زمانی باخت ندارد.</p>
+                  <p>🔥 داغی ۱۰۰٪ منبع لیزر: توقف موش ۱.۵s و -۱۰۰ امتیاز</p>
+                </details>
                 <div class="flex flex-col gap-2">
                   <button type="button" id="opto-brief-start-btn" class="opto-btn primary">شروع آزمایش ←</button>
                   <button type="button" id="opto-brief-replay-btn" class="opto-btn opto-replay-lock-btn" disabled>🔒 تماشای بازپخش نفر اول (پس از اتمام ۲ تلاش امتیازی)</button>
@@ -198,27 +156,34 @@
               </div>
             </div>
           </div>
+
+          <div class="opto-toolbar">
+            <div class="opto-toolbar-intro">
+              <span id="opto-mouse-state" class="opto-mouse-state" role="status" aria-live="polite">آماده به حرکت</span>
+              <span class="opto-mobile-tip">تجهیز را انتخاب کنید و روی میز بزنید؛ برای حرکت دکمه‌های جهت را نگه دارید.</span>
+              <button type="button" id="opto-restart-btn" class="opto-btn">↺ شروع دوباره</button>
+            </div>
+            <div class="opto-dpad" aria-label="کنترل جهت موش">
+              <span></span>
+              <button type="button" data-dir="up" aria-label="بالا">↑</button>
+              <span></span>
+              <button type="button" data-dir="left" aria-label="چپ">←</button>
+              <button type="button" data-dir="down" aria-label="پایین">↓</button>
+              <button type="button" data-dir="right" aria-label="راست">→</button>
+            </div>
+          </div>
+
+          <aside class="opto-tools-dock" aria-label="المان‌های اپتیکی">
+            <div class="opto-tools-dock-head">
+              <div class="opto-tools-dock-title">تجهیزات اپتیکی</div>
+              <span id="opto-economy-badge" class="opto-economy-badge">انتخاب تجهیز و لمس حفره M6 · گام ۱۵°</span>
+            </div>
+            <div id="opto-tools" class="opto-tools-col"></div>
+            <div id="opto-tool-actions" class="opto-tool-actions"></div>
+          </aside>
         </div>
 
-        <!-- کنترل‌های جهت لمسی و قوانین امتیازدهی -->
-        <div class="opto-toolbar">
-          <div class="opto-quick-rules">
-            <span class="opto-rule-chip">⏱ تایمر صعودی بدون باخت زمانی</span>
-            <span class="opto-rule-chip">⚖ ۲ تلاش امتیازی + تمرین آزاد نامحدود</span>
-            <span class="opto-rule-chip danger">🔥 داغی ۱۰۰٪ منبع لیزر: توقف موش ۱.۵s و -۱۰۰ امتیاز</span>
-            <button type="button" id="opto-restart-btn" class="opto-btn">↺ ریست مرحله</button>
-          </div>
-          <div class="opto-dpad" aria-label="کنترل جهت موش">
-            <span></span>
-            <button type="button" data-dir="up" aria-label="بالا">↑</button>
-            <span></span>
-            <button type="button" data-dir="left" aria-label="چپ">←</button>
-            <button type="button" data-dir="down" aria-label="پایین">↓</button>
-            <button type="button" data-dir="right" aria-label="راست">→</button>
-          </div>
-        </div>
-
-        <!-- مشخصات خام آزمایشگاهی مرحله (بدون فرمول) -->
+        <!-- مشخصات آزمایشگاهی مرحله و انتخاب مراحل -->
         <div id="opto-level-hint" class="opto-level-hint"></div>
 
         <!-- انتخاب مراحل ۱ تا ۱۰ -->
@@ -370,22 +335,6 @@
           {% endif %}
         </div>
 
-      </div>
-
-      <!-- قوانین بازی و رنکینگ ۳ نفر برتر در صفحه شطرنج نوری -->
-      <div class="opto-leaders-card">
-        {% if section.words.page_leaders_title or section.words.page_leaders_hint or section.words.page_leaders_badge %}
-        <div class="flex flex-wrap items-center justify-between gap-2 mb-6">
-          {% if section.words.page_leaders_title or section.words.page_leaders_hint %}
-          <div>
-            {% if section.words.page_leaders_title %}<h3 class="text-base sm:text-lg font-extrabold text-[#10B981]">{{ section.words.page_leaders_title }}</h3>{% endif %}
-            {% if section.words.page_leaders_hint %}<p class="text-xs text-slate-300 mt-0.5">{{ section.words.page_leaders_hint }}</p>{% endif %}
-          </div>
-          {% endif %}
-          {% if section.words.page_leaders_badge %}<span class="px-3 py-1 rounded-full bg-[#000814] border border-[#10B981]/40 text-[11px] font-bold text-[#10B981]">{{ section.words.page_leaders_badge }}</span>{% endif %}
-        </div>
-        {% endif %}
-        <div id="chess-page-top3-grid" class="grid grid-cols-1 md:grid-cols-3 gap-5">{% include 'content/yalda_leaders.html' %}</div>
       </div>
 
     </div>

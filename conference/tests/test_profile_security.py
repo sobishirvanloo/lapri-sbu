@@ -439,8 +439,8 @@ class HeaderProfileAvatarSecurityTests(TestCase):
 
         page = self.client.get("/quantum-yalda/opto-mouse-maze/")
         self.assertEqual(page.status_code, 200)
-        self.assertContains(page, "opto-fullscreen-btn")
         self.assertContains(page, "opto-canvas-fullscreen")
+        self.assertContains(page, "opto-zoom-in")
         self.assertContains(page, "opto-tools-dock")
         self.assertContains(page, "opto-briefing")
         self.assertContains(page, "opto-board-tabs")
@@ -448,7 +448,7 @@ class HeaderProfileAvatarSecurityTests(TestCase):
         self.assertContains(page, "opto-pause-btn")
         self.assertContains(page, "opto-exit-btn")
         self.assertContains(page, "opto-pause-overlay")
-        self.assertContains(page, "دمای منبع لیزر")
+        self.assertContains(page, "hud-heat-meter")
         self.assertNotContains(page, "opto-save-status")
         self.assertNotContains(page, "opto-legend-grid")
         self.assertContains(page, "data-start-url")
