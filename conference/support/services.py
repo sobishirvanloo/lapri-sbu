@@ -260,8 +260,16 @@ def post_agent_message(agent, room, body, ip=None):
     claimed = room.agent_id is None
     if claimed:
         room.agent = agent
+    newest_user_msg_id = (
+        room.messages.filter(is_agent=False).order_by("-pk").values_list("pk", flat=True).first()
+        or 0
+    )
+    update_fields = ["agent", "updated_at"]
+    if newest_user_msg_id > room.agent_last_read_message_id:
+        room.agent_last_read_message_id = newest_user_msg_id
+        update_fields.append("agent_last_read_message_id")
     message = _save_chat_message(room, sender=agent, is_agent=True, body=text, ip=ip)
-    room.save(update_fields=["agent", "updated_at"])
+    room.save(update_fields=update_fields)
     _log_chat(room, message, actor=agent)
     return {
         "ok": True,

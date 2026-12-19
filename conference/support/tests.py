@@ -55,6 +55,113 @@ class UnreadWorkTests(TestCase):
         self.assertIn('id="agent-chat-unread"', html)
         self.assertIn('id="agent-ticket-unread"', html)
         self.assertIn('id="agent-ticket-reply-form"', html)
+        self.assertIn('id="agent-toast-stack"', html)
+        self.assertIn('id="agent-sound-toggle"', html)
+        self.assertIn('id="agent-awaiting-count"', html)
+        self.assertIn('id="agent-answered-count"', html)
+        self.assertIn('id="agent-tickets-badge"', html)
+        self.assertIn('id="agent-queue-badge"', html)
+        self.assertIn('id="agent-mine-badge"', html)
+
+    def test_rooms_sort_and_distinguish_unread_awaiting_and_answered(self):
+        from support.models import ChatMessage
+
+        student_answered = make_student("state_answered")
+        student_awaiting = make_student("state_awaiting")
+        student_unread = make_student("state_unread")
+
+        r_answered = ChatRoom.objects.create(user=student_answered, agent=self.agent)
+        m1 = ChatMessage.objects.create(
+            room=r_answered, sender=student_answered,
+            sender_name=student_answered.display_name, sender_username=student_answered.username,
+            is_agent=False, body="s1",
+        )
+        r_answered.agent_last_read_message_id = m1.pk
+        r_answered.save(update_fields=["agent_last_read_message_id"])
+        self.assertTrue(services.post_agent_message(self.agent, r_answered, "a1")["ok"])
+
+        r_awaiting = ChatRoom.objects.create(user=student_awaiting, agent=self.agent)
+        m2 = ChatMessage.objects.create(
+            room=r_awaiting, sender=student_awaiting,
+            sender_name=student_awaiting.display_name, sender_username=student_awaiting.username,
+            is_agent=False, body="s2",
+        )
+        r_awaiting.agent_last_read_message_id = m2.pk
+        r_awaiting.save(update_fields=["agent_last_read_message_id"])
+
+        r_unread = ChatRoom.objects.create(user=student_unread, agent=self.agent)
+        m3 = ChatMessage.objects.create(
+            room=r_unread, sender=student_unread,
+            sender_name=student_unread.display_name, sender_username=student_unread.username,
+            is_agent=False, body="s3",
+        )
+
+        self.client.force_login(self.agent)
+        data = self.client.get(reverse("support:api_rooms")).json()
+        self.assertEqual([r["id"] for r in data["mine"]], [r_unread.pk, r_awaiting.pk, r_answered.pk])
+        self.assertEqual(data["unread_chat_count"], 1)
+        self.assertEqual(data["unread_rooms_count"], 1)
+        self.assertEqual(data["awaiting_count"], 2)
+        self.assertEqual(data["answered_count"], 1)
+
+        unread_item, awaiting_item, answered_item = data["mine"]
+        self.assertTrue(unread_item["has_unread"])
+        self.assertEqual(unread_item["last_message_id"], m3.pk)
+        self.assertFalse(unread_item["last_is_agent"])
+        self.assertIsNotNone(unread_item["last_message_at"])
+        self.assertFalse(awaiting_item["has_unread"])
+        self.assertFalse(awaiting_item["last_is_agent"])
+        self.assertFalse(answered_item["has_unread"])
+        self.assertTrue(answered_item["last_is_agent"])
+
+        # Reading with mark_read=0 keeps unread state untouched (hidden tab)
+        hidden = self.client.get(reverse("support:api_room_detail", args=[r_unread.pk]) + "?mark_read=0").json()
+        self.assertEqual(hidden["room"]["unread_count"], 1)
+        r_unread.refresh_from_db()
+        self.assertEqual(r_unread.agent_last_read_message_id, 0)
+
+        # Replying directly advances agent_last_read_message_id to newest user message
+        self.assertTrue(services.post_agent_message(self.agent, r_unread, "reply")["ok"])
+        r_unread.refresh_from_db()
+        self.assertEqual(r_unread.agent_last_read_message_id, m3.pk)
+        after_reply = self.client.get(reverse("support:api_rooms")).json()
+        self.assertEqual(after_reply["unread_chat_count"], 0)
+        self.assertEqual(after_reply["answered_count"], 2)
+
+        # Follow-up message after reply returns previous cutoff on open and clears unread
+        m4 = ChatMessage.objects.create(
+            room=r_unread, sender=student_unread,
+            sender_name=student_unread.display_name, sender_username=student_unread.username,
+            is_agent=False, body="s4",
+        )
+        opened = self.client.get(reverse("support:api_room_detail", args=[r_unread.pk])).json()
+        self.assertEqual(opened["last_read_message_id"], m3.pk)
+        self.assertEqual(opened["room"]["unread_count"], 0)
+        r_unread.refresh_from_db()
+        self.assertEqual(r_unread.agent_last_read_message_id, m4.pk)
+
+    def test_tickets_sort_unread_first_and_mark_read_and_staff_reply(self):
+        from support.models import TicketRead
+
+        replied = Ticket.objects.create(user=self.student, subject="Answered", message="Body")
+        unread_new = Ticket.objects.create(user=self.student, subject="New", message="Body")
+        self.client.force_login(self.agent)
+        resp = self.client.post(
+            reverse("support:api_ticket_detail", args=[replied.pk]),
+            data=json.dumps({"body": "پاسخ داده شد"}),
+            content_type="application/json",
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.assertTrue(TicketRead.objects.filter(ticket=replied, agent=self.agent).exists())
+        detail = self.client.get(reverse("support:api_ticket_detail", args=[replied.pk])).json()
+        self.assertTrue(detail["replies"][0]["is_staff_reply"])
+
+        data = self.client.get(reverse("support:api_tickets")).json()
+        self.assertEqual([t["id"] for t in data["tickets"]], [unread_new.pk, replied.pk])
+        self.assertTrue(data["tickets"][0]["unread"])
+        self.assertFalse(data["tickets"][0]["has_staff_reply"])
+        self.assertFalse(data["tickets"][1]["unread"])
+        self.assertTrue(data["tickets"][1]["has_staff_reply"])
 
     def test_ticket_reply_from_panel_keeps_category_gate(self):
         executive = Ticket.objects.create(user=self.student, subject="Help", message="Question")
@@ -179,7 +286,8 @@ class UnreadWorkTests(TestCase):
 
         self.client.force_login(self.agent)
         panel = self.client.get(reverse("support:panel"))
-        self.assertContains(panel, "support/panel.js?v=2")
+        self.assertContains(panel, "support/support.css?v=2")
+        self.assertContains(panel, "support/panel.js?v=3")
 
 
 from django.test import TransactionTestCase, override_settings

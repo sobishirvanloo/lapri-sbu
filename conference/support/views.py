@@ -5,7 +5,7 @@ import json
 from django.contrib import messages
 from django.contrib.auth.views import LoginView, LogoutView, redirect_to_login
 from django.core.exceptions import PermissionDenied
-from django.db.models import Count, F, OuterRef, Q, Subquery
+from django.db.models import Count, Exists, F, OuterRef, Q, Subquery
 from django.db import transaction
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -213,6 +213,8 @@ def _user_brief(user):
 
 
 def _room_brief(room):
+    last_message_at = getattr(room, "last_message_at", None)
+    unread_count = getattr(room, "unread_count", 0) or 0
     return {
         "id": room.pk,
         "user": _user_brief(room.user),
@@ -220,7 +222,11 @@ def _room_brief(room):
         "agent": services.agent_payload(room.agent),
         "updated_at": room.updated_at.isoformat(),
         "last_message": getattr(room, "last_message", "") or "",
-        "unread_count": getattr(room, "unread_count", 0),
+        "last_message_id": getattr(room, "last_message_id", None) or 0,
+        "last_is_agent": getattr(room, "last_is_agent", None),
+        "last_message_at": last_message_at.isoformat() if last_message_at else None,
+        "unread_count": unread_count,
+        "has_unread": unread_count > 0,
     }
 
 
@@ -233,13 +239,12 @@ def _authorize_room(user, room):
 
 
 def _room_queryset():
-    last_body = (
-        ChatMessage.objects.filter(room=OuterRef("pk"))
-        .order_by("-created_at", "-pk")
-        .values("body")[:1]
-    )
+    latest = ChatMessage.objects.filter(room=OuterRef("pk")).order_by("-created_at", "-pk")
     return ChatRoom.objects.select_related("user", "agent").annotate(
-        last_message=Subquery(last_body),
+        last_message=Subquery(latest.values("body")[:1]),
+        last_message_id=Subquery(latest.values("pk")[:1]),
+        last_is_agent=Subquery(latest.values("is_agent")[:1]),
+        last_message_at=Subquery(latest.values("created_at")[:1]),
         unread_count=Count("messages", filter=Q(messages__is_agent=False, messages__pk__gt=F("agent_last_read_message_id"))),
     )
 
@@ -247,16 +252,32 @@ def _room_queryset():
 @agent_required
 @require_GET
 def api_tickets(request):
-    visible = Ticket.objects.select_related("user").exclude(status=Ticket.Status.CLOSED)
+    staff_reply = TicketReply.objects.filter(ticket=OuterRef("pk"), is_staff_reply=True)
+    visible = (
+        Ticket.objects.select_related("user")
+        .exclude(status=Ticket.Status.CLOSED)
+        .annotate(has_staff_reply=Exists(staff_reply))
+    )
     if not request.user.is_superuser:
         visible = visible.filter(category=Ticket.Category.EXECUTIVE)
     tickets = list(visible.order_by("-created_at")[:100])
     read_ids = set(TicketRead.objects.filter(agent=request.user, ticket__in=tickets).values_list("ticket_id", flat=True))
+    tickets.sort(key=lambda t: (t.pk in read_ids, bool(t.has_staff_reply), -t.created_at.timestamp()))
     return JsonResponse({
         "unread_count": visible.exclude(reads__agent=request.user).count(),
-        "tickets": [{"id": t.pk, "subject": t.subject, "category": t.category,
-                     "status": t.status, "user": t.user.display_name,
-                     "unread": t.pk not in read_ids} for t in tickets],
+        "tickets": [
+            {
+                "id": t.pk,
+                "subject": t.subject,
+                "category": t.category,
+                "status": t.status,
+                "user": t.user.display_name,
+                "unread": t.pk not in read_ids,
+                "has_staff_reply": bool(t.has_staff_reply),
+                "created_at": t.created_at.isoformat(),
+            }
+            for t in tickets
+        ],
     })
 
 
@@ -281,6 +302,7 @@ def api_ticket_detail(request, pk):
             TicketReply.objects.create(ticket=ticket, author=request.user,
                                        author_name=request.user.display_name,
                                        body=body, is_staff_reply=True)
+            TicketRead.objects.get_or_create(ticket=ticket, agent=request.user)
             ticket.status = Ticket.Status.IN_PROGRESS
             ticket.save(update_fields=["status", "updated_at"])
         transaction.on_commit(lambda: notify_agents("ticket_reply", room_id=0))
@@ -291,6 +313,7 @@ def api_ticket_detail(request, pk):
                    "category": ticket.category, "status": ticket.status,
                    "user": ticket.user.display_name},
         "replies": [{"body": reply.body, "author": reply.author_name,
+                     "is_staff_reply": reply.is_staff_reply,
                      "created_at": reply.created_at.isoformat()} for reply in ticket.replies.all()],
     })
 
@@ -316,13 +339,23 @@ def api_rooms(request):
         .order_by("-updated_at")[:15]
     )
     mine_list, queue_list = list(mine), list(queue)
+    mine_list.sort(
+        key=lambda r: (
+            0 if (r.unread_count or 0) > 0 else (1 if r.last_is_agent is False else 2),
+            -r.updated_at.timestamp(),
+        )
+    )
+    active_rooms = mine_list + queue_list
     return JsonResponse(
         {
             "me": {"id": user.pk, "name": user.display_name},
             "mine": [_room_brief(r) for r in mine_list],
             "queue": [_room_brief(r) for r in queue_list],
             "recent": [_room_brief(r) for r in recent],
-            "unread_chat_count": sum(r.unread_count for r in mine_list + queue_list),
+            "unread_chat_count": sum(r.unread_count for r in active_rooms),
+            "unread_rooms_count": sum(1 for r in active_rooms if (r.unread_count or 0) > 0),
+            "awaiting_count": sum(1 for r in active_rooms if r.last_is_agent is False),
+            "answered_count": sum(1 for r in mine_list if r.last_is_agent is True),
         }
     )
 
@@ -335,15 +368,19 @@ def api_room_detail(request, pk):
 
     if request.method == "GET":
         messages_qs = list(reversed(list(room.messages.order_by("-pk")[:300])))
-        if room.agent_id == request.user.pk:
+        previous_read_id = room.agent_last_read_message_id
+        mark_read = request.GET.get("mark_read") != "0"
+        if mark_read and room.agent_id == request.user.pk:
             newest = max((m.pk for m in messages_qs if not m.is_agent), default=0)
             if newest > room.agent_last_read_message_id:
                 ChatRoom.objects.filter(pk=room.pk).update(agent_last_read_message_id=newest)
+                room.agent_last_read_message_id = newest
                 room.unread_count = 0
         return JsonResponse(
             {
                 "room": _room_brief(room),
                 "messages": [services.serialize_message(m) for m in messages_qs],
+                "last_read_message_id": previous_read_id,
                 "can_reply": room.status == ChatRoom.Status.OPEN and not services.is_support_banned(room.user),
                 "user_banned": services.is_support_banned(room.user),
             }
