@@ -10,6 +10,9 @@ from content.models import Page, SiteFile, SiteSettings, Topic
 from tests.helpers import PASSWORD, make_reviewer, make_staff_admin, seed
 
 
+from tests.helpers import without_interactive_challenge
+
+@without_interactive_challenge
 class CreatorPanelTests(TestCase):
     @classmethod
     def setUpTestData(cls):

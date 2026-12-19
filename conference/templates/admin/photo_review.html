@@ -1,9 +1,10 @@
 {% extends 'admin/base_site.html' %}
-{% load fa %}
+{% load fa static %}
 {% block content %}
-<div id="content-main" dir="rtl">
+<div id="content-main" dir="rtl" data-refresh-url="{% url 'creator_admin:photo_review' %}">
   <h1>بررسی تصاویر پیش از انتشار</h1>
   <p>تصاویر تازه تا زمان تأیید مدیر محتوا برای دیگر کاربران نمایش داده نمی‌شوند.</p>
+  <p>عکس‌های تازه برای شما: <span id="new-photo-count">{{ new_photo_count|fa_digits }}</span></p>
   <div style="display:flex;flex-wrap:wrap;gap:18px;margin-top:24px">
     <section class="module" style="flex:1 1 250px;padding:18px">
       <h2>تصاویر پروفایل</h2>
@@ -35,4 +36,5 @@
     </div>
   </section>
 </div>
+<script defer src="{% static 'js/photo_review_dashboard.js' %}"></script>
 {% endblock %}

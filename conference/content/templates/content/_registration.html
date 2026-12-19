@@ -10,6 +10,10 @@
                 {{ field.errors }}
             </div>
         {% endfor %}
+        <div class="field">
+            <label for="challenge_answer">پرسش امنیتی: {{ security_challenge_question }} چند می‌شود؟</label>
+            <input id="challenge_answer" name="challenge_answer" type="text" inputmode="numeric" autocomplete="off" required>
+        </div>
         <button class="gold btn btn-primary" type="submit">ثبت‌نام و ورود به پنل</button>
     </form>
 {% elif closed %}

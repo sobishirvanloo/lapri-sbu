@@ -87,16 +87,19 @@ class CreatorAdminSite(RoleAdminSite):
         from content.yalda_models import YaldaEntry
 
         context = self.each_context(request)
+        notices = PhotoReviewNotification.objects.filter(recipient=request.user)
         context.update({
             'title': 'بررسی تصاویر پیش از انتشار',
             'avatar_pending_count': User.objects.exclude(pending_avatar='').count(),
             'contest_pending_count': YaldaEntry.objects.filter(
                 moderation_status=YaldaEntry.Moderation.PENDING,
             ).count(),
-            'notices': PhotoReviewNotification.objects.filter(recipient=request.user)
-                       .select_related('uploader')[:50],
+            'new_photo_count': notices.filter(read_at__isnull=True).count(),
+            'notices': notices.select_related('uploader')[:50],
         })
-        return TemplateResponse(request, 'admin/photo_review.html', context)
+        response = TemplateResponse(request, 'admin/photo_review.html', context)
+        response['Cache-Control'] = 'private, no-store'
+        return response
 
     def photo_notification_feed(self, request):
         from django.http import JsonResponse

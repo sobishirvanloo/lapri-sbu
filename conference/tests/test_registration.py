@@ -9,6 +9,9 @@ from audit.models import AuditLog
 from tests.helpers import make_staff_admin, seed
 
 
+from tests.helpers import without_interactive_challenge
+
+@without_interactive_challenge
 class RegistrationTests(TestCase):
     controls = '/student/admin/registration/'
     url = '/register/'

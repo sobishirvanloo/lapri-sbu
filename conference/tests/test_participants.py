@@ -8,6 +8,9 @@ from audit.models import AuditLog
 from tests.helpers import make_staff_admin, make_user, seed
 
 
+from tests.helpers import without_interactive_challenge
+
+@without_interactive_challenge
 class ParticipantTests(TestCase):
     @classmethod
     def setUpTestData(cls):

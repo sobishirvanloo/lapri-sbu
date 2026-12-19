@@ -25,6 +25,9 @@ from tests.helpers import (
 User = get_user_model()
 
 
+from tests.helpers import without_interactive_challenge
+
+@without_interactive_challenge
 class ProfessorPortalTests(TestCase):
     @classmethod
     def setUpTestData(cls):

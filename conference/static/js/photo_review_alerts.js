@@ -40,6 +40,6 @@
     }
   }
   update();
-  window.setInterval(update, 15000);
+  window.setInterval(update, 10000);
   document.addEventListener('visibilitychange', update);
 })();

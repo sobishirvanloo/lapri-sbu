@@ -12,6 +12,9 @@ from reviews.models import Assignment, Paper, Review
 from tests.helpers import assign, make_paper, make_reviewer, make_student
 
 
+from tests.helpers import without_interactive_challenge
+
+@without_interactive_challenge
 class ImportTests(TestCase):
     def test_individual_initial_passwords_work_without_email_and_are_not_overwritten(self):
         for role in ('professor', 'reviewer', 'student'):

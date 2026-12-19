@@ -38,6 +38,9 @@ def _ticket_post(client, category="executive", subject="سوال", message="مت
 # ---------------------------------------------------------------------------
 # Ticketing + RBAC (synchronous HTTP)
 # ---------------------------------------------------------------------------
+from tests.helpers import without_interactive_challenge
+
+@without_interactive_challenge
 class SupportTicketTests(TestCase):
     @classmethod
     def setUpTestData(cls):
@@ -206,6 +209,7 @@ class SupportTicketTests(TestCase):
 # ---------------------------------------------------------------------------
 # Live chat routing, presence, privacy and moderation
 # ---------------------------------------------------------------------------
+@without_interactive_challenge
 class SupportChatTests(TestCase):
     @classmethod
     def setUpTestData(cls):
@@ -620,6 +624,29 @@ class SupportRealtimeTests(TransactionTestCase):
 
         async_to_sync(scenario)()
 
+
+    def test_http_agent_reply_is_delivered_to_user_without_refresh(self):
+        services.post_user_chat_message(self.user, "سلام")
+        room = services.open_room_for(self.user)
+        services.claim_room(self.agent, room.pk)
+        self.client.force_login(self.agent)
+
+        async def scenario():
+            comm = WebsocketCommunicator(chat_app_for(self.user), "/ws/support/chat/")
+            connected, _ = await comm.connect()
+            self.assertTrue(connected)
+            await comm.receive_json_from()
+            response = await database_sync_to_async(self.client.post)(
+                reverse("support:api_room_detail", args=[room.pk]),
+                data=json.dumps({"body": "پاسخ زنده"}), content_type="application/json",
+            )
+            self.assertEqual(response.status_code, 200)
+            event = await comm.receive_json_from(timeout=2)
+            self.assertEqual(event["type"], "chat.message")
+            self.assertEqual(event["message"]["body"], "پاسخ زنده")
+            await comm.disconnect()
+
+        async_to_sync(scenario)()
 
 class ChatWidgetSettingsTests(TestCase):
     @classmethod

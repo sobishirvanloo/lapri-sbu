@@ -255,6 +255,8 @@ def post_agent_message(agent, room, body, ip=None):
         return {"ok": False, "code": "banned", "text": "کاربر مسدود شده است."}
     if room.agent_id is not None and room.agent_id != agent.pk and not agent.is_superuser:
         return {"ok": False, "code": "forbidden", "text": "این گفت‌وگو به اپراتور دیگری تخصیص یافته است."}
+    if chat_rate_limited(agent):
+        return {"ok": False, "code": "rate_limit", "text": "تعداد پیام‌ها زیاد است؛ کمی بعد دوباره تلاش کنید."}
     claimed = room.agent_id is None
     if claimed:
         room.agent = agent
@@ -354,4 +356,6 @@ def create_ticket(user, *, category, subject, message, ip=None):
             "sender_username": user.username,
         },
     )
+    from support.realtime import notify_agents
+    transaction.on_commit(lambda: notify_agents("ticket_new", room_id=0))
     return {"ok": True, "ticket": ticket}

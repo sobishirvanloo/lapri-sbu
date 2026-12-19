@@ -44,7 +44,7 @@ class SignupForm(UserCreationForm):
         self.fields['email'].help_text = 'برای بازیابی رمز عبور از طریق ایمیل، این قسمت را تکمیل کنید.'
         self.fields['email'].widget.attrs['dir'] = 'ltr'
         self.fields['username'].help_text = 'برای ورود می‌توانید از نام کاربری یا شماره تلفن استفاده کنید.'
-        self.fields['password1'].help_text = 'حداقل ۱۰ نویسه؛ از رمزهای رایج یا فقط عددی استفاده نکنید.'
+        self.fields['password1'].help_text = 'حداقل ۵ نویسه؛ از رمزهای رایج یا فقط عددی استفاده نکنید.'
 
     def clean_username(self):
         username = super().clean_username()

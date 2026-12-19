@@ -130,6 +130,7 @@
     var started = false;
     var closedByServer = false;
     var pingTimer = null;
+    var seenMessages = Object.create(null);
 
     function showNotice(text) {
         if (!text) { notice.setAttribute("hidden", ""); notice.textContent = ""; return; }
@@ -150,6 +151,8 @@
     }
 
     function appendBubble(message) {
+        if (message.id && seenMessages[message.id]) return;
+        if (message.id) seenMessages[message.id] = true;
         var el = document.createElement("div");
         el.className = "support-chat-bubble " + (message.is_agent ? "in" : "out");
         var body = document.createElement("span");
@@ -234,7 +237,10 @@
     }
 
     function start() {
-        if (started) return;
+        if (started) {
+            if (!closedByServer) connect();
+            return;
+        }
         started = true;
         loadHistory();
         connect();

@@ -60,6 +60,9 @@
                         {{ form.message }}
                         {% for error in form.message.errors %}<p class="support-errors">{{ error }}</p>{% endfor %}
 
+                        <label for="challenge_answer">پرسش امنیتی: {{ security_challenge_question }} چند می‌شود؟</label>
+                        <input id="challenge_answer" name="challenge_answer" type="text" inputmode="numeric" autocomplete="off" required>
+
                         <button type="submit" class="support-btn">ارسال تیکت</button>
                         <p class="support-hint">
                             تیکت‌های فنی و گزارش خطا به سوپرادمین و تیکت‌های اجرایی به مدیر شرکت‌کنندگان می‌رسد.

@@ -5,7 +5,8 @@ import json
 from django.contrib import messages
 from django.contrib.auth.views import LoginView, LogoutView, redirect_to_login
 from django.core.exceptions import PermissionDenied
-from django.db.models import OuterRef, Subquery
+from django.db.models import Count, F, OuterRef, Q, Subquery
+from django.db import transaction
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse_lazy
@@ -16,7 +17,7 @@ from accounts.views import BasePasswordChangeView
 from content.views import public_context
 from support import services
 from support.forms import SupportLoginForm, TicketForm
-from support.models import ChatMessage, ChatRoom, Ticket
+from support.models import ChatMessage, ChatRoom, Ticket, TicketRead, TicketReply
 from support.realtime import notify_agents, notify_room
 
 CONTACT_LOGIN_URL = "/student/login/"
@@ -157,6 +158,7 @@ def _room_brief(room):
         "agent": services.agent_payload(room.agent),
         "updated_at": room.updated_at.isoformat(),
         "last_message": getattr(room, "last_message", "") or "",
+        "unread_count": getattr(room, "unread_count", 0),
     }
 
 
@@ -174,7 +176,61 @@ def _room_queryset():
         .order_by("-created_at", "-pk")
         .values("body")[:1]
     )
-    return ChatRoom.objects.select_related("user", "agent").annotate(last_message=Subquery(last_body))
+    return ChatRoom.objects.select_related("user", "agent").annotate(
+        last_message=Subquery(last_body),
+        unread_count=Count("messages", filter=Q(messages__is_agent=False, messages__pk__gt=F("agent_last_read_message_id"))),
+    )
+
+
+@agent_required
+@require_GET
+def api_tickets(request):
+    visible = Ticket.objects.select_related("user").exclude(status=Ticket.Status.CLOSED)
+    if not request.user.is_superuser:
+        visible = visible.filter(category=Ticket.Category.EXECUTIVE)
+    tickets = list(visible.order_by("-created_at")[:100])
+    read_ids = set(TicketRead.objects.filter(agent=request.user, ticket__in=tickets).values_list("ticket_id", flat=True))
+    return JsonResponse({
+        "unread_count": visible.exclude(reads__agent=request.user).count(),
+        "tickets": [{"id": t.pk, "subject": t.subject, "category": t.category,
+                     "status": t.status, "user": t.user.display_name,
+                     "unread": t.pk not in read_ids} for t in tickets],
+    })
+
+
+@agent_required
+@require_http_methods(["GET", "POST"])
+def api_ticket_detail(request, pk):
+    visible = Ticket.objects.select_related("user")
+    if not request.user.is_superuser:
+        visible = visible.filter(category=Ticket.Category.EXECUTIVE)
+    ticket = get_object_or_404(visible, pk=pk)
+    if request.method == "POST":
+        if ticket.status == Ticket.Status.CLOSED:
+            return JsonResponse({"ok": False, "text": "این تیکت بسته شده است."}, status=409)
+        try:
+            payload = json.loads(request.body or b"{}")
+        except (ValueError, TypeError):
+            payload = {}
+        body = services.clean_plain_text(payload.get("body"), max_length=4000)
+        if not body:
+            return JsonResponse({"ok": False, "text": "متن پاسخ را وارد کنید."}, status=400)
+        with transaction.atomic():
+            TicketReply.objects.create(ticket=ticket, author=request.user,
+                                       author_name=request.user.display_name,
+                                       body=body, is_staff_reply=True)
+            ticket.status = Ticket.Status.IN_PROGRESS
+            ticket.save(update_fields=["status", "updated_at"])
+        transaction.on_commit(lambda: notify_agents("ticket_reply", room_id=0))
+        return JsonResponse({"ok": True})
+    TicketRead.objects.get_or_create(ticket=ticket, agent=request.user)
+    return JsonResponse({
+        "ticket": {"id": ticket.pk, "subject": ticket.subject, "message": ticket.message,
+                   "category": ticket.category, "status": ticket.status,
+                   "user": ticket.user.display_name},
+        "replies": [{"body": reply.body, "author": reply.author_name,
+                     "created_at": reply.created_at.isoformat()} for reply in ticket.replies.all()],
+    })
 
 
 @agent_required
@@ -197,12 +253,14 @@ def api_rooms(request):
         .filter(agent=user, status=ChatRoom.Status.CLOSED)
         .order_by("-updated_at")[:15]
     )
+    mine_list, queue_list = list(mine), list(queue)
     return JsonResponse(
         {
             "me": {"id": user.pk, "name": user.display_name},
-            "mine": [_room_brief(r) for r in mine],
-            "queue": [_room_brief(r) for r in queue],
+            "mine": [_room_brief(r) for r in mine_list],
+            "queue": [_room_brief(r) for r in queue_list],
             "recent": [_room_brief(r) for r in recent],
+            "unread_chat_count": sum(r.unread_count for r in mine_list + queue_list),
         }
     )
 
@@ -214,7 +272,12 @@ def api_room_detail(request, pk):
     _authorize_room(request.user, room)
 
     if request.method == "GET":
-        messages_qs = room.messages.all()[:300]
+        messages_qs = list(reversed(list(room.messages.order_by("-pk")[:300])))
+        if room.agent_id == request.user.pk:
+            newest = max((m.pk for m in messages_qs if not m.is_agent), default=0)
+            if newest > room.agent_last_read_message_id:
+                ChatRoom.objects.filter(pk=room.pk).update(agent_last_read_message_id=newest)
+                room.unread_count = 0
         return JsonResponse(
             {
                 "room": _room_brief(room),
@@ -242,10 +305,12 @@ def api_room_detail(request, pk):
         status = 403 if result["code"] == "forbidden" else 400
         return JsonResponse({"ok": False, "code": result["code"], "text": result["text"]}, status=status)
 
-    notify_room(result["room_id"], {"type": "chat.message", "message": result["message"]})
-    if result.get("claimed"):
-        notify_room(result["room_id"], {"type": "chat.agent", "agent": result["agent"]})
-        notify_agents("room_claimed", room_id=result["room_id"], agent_id=request.user.pk)
+    def broadcast():
+        notify_room(result["room_id"], {"type": "chat.message", "message": result["message"]})
+        if result.get("claimed"):
+            notify_room(result["room_id"], {"type": "chat.agent", "agent": result["agent"]})
+            notify_agents("room_claimed", room_id=result["room_id"], agent_id=request.user.pk)
+    transaction.on_commit(broadcast)
     return JsonResponse(
         {
             "ok": True,

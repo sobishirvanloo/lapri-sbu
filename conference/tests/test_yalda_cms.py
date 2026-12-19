@@ -23,6 +23,9 @@ def picture():
     return SimpleUploadedFile('banner.png', buf.getvalue(), 'image/png')
 
 
+from tests.helpers import without_interactive_challenge
+
+@without_interactive_challenge
 class YaldaCmsTests(TestCase):
     @classmethod
     def setUpTestData(cls):

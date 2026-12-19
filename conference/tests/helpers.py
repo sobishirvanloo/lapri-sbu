@@ -1,6 +1,15 @@
 """Shared helpers for the test-suite."""
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
+from django.conf import settings
+from django.test import override_settings
+
+# Existing tests exercise the underlying login/signup/ticket workflows without
+# solving an interactive challenge; dedicated tests.test_challenge_security
+# covers the middleware itself. Keep those older assertions independent.
+without_interactive_challenge = override_settings(
+    MIDDLEWARE=[m for m in settings.MIDDLEWARE if m != 'accounts.security.ChallengeMiddleware']
+)
 
 from reviews.models import Assignment, Paper
 

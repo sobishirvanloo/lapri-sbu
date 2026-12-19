@@ -16,6 +16,9 @@ from tests.helpers import (
 )
 
 
+from tests.helpers import without_interactive_challenge
+
+@without_interactive_challenge
 class RoleIsolationTests(TestCase):
     @classmethod
     def setUpTestData(cls):
@@ -148,6 +151,7 @@ class PasswordResetAreaTests(TestCase):
         self.assertNotIn("/reviewer/password/reset/", mail.outbox[0].body)
 
 
+@without_interactive_challenge
 class LockoutTests(TestCase):
     @classmethod
     def setUpTestData(cls):
@@ -174,6 +178,7 @@ class LockoutTests(TestCase):
         self.assertNotIn("_auth_user_id", self.client.session)
 
 
+@without_interactive_challenge
 class AdminAreaAccessTests(TestCase):
     @classmethod
     def setUpTestData(cls):

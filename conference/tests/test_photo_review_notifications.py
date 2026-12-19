@@ -89,6 +89,24 @@ class PhotoReviewNotificationTests(TestCase):
         self.client.force_login(self.creator2)
         self.assertEqual(self.client.get(feed).json()['unread_count'], 1)
 
+    def test_dashboard_shows_each_reviewers_new_photo_count_and_private_refresh(self):
+        self.client.post('/profile/', avatar_payload())
+        self.client.post('/profile/', avatar_payload())
+        self.client.force_login(self.creator)
+        dashboard_url = reverse('creator_admin:photo_review')
+        response = self.client.get(dashboard_url)
+        self.assertContains(response, 'id="new-photo-count">۲</span>')
+        self.assertContains(response, 'data-refresh-url="%s"' % dashboard_url)
+        self.assertContains(response, 'js/photo_review_dashboard.js')
+        self.assertIn('no-store', response['Cache-Control'])
+        notice = PhotoReviewNotification.objects.filter(recipient=self.creator).first()
+        self.client.post(reverse('creator_admin:photo_notification_read', args=[notice.pk]))
+        self.assertContains(self.client.get(dashboard_url), 'id="new-photo-count">۱</span>')
+        self.client.force_login(self.creator2)
+        self.assertContains(self.client.get(dashboard_url), 'id="new-photo-count">۲</span>')
+        self.client.force_login(self.uploader)
+        self.assertNotEqual(self.client.get(dashboard_url).status_code, 200)
+
     def test_invalid_image_does_not_generate_notification(self):
         bad = SimpleUploadedFile('bad.png', b'<svg>bad</svg>', content_type='image/png')
         self.assertEqual(self.client.post('/profile/', {'avatar_file': bad}).status_code, 400)

@@ -28,6 +28,8 @@ PY
 
 echo "==> applying migrations"
 python manage.py migrate --noinput
+# DatabaseCache quota counters require an explicit table outside the test runner.
+python manage.py createcachetable security_rate_cache
 
 echo "==> collecting static files"
 python manage.py collectstatic --noinput

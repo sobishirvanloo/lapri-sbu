@@ -4,6 +4,9 @@ from accounts.models import User
 from tests.helpers import assign, make_paper, make_staff_admin, make_user, seed
 
 
+from tests.helpers import without_interactive_challenge
+
+@without_interactive_challenge
 class PortalThemeTests(TestCase):
     @classmethod
     def setUpTestData(cls):

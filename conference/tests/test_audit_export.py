@@ -19,6 +19,9 @@ from tests.helpers import (
 )
 
 
+from tests.helpers import without_interactive_challenge
+
+@without_interactive_challenge
 class AuditLoggingTests(TestCase):
     @classmethod
     def setUpTestData(cls):

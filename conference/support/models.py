@@ -122,6 +122,7 @@ class ChatRoom(models.Model):
     )
     created_at = models.DateTimeField("زمان شروع", auto_now_add=True)
     updated_at = models.DateTimeField("آخرین پیام", auto_now=True)
+    agent_last_read_message_id = models.PositiveBigIntegerField(default=0)
 
     class Meta:
         verbose_name = "گفت‌وگوی آنلاین"
@@ -160,3 +161,12 @@ class ChatMessage(models.Model):
 
     def __str__(self):
         return f"{self.sender_username}: {self.body[:40]}"
+
+
+class TicketRead(models.Model):
+    ticket = models.ForeignKey(Ticket, on_delete=models.CASCADE, related_name="reads")
+    agent = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    read_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=("ticket", "agent"), name="unique_support_ticket_read")]

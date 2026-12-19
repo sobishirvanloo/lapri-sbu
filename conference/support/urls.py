@@ -16,6 +16,8 @@ urlpatterns = [
         name="password_change",
     ),
     path("support/", views.panel, name="panel"),
+    path("support/api/tickets/", views.api_tickets, name="api_tickets"),
+    path("support/api/tickets/<int:pk>/", views.api_ticket_detail, name="api_ticket_detail"),
     path("support/api/rooms/", views.api_rooms, name="api_rooms"),
     path("support/api/rooms/<int:pk>/", views.api_room_detail, name="api_room_detail"),
     path("support/api/rooms/<int:pk>/claim/", views.api_claim, name="api_claim"),

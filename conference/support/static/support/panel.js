@@ -5,6 +5,17 @@
     if (!root) return;
 
     var roomsUrl = root.dataset.roomsUrl;
+    var ticketsUrl = root.dataset.ticketsUrl;
+    var chatUnreadEl = document.getElementById("agent-chat-unread");
+    var ticketUnreadEl = document.getElementById("agent-ticket-unread");
+    var ticketsEl = document.getElementById("agent-tickets");
+    var ticketEl = document.getElementById("agent-ticket");
+    var ticketSubjectEl = document.getElementById("agent-ticket-subject");
+    var ticketMessageEl = document.getElementById("agent-ticket-message");
+    var ticketRepliesEl = document.getElementById("agent-ticket-replies");
+    var ticketReplyForm = document.getElementById("agent-ticket-reply-form");
+    var ticketReplyInput = document.getElementById("agent-ticket-reply-input");
+    var currentTicket = null;
     var myId = parseInt(root.dataset.myId, 10);
     var csrf = root.dataset.csrfToken;
 
@@ -91,9 +102,54 @@
         rooms.forEach(function (room) { el.appendChild(roomButton(room, isQueue)); });
     }
 
+    function refreshTickets() {
+        return api(ticketsUrl).then(function (data) {
+            ticketUnreadEl.textContent = Number(data.unread_count || 0).toLocaleString("fa-IR");
+            ticketsEl.textContent = "";
+            (data.tickets || []).forEach(function (ticket) {
+                var btn = document.createElement("button");
+                btn.type = "button";
+                btn.className = "support-room-item";
+                btn.textContent = (ticket.unread ? "● " : "") + "#" + ticket.id + " · " + ticket.subject + " · " + ticket.user;
+                btn.addEventListener("click", function () { openTicket(ticket.id); });
+                ticketsEl.appendChild(btn);
+            });
+            if (!(data.tickets || []).length) ticketsEl.textContent = "تیکتی در انتظار نیست.";
+        }).catch(function () { showNotice("دریافت تیکت‌ها ناموفق بود."); });
+    }
+
+    function openTicket(id) {
+        return api(ticketsUrl + id + "/").then(function (data) {
+            currentTicket = id;
+            current = null;
+            ticketEl.hidden = false;
+            chatEl.hidden = true;
+            emptyEl.hidden = true;
+            ticketSubjectEl.textContent = "#" + id + " · " + data.ticket.subject + " · " + data.ticket.user;
+            ticketMessageEl.textContent = data.ticket.message;
+            ticketRepliesEl.textContent = "";
+            (data.replies || []).forEach(function (reply) {
+                var row = document.createElement("p");
+                row.className = "support-agent-msg in";
+                row.textContent = reply.author + ": " + reply.body;
+                ticketRepliesEl.appendChild(row);
+            });
+            refreshTickets();
+        }).catch(function (err) { showNotice(err.message || "تیکت در دسترس نیست."); });
+    }
+
+    ticketReplyForm.addEventListener("submit", function (evt) {
+        evt.preventDefault();
+        if (!currentTicket || !ticketReplyInput.value.trim()) return;
+        api(ticketsUrl + currentTicket + "/", {method: "POST", body: {body: ticketReplyInput.value.trim()}})
+            .then(function () { ticketReplyInput.value = ""; return openTicket(currentTicket); })
+            .catch(function (err) { showNotice(err.message || "ارسال پاسخ ناموفق بود."); });
+    });
+
     function refreshRooms() {
         return api(roomsUrl)
             .then(function (data) {
+                chatUnreadEl.textContent = Number(data.unread_chat_count || 0).toLocaleString("fa-IR");
                 renderList(queueEl, data.queue || [], true, "صف انتظار خالی است.");
                 renderList(mineEl, data.mine || [], false, "گفت‌وگوی فعالی ندارید.");
                 renderList(recentEl, data.recent || [], false, "موردی نیست.");
@@ -141,6 +197,8 @@
 
     function openRoom(roomId) {
         showNotice("");
+        currentTicket = null;
+        ticketEl.hidden = true;
         return api(roomsUrl + roomId + "/")
             .then(function (data) {
                 current = data.room;
@@ -225,6 +283,7 @@
                     if (current && ev.room_id === current.id) reloadCurrent();
                 }
                 refreshRooms();
+                refreshTickets();
             }
         };
         ws.onclose = function () {
@@ -235,7 +294,12 @@
 
     presenceEl.textContent = "در حال اتصال…";
     refreshRooms();
+    refreshTickets();
     connectWs();
-    refreshTimer = setInterval(refreshRooms, 15000);
+    refreshTimer = setInterval(function () {
+        refreshRooms();
+        refreshTickets();
+        reloadCurrent();
+    }, 10000);
     window.addEventListener("beforeunload", function () { clearInterval(refreshTimer); });
 })();

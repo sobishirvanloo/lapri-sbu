@@ -17,14 +17,21 @@
      class="support-agent"
      dir="rtl"
      data-rooms-url="{% url 'support:api_rooms' %}"
+     data-tickets-url="{% url 'support:api_tickets' %}"
      data-my-id="{{ user.pk }}"
      data-csrf-token="{{ csrf_token }}">
     <h1>پشتیبانی آنلاین</h1>
     <p class="support-agent-status">وضعیت حضور شما: <strong id="agent-presence">در حال اتصال…</strong></p>
+    <div class="support-agent-status" role="status" aria-live="polite">
+        پیام‌های چت خوانده‌نشده: <strong id="agent-chat-unread">۰</strong> ·
+        تیکت‌های خوانده‌نشده: <strong id="agent-ticket-unread">۰</strong>
+    </div>
     <p id="agent-panel-notice" class="support-agent-notice" hidden></p>
 
     <div class="support-agent-layout">
         <aside class="support-agent-sidebar">
+            <h2>تیکت‌ها</h2>
+            <div id="agent-tickets" class="support-room-list"></div>
             <h2>صف انتظار</h2>
             <div id="agent-queue" class="support-room-list"></div>
             <h2>گفت‌وگوهای من</h2>
@@ -33,6 +40,15 @@
             <div id="agent-recent" class="support-room-list"></div>
         </aside>
 
+        <section class="support-agent-chat" id="agent-ticket" hidden>
+            <h2 id="agent-ticket-subject"></h2>
+            <p id="agent-ticket-message" class="support-agent-msg in" style="white-space:pre-wrap"></p>
+            <div id="agent-ticket-replies" aria-live="polite"></div>
+            <form id="agent-ticket-reply-form" class="support-agent-reply" autocomplete="off">
+                <textarea id="agent-ticket-reply-input" rows="3" maxlength="4000" required placeholder="پاسخ به تیکت…"></textarea>
+                <button type="submit">ارسال پاسخ</button>
+            </form>
+        </section>
         <section class="support-agent-chat" id="agent-chat" hidden>
             <header>
                 <div>
