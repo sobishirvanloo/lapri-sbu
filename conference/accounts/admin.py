@@ -448,6 +448,58 @@ class ReviewerSiteUserAdmin(BaseSiteUserAdmin):
 class StudentSiteUserAdmin(BaseSiteUserAdmin):
     area = "student"
     area_role = User.Roles.STUDENT
+    ordering = ("-date_joined", "-pk")
+    list_display = ("approved_avatar_preview", "username", "display_name", "role", "email",
+                    "phone", "is_active", "date_joined_jalali")
+
+    def get_queryset(self, request):
+        if request.user.is_superuser:
+            return super().get_queryset(request)
+        return User.objects.filter(role__in=(User.Roles.STUDENT, User.Roles.PROFESSOR),
+                                   is_staff=False, is_superuser=False)
+
+    def save_model(self, request, obj, form, change):
+        # The student-area manager may edit a professor's profile, but may not
+        # silently turn the account into a student or grant administrative access.
+        if not request.user.is_superuser and change:
+            original = self.get_queryset(request).filter(pk=obj.pk).first()
+            if original is None:
+                raise PermissionDenied
+            obj.role = original.role
+        if request.user.is_superuser:
+            return super().save_model(request, obj, form, change)
+        obj.is_staff = False
+        obj.is_superuser = False
+        if obj.role == self.area_role:
+            return super().save_model(request, obj, form, change)
+        return AuditAdminMixin.save_model(self, request, obj, form, change)
+
+    def get_urls(self):
+        return [path('<int:user_id>/avatar/', self.admin_site.admin_view(self.avatar_preview),
+                     name='accounts_user_avatar_preview')] + super().get_urls()
+
+    @admin.display(description='تصویر پروفایل')
+    def approved_avatar_preview(self, obj):
+        if not obj.avatar:
+            return '—'
+        url = reverse('student_admin:accounts_user_avatar_preview', args=[obj.pk])
+        return format_html('<img src="{}" width="46" height="46" style="object-fit:cover;border-radius:50%" alt="تصویر {}">', url, obj.username)
+
+    def avatar_preview(self, request, user_id):
+        if not self.has_view_permission(request):
+            raise PermissionDenied
+        person = get_object_or_404(self.get_queryset(request), pk=user_id)
+        if not person.avatar:
+            raise Http404
+        try:
+            stream = person.avatar.open('rb')
+        except (OSError, ValueError) as exc:
+            raise Http404 from exc
+        response = FileResponse(stream, content_type='image/webp')
+        response['Cache-Control'] = 'private, no-store'
+        response['X-Content-Type-Options'] = 'nosniff'
+        response['Content-Security-Policy'] = "default-src 'none'; sandbox"
+        return response
 
 
 @admin.register(User, site=creator_admin_site)

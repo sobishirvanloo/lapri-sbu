@@ -281,14 +281,17 @@ class ProfessorPortalTests(TestCase):
                 self.assertRedirects(self.sign_in(person, role, password), f'/{role}/')
                 self.assertEqual(len(mail.outbox), 0)
 
-    def test_professor_profiles_are_not_editable_by_other_area_managers(self):
-        for actor, site in ((self.manager, 'reviewer'), (self.students, 'student')):
-            self.client.force_login(actor)
-            users = f'/{site}/admin/accounts/user/'
-            self.assertNotContains(self.client.get(users), self.professor.username)
-            self.assertNotEqual(self.client.get(f'{users}{self.professor.pk}/change/').status_code, 200)
-            audit = self.client.get(f'/{site}/admin/audit/auditlog/')
-            self.assertNotContains(audit, self.professor.username)
+    def test_professor_profiles_are_editable_only_by_participant_manager(self):
+        self.client.force_login(self.manager)
+        users = '/reviewer/admin/accounts/user/'
+        self.assertNotContains(self.client.get(users), self.professor.username)
+        self.assertNotEqual(self.client.get(f'{users}{self.professor.pk}/change/').status_code, 200)
+        self.client.force_login(self.students)
+        users = '/student/admin/accounts/user/'
+        self.assertContains(self.client.get(users), self.professor.username)
+        self.assertEqual(self.client.get(f'{users}{self.professor.pk}/change/').status_code, 200)
+        audit = self.client.get('/student/admin/audit/auditlog/')
+        self.assertNotContains(audit, self.professor.username)
 
     def test_direct_finalization_rechecks_the_reviewer(self):
         draft = Review.objects.create(assignment=self.own)
