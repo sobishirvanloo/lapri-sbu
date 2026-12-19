@@ -4,6 +4,7 @@ The landing page and any extra pages are rendered by Django from these
 models, so the ``creator_admin`` role can change the site without touching
 files on disk.
 """
+from pathlib import Path
 from uuid import uuid4
 from urllib.parse import urlsplit
 
@@ -374,6 +375,37 @@ class Topic(Illustrated):
         return self.title
 
 
+def page_document_path(instance, filename):
+    return f'page-documents/{uuid4().hex}{Path(filename).suffix.lower()}'
+
+
+def validate_page_document(value):
+    """Keep the public inline viewer restricted to browser-native safe formats."""
+    extension = Path(value.name).suffix.lower()
+    formats = {'.jpg': 'JPEG', '.jpeg': 'JPEG', '.png': 'PNG', '.webp': 'WEBP'}
+    try:
+        if value.size > 20 * 1024 * 1024:
+            raise ValidationError('حجم فایل نباید بیشتر از ۲۰ مگابایت باشد.')
+        value.seek(0)
+        if extension == '.pdf':
+            if value.read(5) != b'%PDF-':
+                raise ValidationError('فایل PDF معتبر نیست.')
+            value.seek(max(value.size - 1024, 0))
+            if b'%%EOF' not in value.read():
+                raise ValidationError('فایل PDF معتبر نیست.')
+        elif extension in formats:
+            with Image.open(value) as image:
+                if image.format != formats[extension] or image.width * image.height > 20000000 or getattr(image, 'is_animated', False):
+                    raise ValidationError('تصویر ثابت JPEG، PNG یا WebP با حداکثر ۲۰ مگاپیکسل انتخاب کنید.')
+                image.verify()
+        else:
+            raise ValidationError('فقط فایل‌های PDF، JPEG، PNG یا WebP قابل نمایش هستند.')
+    except (OSError, ValueError, SyntaxError, Image.DecompressionBombError) as exc:
+        raise ValidationError('فایل انتخاب‌شده معتبر نیست.') from exc
+    finally:
+        value.seek(0)
+
+
 class Page(Illustrated):
     slug = models.SlugField(
         max_length=160,
@@ -388,6 +420,11 @@ class Page(Illustrated):
         blank=True,
         verbose_name="محتوا (HTML)",
         help_text="می‌توانید از تگ‌های HTML استفاده کنید. این محتوا فقط توسط مدیران محتوا نوشته می‌شود.",
+    )
+    document = models.FileField(
+        'فایل نمایش تمام‌صفحه', blank=True, upload_to=page_document_path,
+        validators=[validate_page_document],
+        help_text='اختیاری؛ PDF یا تصویر JPEG/PNG/WebP، حداکثر ۲۰ مگابایت. با بارگذاری فایل، به‌جای متن صفحه نمایش داده می‌شود.',
     )
     show_in_nav = models.BooleanField(default=True, verbose_name="نمایش در منو")
     nav_label = models.CharField(

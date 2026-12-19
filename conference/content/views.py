@@ -1,7 +1,9 @@
 """Public site rendered from the editable content models."""
+from pathlib import Path
+
 from django.conf import settings
 from django.db.models import Exists, Q
-from django.http import Http404
+from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, render
 from django.views.static import serve as static_serve
 
@@ -33,8 +35,8 @@ def public_context():
     return {
         'site_settings': SiteSettings.load(),
         'site_copy': resolve_copy(TextGroup.overrides_map(SITE_COPY.keys()), SITE_COPY.keys()),
-        'people_pages': [page for page in pages if page.slug in people_slugs],
-        'nav_pages': [page for page in pages if page.slug not in people_slugs],
+        'people_pages': [page for page in pages if page.slug in people_slugs and not page.document],
+        'nav_pages': [page for page in pages if page.slug not in people_slugs or page.document],
     }
 
 
@@ -65,11 +67,49 @@ def committee(request):
 
 def page_detail(request, slug):
     page = get_object_or_404(Page, slug=slug, is_published=True)
+    if page.document:
+        return render(request, 'content/page_document.html', {'page': page})
     context = {
         **public_context(),
         "page": page,
     }
     return render(request, "content/page.html", context)
+
+
+DOCUMENT_TYPES = {'.pdf': 'application/pdf', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
+                  '.png': 'image/png', '.webp': 'image/webp'}
+
+
+def _page_document_response(slug, *, download):
+    page = get_object_or_404(Page, slug=slug, is_published=True)
+    if not page.document:
+        raise Http404
+    extension = Path(page.document.name).suffix.lower()
+    content_type = DOCUMENT_TYPES.get(extension)
+    if content_type is None:
+        raise Http404
+    try:
+        stream = page.document.open('rb')
+    except (OSError, ValueError) as exc:
+        raise Http404 from exc
+    response = FileResponse(stream, as_attachment=download,
+                            filename=f'{page.slug}{extension}', content_type=content_type)
+    response['Cache-Control'] = 'private, no-store'
+    response['X-Content-Type-Options'] = 'nosniff'
+    response['Cross-Origin-Resource-Policy'] = 'same-origin'
+    if not download:
+        # The site defaults to DENY; allow only this published file to be
+        # framed by its same-origin full-viewport document page.
+        response['X-Frame-Options'] = 'SAMEORIGIN'
+    return response
+
+
+def page_file(request, slug):
+    return _page_document_response(slug, download=False)
+
+
+def page_download(request, slug):
+    return _page_document_response(slug, download=True)
 
 
 def published_yalda_event():

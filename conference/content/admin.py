@@ -350,6 +350,11 @@ class TopicAdmin(OrderedPublishAdmin):
 
 @admin.register(Page, site=creator_admin_site)
 class PageAdmin(AuditAdminMixin, CsvExportMixin, admin.ModelAdmin):
+    fieldsets = (
+        ('صفحه', {'fields': ('title', 'slug', 'meta_description', 'body', 'background')}),
+        ('فایل تمام‌صفحه', {'fields': ('document',), 'description': 'در صورت بارگذاری، لینک صفحه فایل را تمام‌صفحه نمایش می‌دهد و دکمهٔ دانلود دارد.'}),
+        ('نمایش در منوی «بیشتر»', {'fields': ('show_in_nav', 'nav_label', 'order', 'is_published')}),
+    )
     list_display = (
         "order",
         "title",

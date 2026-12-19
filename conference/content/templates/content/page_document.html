@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="{{ page.meta_description }}">
+    <title>{{ page.title }} | نمایش فایل</title>
+    <link rel="icon" type="image/png" href="/assets/img/favicon.png">
+    <link rel="stylesheet" href="/assets/css/conference.css?v=17">
+    <style>
+        html, body { width:100%; height:100%; margin:0; overflow:hidden; background:#00142b; }
+        .document-frame { display:block; width:100%; height:100dvh; border:0; background:#f4f5f7; }
+        .document-actions {
+            position:fixed; inset-inline-start:clamp(12px,3vw,32px); bottom:max(16px,env(safe-area-inset-bottom));
+            z-index:2; display:flex; gap:10px; align-items:center; padding:8px;
+            border:1px solid #38658c; border-radius:16px; background:#001d3d;
+            box-shadow:0 12px 36px rgba(0,0,0,.35);
+        }
+        .document-actions a { display:inline-flex; align-items:center; justify-content:center;
+            min-height:42px; padding:7px 16px; border-radius:10px; color:#fff; text-decoration:none;
+            font-weight:700; white-space:nowrap; }
+        .document-actions a:hover, .document-actions a:focus-visible { background:#16456e; }
+        .document-actions .download { background:var(--gold); color:#00142b; }
+        .document-actions .download:hover, .document-actions .download:focus-visible { background:#ffdf78; }
+        @media (max-width:480px) {
+            .document-actions { inset-inline-end:12px; inset-inline-start:12px; justify-content:center; }
+            .document-actions a { flex:1; font-size:14px; padding-inline:8px; }
+        }
+    </style>
+</head>
+<body>
+    <iframe class="document-frame" src="{% url 'content:page_file' page.slug %}" title="فایل {{ page.title }}">
+        <p>نمایش فایل در مرورگر شما ممکن نیست. <a href="{% url 'content:page_download' page.slug %}">دریافت فایل</a></p>
+    </iframe>
+    <nav class="document-actions" aria-label="ابزارهای فایل">
+        <a href="{% url 'content:home' %}">بازگشت به سایت</a>
+        <a class="download" href="{% url 'content:page_download' page.slug %}">دانلود فایل ↓</a>
+    </nav>
+</body>
+</html>
