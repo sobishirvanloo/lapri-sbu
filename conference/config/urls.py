@@ -15,9 +15,8 @@ urlpatterns = [
     path("reviewer/admin/", reviewer_admin_site.urls),
     path("student/admin/", student_admin_site.urls),
     path("creator/admin/", creator_admin_site.urls),
-    # Reviewer area
+    # Shared judging only; historical assignments remain in the database.
     path("reviewer/", include("reviews.urls")),
-    path("reviewer/", include("accounts.urls_reviewer")),
     path("professor/", include("accounts.urls_professor")),
     # Student area
     path("student/", include("accounts.urls_student")),

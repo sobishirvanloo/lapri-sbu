@@ -61,70 +61,22 @@ class AdminSiteIsolationTests(TestCase):
 
     def test_admin_sites_are_area_scoped(self):
         self.client.force_login(self.superadmin)
-        # Papers are only registered on the reviewer site.
+        # The archived paper model is not exposed in any management site.
         self.assertEqual(
-            self.client.get("/reviewer/admin/reviews/paper/").status_code, 200
+            self.client.get("/reviewer/admin/reviews/paper/").status_code, 404
         )
         self.assertEqual(
             self.client.get("/student/admin/reviews/paper/").status_code, 404
         )
 
     def test_audit_log_is_read_only(self):
-        self.client.force_login(self.reviewer_admin)
+        self.client.force_login(self.superadmin)
         self.assertEqual(
-            self.client.get("/reviewer/admin/audit/auditlog/").status_code, 200
+            self.client.get("/creator/admin/audit/auditlog/").status_code, 200
         )
         self.assertEqual(
-            self.client.get("/reviewer/admin/audit/auditlog/add/").status_code, 403
+            self.client.get("/creator/admin/audit/auditlog/add/").status_code, 403
         )
-
-
-class BulkAssignTests(TestCase):
-    @classmethod
-    def setUpTestData(cls):
-        seed()
-        cls.admin = make_staff_admin(
-            "r_admin2", User.Roles.REVIEWER_ADMIN, "reviewer_admins"
-        )
-        cls.reviewer = make_reviewer("bulk-rev")
-        cls.papers = [make_paper("BA-1"), make_paper("BA-2")]
-
-    def test_bulk_assign_action_creates_missing_assignments_only(self):
-        from reviews.models import Assignment
-
-        self.client.force_login(self.admin)
-        ids = [str(p.pk) for p in self.papers]
-        # Confirmation page (no "apply" yet).
-        response = self.client.post(
-            "/reviewer/admin/reviews/paper/",
-            {"action": "assign_to_reviewer", "_selected_action": ids},
-        )
-        self.assertEqual(response.status_code, 200)
-
-        # Apply the action.
-        response = self.client.post(
-            "/reviewer/admin/reviews/paper/",
-            {
-                "action": "assign_to_reviewer",
-                "apply": "1",
-                "_selected_action": ids,
-                "reviewer": str(self.reviewer.pk),
-            },
-        )
-        self.assertEqual(response.status_code, 302)
-        self.assertEqual(Assignment.objects.filter(reviewer=self.reviewer).count(), 2)
-
-        # Running it again is idempotent.
-        self.client.post(
-            "/reviewer/admin/reviews/paper/",
-            {
-                "action": "assign_to_reviewer",
-                "apply": "1",
-                "_selected_action": ids,
-                "reviewer": str(self.reviewer.pk),
-            },
-        )
-        self.assertEqual(Assignment.objects.filter(reviewer=self.reviewer).count(), 2)
 
 
 class CreateAdminCommandTests(TestCase):
@@ -173,7 +125,7 @@ class SuperadminLogicTests(TestCase):
         self.client.force_login(self.superadmin)
         user = self.reviewer_admin
         response = self.client.post(
-            reverse("reviewer_admin:accounts_user_change", args=[user.pk]),
+            reverse("creator_admin:accounts_user_change", args=[user.pk]),
             {"username": user.username, "role": "student_admin", "is_active": "on",
              "groups": list(user.groups.values_list("pk", flat=True)), "_save": "ذخیره"},
         )
@@ -184,48 +136,12 @@ class SuperadminLogicTests(TestCase):
         self.client.force_login(user)
         self.assertEqual(self.client.get("/student/admin/").status_code, 200)
 
-    def test_superadmin_sees_all_users_on_reviewer_site(self):
-        self.client.force_login(self.superadmin)
-        response = self.client.get("/reviewer/admin/accounts/user/")
-        self.assertEqual(response.status_code, 200)
-        for username in ("plain-rev", "plain-stu", "rev-admin2", "super2"):
-            with self.subTest(username=username):
-                self.assertContains(response, username)
-
-    def test_reviewer_admin_cannot_escalate_role_or_group(self):
-        from django.contrib.auth.models import Group
-        from django.urls import reverse
-
-        self.client.force_login(self.reviewer_admin)
-        group = Group.objects.get(name="reviewer_admins")
-        response = self.client.post(
-            reverse("reviewer_admin:accounts_user_change", args=[self.reviewer.pk]),
-            {
-                "username": self.reviewer.username,
-                "first_name": self.reviewer.first_name,
-                "last_name": self.reviewer.last_name,
-                "email": self.reviewer.email,
-                "is_active": "on",
-                "role": User.Roles.SUPERADMIN,
-                "is_staff": "on",
-                "is_superuser": "on",
-                "groups": [str(group.pk)],
-                "_save": "ذخیره",
-            },
-        )
-        self.assertEqual(response.status_code, 302)
-        self.reviewer.refresh_from_db()
-        self.assertEqual(self.reviewer.role, User.Roles.REVIEWER)
-        self.assertFalse(self.reviewer.is_staff)
-        self.assertFalse(self.reviewer.is_superuser)
-        self.assertFalse(self.reviewer.groups.filter(name="reviewer_admins").exists())
-
     def test_last_superadmin_cannot_demote_itself(self):
         from django.urls import reverse
 
         self.client.force_login(self.superadmin)
         response = self.client.post(
-            reverse("reviewer_admin:accounts_user_change", args=[self.superadmin.pk]),
+            reverse("creator_admin:accounts_user_change", args=[self.superadmin.pk]),
             {
                 "username": self.superadmin.username,
                 "first_name": "",
@@ -251,7 +167,7 @@ class SuperadminLogicTests(TestCase):
             area="system", event="admin_change", object_repr="SYSTEM-MARKER"
         )
         self.client.force_login(self.superadmin)
-        response = self.client.get("/reviewer/admin/audit/auditlog/")
+        response = self.client.get("/creator/admin/audit/auditlog/")
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "SYSTEM-MARKER")
 
@@ -283,37 +199,6 @@ class AdminUserCreationTests(TestCase):
         data.update(extra)
         return self.client.post(url, data)
 
-    def test_reviewer_admin_can_create_only_plain_reviewer(self):
-        self.client.force_login(self.reviewer_admin)
-        response = self._post_add(
-            "/reviewer/admin/accounts/user/add/",
-            "made-by-area-admin",
-            role=User.Roles.SUPERADMIN,
-            is_staff="on",
-            is_superuser="on",
-        )
-        self.assertEqual(response.status_code, 302)
-        user = User.objects.get(username="made-by-area-admin")
-        self.assertEqual(user.role, User.Roles.REVIEWER)
-        self.assertFalse(user.is_staff)
-        self.assertFalse(user.is_superuser)
-        self.assertFalse(user.groups.filter(name="reviewer_admins").exists())
-
-    def test_superadmin_can_create_reviewer_admin_with_group(self):
-        self.client.force_login(self.superadmin)
-        response = self._post_add(
-            "/reviewer/admin/accounts/user/add/",
-            "made-admin",
-            role=User.Roles.REVIEWER_ADMIN,
-        )
-        self.assertEqual(response.status_code, 302)
-        user = User.objects.get(username="made-admin")
-        self.assertEqual(user.role, User.Roles.REVIEWER_ADMIN)
-        self.assertTrue(user.is_staff)
-        self.assertFalse(user.is_superuser)
-        self.assertTrue(user.groups.filter(name="reviewer_admins").exists())
-        self.assertFalse(user.groups.filter(name="student_admins").exists())
-
     def test_deactivated_user_session_is_rejected(self):
         self.client.force_login(self.reviewer_admin)
         self.reviewer_admin.is_active = False
@@ -322,8 +207,7 @@ class AdminUserCreationTests(TestCase):
         # the panel and the admin redirect to the login page instead of
         # serving content.
         panel = self.client.get("/reviewer/")
-        self.assertEqual(panel.status_code, 302)
-        self.assertIn("/reviewer/login/", panel["Location"])
+        self.assertEqual(panel.status_code, 404)
         self.assertEqual(self.client.get("/reviewer/admin/").status_code, 302)
 
 
@@ -364,47 +248,6 @@ class SuperadminSafetyCommandTests(TestCase):
                 verbosity=0,
             )
         self.assertTrue(User.objects.get(username="only-root").is_superuser)
-
-
-class ReviewerDeletionSafetyTests(TestCase):
-    @classmethod
-    def setUpTestData(cls):
-        seed()
-        cls.superadmin = User.objects.create_superuser(
-            username="del-root",
-            password="Str0ng-Passw0rd!",
-            email="del-root@example.com",
-        )
-        cls.reviewer = make_reviewer("locked-rev", email="locked@example.com")
-        paper = make_paper("DEL-01")
-        assignment = assign(cls.reviewer, paper)
-        from reviews.models import Review
-
-        Review.objects.create(assignment=assignment, status=Review.Status.FINAL)
-
-    def test_reviewer_with_final_review_cannot_be_deleted(self):
-        from django.urls import reverse
-
-        self.client.force_login(self.superadmin)
-        response = self.client.get(
-            reverse("reviewer_admin:accounts_user_delete", args=[self.reviewer.pk])
-        )
-        self.assertEqual(response.status_code, 403)
-        self.assertTrue(User.objects.filter(pk=self.reviewer.pk).exists())
-
-    def test_reviewer_with_final_review_can_be_deactivated(self):
-        from django.urls import reverse
-
-        self.client.force_login(self.superadmin)
-        self.client.post(
-            reverse("reviewer_admin:accounts_user_changelist"),
-            {
-                "action": "deactivate_users",
-                "_selected_action": [str(self.reviewer.pk)],
-            },
-        )
-        self.reviewer.refresh_from_db()
-        self.assertFalse(self.reviewer.is_active)
 
 
 class StudentParticipantDeletionRegressionTests(TestCase):

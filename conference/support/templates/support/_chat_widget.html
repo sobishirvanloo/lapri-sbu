@@ -43,7 +43,6 @@
                 <div class="support-chat-guest-links">
                     <a href="{% url 'student:login' %}?next={{ request.path|urlencode }}">ورود دانشجویان</a>
                     <a href="{% url 'professor:login' %}?next={{ request.path|urlencode }}">ورود اساتید</a>
-                    <a href="{% url 'reviewer:login' %}?next={{ request.path|urlencode }}">ورود داوران</a>
                 </div>
                 <a class="support-chat-contact-link" href="{% url 'support:contact' %}">{{ chat_settings.contact_link_label|default:'صفحه ارتباط با ما و ثبت تیکت' }}</a>
             </div>

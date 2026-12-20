@@ -10,7 +10,7 @@ class ChallengeSecurityTests(TestCase):
         cache.clear()
 
     def test_login_challenge_is_required_and_rendered_on_all_portals(self):
-        for path in ('/student/login/', '/professor/login/', '/reviewer/login/', '/creator/login/', '/support/login/', '/student/admin/login/'):
+        for path in ('/student/login/', '/professor/login/', '/reviewer/admin/login/', '/creator/login/', '/support/login/', '/student/admin/login/'):
             client = Client()
             page = client.get(path)
             self.assertContains(page, 'name="challenge_answer"')

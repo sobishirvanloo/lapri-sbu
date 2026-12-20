@@ -123,6 +123,33 @@ class SharedReviewsTests(TestCase):
         self.assertEqual(self.client.post(delete, {}).status_code, 302)
         self.assertFalse(SharedReview.objects.exists())
 
+    def test_shared_form_validates_scores_and_ignores_client_totals(self):
+        from audit.models import AuditLog
+
+        self.configure()
+        for kind in ('oral', 'poster'):
+            judge = Client()
+            self.enter(kind, judge)
+            entry = SharedEntry.objects.create(kind=kind, code='FORM-001')
+            url = self.url('form', kind, entry.pk)
+            valid = self.data(kind)
+            field = next(name for name in valid if name.startswith('score_'))
+            for bad in ('', '-1', '1.5', '999'):
+                with self.subTest(kind=kind, bad=bad):
+                    result = judge.post(url, {**valid, field: bad})
+                    self.assertEqual(result.status_code, 200)
+                    self.assertIn(field, result.context['form'].errors)
+                    self.assertFalse(entry.forms.exists())
+            result = judge.post(url, {**valid, field: '۰', 'total': '999999', 'action': 'draft'})
+            self.assertEqual(result.status_code, 302)
+            record = entry.forms.get()
+            self.assertEqual(record.total, sum(v for k, v in record.answers.items() if k.startswith('score_')))
+            self.assertEqual(record.answers[field], 0)
+            self.assertTrue(AuditLog.objects.filter(event=AuditLog.Event.REVIEW_FINALIZED,
+                                                    object_repr=f'{kind}:{entry.code}').exists())
+            self.assertEqual(judge.post(url, valid).status_code, 409)
+            self.assertEqual(entry.forms.count(), 1)
+
     def test_long_pdf_answer_keeps_its_tail(self):
         self.configure()
         judge = Client()
@@ -155,19 +182,34 @@ class SharedReviewsTests(TestCase):
         self.assertRedirects(client.get(self.url('index', 'oral')), login_url)
         self.assertFalse(entry.forms.exists())
 
-    def test_activation_preserves_legacy_review_but_disables_legacy_submission(self):
+    def test_legacy_assignment_workflow_is_not_exposed_even_before_setup(self):
         reviewer = make_reviewer()
         assignment = assign(reviewer, make_paper())
-        legacy = Client()
-        legacy.force_login(reviewer)
-        url = reverse('reviews:oral_detail', args=[assignment.pk])
-        self.assertEqual(legacy.post(url, {**self.data('oral'), 'action': 'draft'}).status_code, 302)
+        retired = ('/reviewer/', '/reviewer/login/', '/reviewer/oral/', '/reviewer/poster/',
+                   f'/reviewer/oral/{assignment.pk}/', f'/reviewer/print/{assignment.pk}/',
+                   f'/reviewer/paper/{assignment.pk}/download/', '/reviewer/admin/reviews/assignment/add/',
+                   '/reviewer/admin/reviews/paper/bulk-upload/', '/reviewer/admin/reviews/review/results/',
+                   '/reviewer/admin/accounts/user/professor-access/')
+        self.client.force_login(self.admin)
+        for path in retired:
+            with self.subTest(path=path):
+                self.assertEqual(self.client.get(path).status_code, 404)
+                self.assertEqual(self.client.post(path, {}).status_code, 404)
+        home = self.client.get('/')
+        self.assertNotContains(home, '/reviewer/login/')
+        self.assertNotContains(home, '/reviewer/shared/')
+        self.assertContains(self.client.get(reverse('reviewer_admin:index')), 'بارگذاری شماره‌ها')
+        self.assertTrue(type(assignment).objects.filter(pk=assignment.pk).exists())
+
+    def test_legacy_review_remains_stored_after_shared_setup(self):
+        from reviews.models import Review
+
+        assignment = assign(make_reviewer(), make_paper())
+        previous = Review.objects.create(assignment=assignment)
         self.configure()
-        self.assertEqual(legacy.post(url, {**self.data('oral'), 'action': 'final'}).status_code, 403)
-        self.assertEqual(assignment.review.status, 'draft')
-        self.assertEqual(legacy.get(url).status_code, 200)
-        self.assertNotContains(self.client.get('/'), self.url('login', 'oral'))
-        self.assertNotContains(self.client.get('/'), self.url('login', 'poster'))
+        previous.refresh_from_db()
+        self.assertEqual(previous.status, 'draft')
+        self.assertFalse(SharedReview.objects.exists())
 
     def test_bulk_export_contains_every_field_and_keeps_kinds_separate(self):
         self.configure()

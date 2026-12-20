@@ -124,9 +124,7 @@ class ReviewerBankTests(TestCase):
             email="m.rezaei@example.ac.ir",
         )
         for prefix, actor in (
-            ("/reviewer/admin", self.reviewer_admin),
             ("/student/admin", self.student_admin),
-            ("/reviewer/admin", self.superadmin),
         ):
             self.client.force_login(actor)
             url = f"{prefix}/content/reviewerbankentry/"

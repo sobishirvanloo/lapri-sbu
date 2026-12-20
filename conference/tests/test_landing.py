@@ -10,7 +10,7 @@ class LandingTests(TestCase):
         page = self.client.get('/')
         for device in ('mobile', 'desktop'):
             self.assertContains(page, f'final_banner_{device}.jpeg')
-        for area in ('professor', 'student', 'reviewer'):
+        for area in ('professor', 'student'):
             self.assertContains(page, f'href="{reverse(area + ":login")}"')
         self.assertNotContains(page, f'href="{reverse("creator:login")}"')
         for area in ('student', 'reviewer', 'creator'):
@@ -59,7 +59,7 @@ class LandingTests(TestCase):
     def test_dual_access(self):
         self.client.force_login(make_user('faculty', 'reviewer'))
         home = self.client.get('/')
-        for area in ('reviewer', 'professor'):
+        for area in ('professor',):
             self.assertContains(home, f'href="/{area}/"')
         self.assertNotContains(home, 'href="/student/admin/"')
 

@@ -315,7 +315,7 @@ CONFERENCE_TITLE = env(
 CONFERENCE_SHORT_TITLE = env("CONFERENCE_SHORT_TITLE", "کنفرانس اپتیک و فوتونیک ایران")
 
 LOGIN_URL = "/reviewer/login/"
-LOGIN_REDIRECT_URL = "/reviewer/"
+LOGIN_REDIRECT_URL = "/"
 LOGOUT_REDIRECT_URL = "/reviewer/login/"
 
 # ---------------------------------------------------------------------------

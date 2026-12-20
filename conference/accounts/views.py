@@ -466,13 +466,13 @@ class StudentComingSoonView(RoleRequiredMixin, TemplateView):
 
 def _profile_links(user):
     if user.is_superuser:
-        return reverse("reviewer:dashboard"), reverse("reviewer:password_change"), AuditLog.Area.SYSTEM
+        return reverse("reviewer_admin:index"), reverse("creator:password_change"), AuditLog.Area.SYSTEM
     mapping = {
         User.Roles.STUDENT: ("student:dashboard", "student:password_change", AuditLog.Area.STUDENT),
         User.Roles.STUDENT_ADMIN: ("student:dashboard", "student:password_change", AuditLog.Area.STUDENT),
         User.Roles.PROFESSOR: ("professor:dashboard", "professor:password_change", AuditLog.Area.PROFESSOR),
-        User.Roles.REVIEWER: ("reviewer:dashboard", "reviewer:password_change", AuditLog.Area.REVIEWER),
-        User.Roles.REVIEWER_ADMIN: ("reviewer:dashboard", "reviewer:password_change", AuditLog.Area.REVIEWER),
+        User.Roles.REVIEWER: ("professor:dashboard", "professor:password_change", AuditLog.Area.REVIEWER),
+        User.Roles.REVIEWER_ADMIN: ("reviewer_admin:index", "reviewer_admin:password_change", AuditLog.Area.REVIEWER),
         User.Roles.CREATOR_ADMIN: ("creator:dashboard", "creator:password_change", AuditLog.Area.CREATOR),
         User.Roles.PHOTO_MODERATOR: ("creator_admin:photo_review", "creator:password_change", AuditLog.Area.CREATOR),
         User.Roles.SUPPORT_AGENT: ("support:panel", "support:password_change", AuditLog.Area.SUPPORT),

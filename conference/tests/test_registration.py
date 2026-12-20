@@ -146,7 +146,7 @@ class RegistrationTests(TestCase):
             self.assertFalse(person.is_staff or person.is_superuser or person.groups.exists())
             self.assertEqual(identify_hasher(person.password).algorithm, 'argon2')
             self.assertTrue(person.check_password(self.secret))
-            self.assertEqual(c.get('/reviewer/').status_code, 403)
+            self.assertEqual(c.get('/reviewer/').status_code, 404)
             self.assertEqual(c.post(self.url, self.data).status_code, 403)
         self.toggle()
         self.assertRedirects(self.client.post('/student/login/', {'username': 'student', 'password': self.secret}), '/student/')

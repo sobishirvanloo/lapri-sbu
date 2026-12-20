@@ -31,13 +31,7 @@
             {% if request.resolver_match.namespace == 'reviewer_admin' %}
                 <span class="adm-nav-label">دسترسی سریع داوری:</span>
                 <a class="adm-pill{% if request.resolver_match.url_name == 'index' %} is-active{% endif %}" href="{% url 'reviewer_admin:index' %}">صفحه اصلی پنل</a>
-                <a class="adm-pill{% if request.resolver_match.url_name == 'reviews_paper_changelist' %} is-active{% endif %}" href="{% url 'reviewer_admin:reviews_paper_changelist' %}">مقالات</a>
-                <a class="adm-pill{% if request.resolver_match.url_name == 'reviews_paper_bulk_upload' %} is-active{% endif %}" href="{% url 'reviewer_admin:reviews_paper_bulk_upload' %}">بارگذاری ZIP و CSV</a>
-                <a class="adm-pill{% if request.resolver_match.url_name == 'reviews_reviewsection_changelist' %} is-active{% endif %}" href="{% url 'reviewer_admin:reviews_reviewsection_changelist' %}">بخش‌های داوری</a>
-                <a class="adm-pill{% if request.resolver_match.url_name == 'professor_access' %} is-active{% endif %}" href="{% url 'reviewer_admin:professor_access' %}">دسترسی اساتید</a>
-                <a class="adm-pill{% if request.resolver_match.url_name == 'reviews_assignment_changelist' %} is-active{% endif %}" href="{% url 'reviewer_admin:reviews_assignment_changelist' %}">تخصیص‌ها</a>
-                <a class="adm-pill{% if request.resolver_match.url_name == 'reviews_review_all_reviews' %} is-active{% endif %}" href="{% url 'reviewer_admin:reviews_review_all_reviews' %}">همه فرم‌ها و دانلود</a>
-                <a class="adm-pill{% if request.resolver_match.url_name == 'reviews_review_results' %} is-active{% endif %}" href="{% url 'reviewer_admin:reviews_review_results' %}">نتایج و رتبه‌بندی</a>
+                <a class="adm-pill{% if request.resolver_match.url_name == 'shared_review_access' %} is-active{% endif %}" href="{% url 'reviewer_admin:shared_review_access' %}">تنظیم ورود مشترک</a>
             {% elif request.resolver_match.namespace == 'student_admin' %}
                 <span class="adm-nav-label">دسترسی سریع شرکت‌کنندگان:</span>
                 <a class="adm-pill{% if request.resolver_match.url_name == 'index' %} is-active{% endif %}" href="{% url 'student_admin:index' %}">صفحه اصلی پنل</a>

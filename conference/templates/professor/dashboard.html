@@ -4,7 +4,6 @@
 {% block content %}
 <div class="faculty-heading">
   <div><h1 class="page-title">داشبورد اساتید</h1><p class="muted"><bdi>{{ user.display_name }}</bdi> گرامی، خوش آمدید.</p></div>
-  {% if user.is_reviewer or user.is_superuser %}<a class="btn btn-primary" href="{% url 'reviewer:dashboard' %}">رفتن به پنل داوری</a>{% endif %}
 </div>
 <div class="cards">
   <a class="card" href="{% url 'professor:lunch' %}"><h2>رزرو غذا</h2><p>انتخاب وعده‌ها و محاسبه هزینه تغذیه</p></a>

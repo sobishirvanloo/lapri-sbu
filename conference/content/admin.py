@@ -10,7 +10,7 @@ from django.shortcuts import get_object_or_404
 from django.urls import path, reverse
 from django.utils.html import format_html
 
-from admin_sites import creator_admin_site, reviewer_admin_site, student_admin_site
+from admin_sites import creator_admin_site, student_admin_site
 from audit.admin_mixins import AuditAdminMixin, CsvExportMixin
 from audit.models import AuditLog
 from audit.utils import log_event
@@ -810,5 +810,4 @@ class ReviewerBankEntryAdmin(AuditAdminMixin, CsvExportMixin, admin.ModelAdmin):
         return False
 
 
-reviewer_admin_site.register(ReviewerBankEntry, ReviewerBankEntryAdmin)
 student_admin_site.register(ReviewerBankEntry, ReviewerBankEntryAdmin)

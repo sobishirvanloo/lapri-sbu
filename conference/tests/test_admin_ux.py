@@ -50,8 +50,9 @@ class UnifiedAdminUxTests(TestCase):
             self.assertNotIn("adm-superbar", html)
         if is_index:
             self.assertIn("adm-hub", html)
-            self.assertIn("adm-kpis", html)
-            self.assertIn("adm-groups", html)
+            if response.resolver_match.namespace != "reviewer_admin":
+                self.assertIn("adm-kpis", html)
+                self.assertIn("adm-groups", html)
         else:
             self.assertIn('class="breadcrumbs"', html)
 
@@ -60,30 +61,10 @@ class UnifiedAdminUxTests(TestCase):
         index = self.client.get(reverse("reviewer_admin:index"))
         self._assert_clean_admin_chrome(index, "reviewer_admin", is_index=True)
 
-        pages = [
-            reverse("reviewer_admin:reviews_paper_changelist"),
-            reverse("reviewer_admin:reviews_paper_add"),
-            reverse("reviewer_admin:reviews_paper_bulk_upload"),
-            reverse("reviewer_admin:reviews_reviewsection_changelist"),
-            reverse("reviewer_admin:reviews_assignment_changelist"),
-            reverse("reviewer_admin:reviews_review_changelist"),
-            reverse("reviewer_admin:reviews_review_all_reviews"),
-            reverse("reviewer_admin:reviews_review_results"),
-            reverse("reviewer_admin:reviews_criterion_changelist"),
-            reverse("reviewer_admin:professor_access"),
-            reverse("reviewer_admin:accounts_user_changelist"),
-            reverse("reviewer_admin:content_reviewerbankentry_changelist"),
-            reverse("reviewer_admin:audit_auditlog_changelist"),
-        ]
-        for url in pages:
-            with self.subTest(url=url):
-                self._assert_clean_admin_chrome(self.client.get(url), "reviewer_admin")
-
-        # Role dashboard uses unified hub layout
-        dash = self.client.get(reverse("reviewer:dashboard"))
-        self.assertEqual(dash.status_code, 200)
-        self.assertContains(dash, "adm-hub")
-        self.assertContains(dash, "adm-groups")
+        self.assertContains(index, 'بارگذاری شماره‌ها')
+        self.assertNotContains(index, 'تخصیص')
+        for name in ('shared_review_dashboard', 'shared_review_access'):
+            self._assert_clean_admin_chrome(self.client.get(reverse(f'reviewer_admin:{name}')), 'reviewer_admin')
 
     def test_student_admin_pages_are_unified_and_accessible(self):
         self.client.force_login(self.student_admin)
@@ -181,7 +162,8 @@ class UnifiedAdminUxTests(TestCase):
             resp = self.client.get(url)
             self._assert_clean_admin_chrome(resp, "", is_superuser=True, is_index=True)
             # Raw Django model drawer exists inside <details> for superadmin
-            self.assertContains(resp, "adm-raw-models")
+            if resp.resolver_match.namespace != "reviewer_admin":
+                self.assertContains(resp, "adm-raw-models")
             for href in re.findall(r'href="(/[^"#]*)"', resp.content.decode()):
                 if href.startswith(("/_static/", "/assets/")) or "export=" in href or href in ("/",):
                     continue

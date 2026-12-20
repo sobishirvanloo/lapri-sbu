@@ -34,7 +34,6 @@
                     <div class="support-login-links">
                         <a class="support-btn" href="{% url 'student:login' %}?next={{ request.path|urlencode }}">ورود دانشجویان</a>
                         <a class="support-btn ghost" href="{% url 'professor:login' %}?next={{ request.path|urlencode }}">ورود اساتید</a>
-                        <a class="support-btn ghost" href="{% url 'reviewer:login' %}?next={{ request.path|urlencode }}">ورود داوران</a>
                     </div>
                 {% elif banned %}
                     <p class="support-banned">

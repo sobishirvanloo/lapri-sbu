@@ -30,7 +30,9 @@ class RoleAdminSite(AdminSite):
     index_title = ""
 
     def has_permission(self, request):
-        user = getattr(request, "user", None)
+        return self.user_has_permission(getattr(request, "user", None))
+
+    def user_has_permission(self, user):
         if user is None or not user.is_active or not user.is_staff:
             return False
         if user.is_superuser:
@@ -129,7 +131,18 @@ class ReviewerAdminSite(RoleAdminSite):
     site_header = "مدیریت داوری"
     site_title = "مدیریت داوری"
     index_title = "مدیریت داوری"
-    index_template = "admin/reviewer_index.html"
+
+    @property
+    def login_form(self):
+        from django.contrib.admin.forms import AdminAuthenticationForm
+
+        class ReviewerAdminLoginForm(AdminAuthenticationForm):
+            def confirm_login_allowed(form, user):
+                super().confirm_login_allowed(user)
+                if not self.user_has_permission(user):
+                    raise form.get_invalid_login_error()
+
+        return ReviewerAdminLoginForm
 
     def each_context(self, request):
         context = super().each_context(request)
@@ -151,9 +164,9 @@ class ReviewerAdminSite(RoleAdminSite):
         ] + super().get_urls()
 
     def index(self, request, extra_context=None):
-        from accounts.admin_stats import reviewer_hub_stats
+        from reviews.shared_admin import dashboard
 
-        return super().index(request, {**(extra_context or {}), "review_stats": reviewer_hub_stats()})
+        return dashboard(request)
 
 
 class StudentAdminSite(RoleAdminSite):

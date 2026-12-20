@@ -10,7 +10,6 @@ from django.template.response import TemplateResponse
 from django.urls import path
 
 from accounts.models import User
-from admin_sites import reviewer_admin_site
 from audit.admin_mixins import AuditAdminMixin, CsvExportMixin
 from audit.exports import csv_response, pdf_response, xlsx_response
 from audit.models import AuditLog
@@ -72,7 +71,6 @@ class ProtectFinalReviewsMixin:
         super().delete_queryset(request, queryset)
 
 
-@admin.register(Paper, site=reviewer_admin_site)
 class PaperAdmin(ProtectFinalReviewsMixin, AuditAdminMixin, CsvExportMixin, admin.ModelAdmin):
     review_status_lookup = "assignments__review__status"
     list_display = (
@@ -253,7 +251,6 @@ class PaperAdmin(ProtectFinalReviewsMixin, AuditAdminMixin, CsvExportMixin, admi
         return response
 
 
-@admin.register(ReviewSection, site=reviewer_admin_site)
 class ReviewSectionAdmin(AuditAdminMixin, admin.ModelAdmin):
     list_display = ("category", "kind", "is_open")
     list_filter = ("kind", "is_open")
@@ -269,7 +266,6 @@ class ReviewSectionAdmin(AuditAdminMixin, admin.ModelAdmin):
         return False
 
 
-@admin.register(Criterion, site=reviewer_admin_site)
 class CriterionAdmin(AuditAdminMixin, CsvExportMixin, admin.ModelAdmin):
     list_display = (
         "form_kind",
@@ -335,7 +331,6 @@ class CriterionAdmin(AuditAdminMixin, CsvExportMixin, admin.ModelAdmin):
         )
 
 
-@admin.register(Assignment, site=reviewer_admin_site)
 class AssignmentAdmin(ProtectFinalReviewsMixin, AuditAdminMixin, CsvExportMixin, admin.ModelAdmin):
     review_status_lookup = "review__status"
     list_display = ("paper", "reviewer", "paper_kind", "review_status", "created_at_jalali")
@@ -377,7 +372,6 @@ class ScoreInline(admin.TabularInline):
         return False
 
 
-@admin.register(Review, site=reviewer_admin_site)
 class ReviewAdmin(AuditAdminMixin, CsvExportMixin, admin.ModelAdmin):
     list_display = (
         "paper_code",

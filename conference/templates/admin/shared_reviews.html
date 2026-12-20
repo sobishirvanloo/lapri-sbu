@@ -4,7 +4,7 @@
   {% url 'reviewer_admin:shared_review_dashboard' as dashboard %}
   {% if configuring %}
   <h2>تنظیم ورود مشترک</h2>
-  <p>این نام و رمز برای هر دو ورودی است و مجوز مدیریت ندارد. ذخیره، نشست‌های مشترک قبلی را باطل می‌کند و ثبت داوری از مسیر قدیمی متوقف می‌شود. سوابق قبلی حذف نمی‌شوند.</p>
+  <p>این نام و رمز برای هر دو ورودی است و مجوز مدیریت ندارد. ذخیره، نشست‌های مشترک قبلی را باطل می‌کند.</p>
   <form method="post" autocomplete="off">{% csrf_token %}{{ access_form.as_p }}<button class="adm-btn adm-btn-primary">ذخیره و فعال‌سازی</button> <a href="{{ dashboard }}">بازگشت</a></form>
   {% elif deleting %}
   <h2>حذف فرم داوری</h2>

@@ -19,7 +19,7 @@ from accounts.forms import AccountAdminPasswordForm
 from accounts.models import AvatarReview, User
 from accounts.role_assignment import ROLE_GROUPS, ADMIN_GROUPS
 from accounts.photo_moderation import approve_avatar, reject_avatar
-from admin_sites import creator_admin_site, reviewer_admin_site, student_admin_site
+from admin_sites import creator_admin_site, student_admin_site
 from audit.admin_mixins import AuditAdminMixin, CsvExportMixin
 from audit.models import AuditLog
 from audit.utils import log_event
@@ -359,7 +359,6 @@ class BaseSiteUserAdmin(AuditAdminMixin, CsvExportMixin, UserAdmin):
         return jdate(obj.last_login, "%Y/%m/%d") if obj.last_login else "—"
 
 
-@admin.register(User, site=reviewer_admin_site)
 class ReviewerSiteUserAdmin(BaseSiteUserAdmin):
     area = "reviewer"
     area_role = User.Roles.REVIEWER

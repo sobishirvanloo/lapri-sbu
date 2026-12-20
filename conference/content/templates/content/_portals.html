@@ -5,8 +5,5 @@
         {% if site_copy.public_chrome.portals_student %}<a href="{% if user.is_student or user.is_superuser %}{% url 'student:dashboard' %}{% else %}{% url 'student:login' %}{% endif %}">{{ site_copy.public_chrome.portals_student }}</a>{% endif %}
         {% if site_copy.public_chrome.portals_professor %}<a href="{% if user.role == 'professor' or user.is_reviewer or user.is_superuser %}{% url 'professor:dashboard' %}{% else %}{% url 'professor:login' %}{% endif %}">{{ site_copy.public_chrome.portals_professor }}</a>{% endif %}
 
-        {% if site_copy.public_chrome.portals_review %}<strong>{{ site_copy.public_chrome.portals_review }}</strong>{% endif %}
-        {% if site_copy.public_chrome.portals_reviewer %}<a href="{% if user.is_reviewer or user.is_superuser %}{% url 'reviewer:dashboard' %}{% else %}{% url 'reviewer:login' %}{% endif %}">{{ site_copy.public_chrome.portals_reviewer }}</a>{% endif %}
-        {% if site_copy.public_chrome.portals_reviewer_note %}<small>{{ site_copy.public_chrome.portals_reviewer_note }}</small>{% endif %}
     </div>
 </details>

@@ -252,7 +252,7 @@ class SupportChatTests(TestCase):
         self.client.force_login(self.agent)
         self.assertNotEqual(self.client.get("/reviewer/admin/").status_code, 200)
         self.assertNotEqual(self.client.get("/student/admin/").status_code, 200)
-        self.assertEqual(self.client.get("/reviewer/").status_code, 403)
+        self.assertEqual(self.client.get("/reviewer/").status_code, 404)
 
     def test_least_busy_online_agent_assignment(self):
         agent_a = make_agent("aa")
@@ -858,5 +858,5 @@ class ChatWidgetSettingsTests(TestCase):
         self.assertNotContains(home, "/creator/login/")
         self.assertContains(home, "/student/login/")
         self.assertContains(home, "/professor/login/")
-        self.assertContains(home, "/reviewer/login/")
+        self.assertNotContains(home, "/reviewer/login/")
         self.assertContains(home, 'href="/contact/"')

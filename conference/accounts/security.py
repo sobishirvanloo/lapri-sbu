@@ -36,7 +36,9 @@ class ChallengeMiddleware:
 
     def __call__(self, request):
         path = request.path_info.rstrip('/') + '/'
-        login = path.endswith('/login/') and path.startswith(('/student/', '/professor/', '/reviewer/', '/creator/', '/support/'))
+        login = path == '/reviewer/admin/login/' or (
+            path.endswith('/login/') and path.startswith(('/student/', '/professor/', '/creator/', '/support/'))
+        )
         signup = path == '/register/'
         ticket = path == '/contact/' and request.user.is_authenticated
         if not (login or signup or ticket):

@@ -66,14 +66,12 @@ class ParticipantTests(TestCase):
         self.assertNotIn(pwd, str(list(events.values())))
         c = Client()
         self.assertEqual(c.post('/professor/login/', {'username': person.username, 'password': pwd}).status_code, 302)
-        self.assertEqual(c.get('/reviewer/').status_code, 403)
+        self.assertEqual(c.get('/reviewer/').status_code, 404)
 
     def test_read_only_including_open_form_and_bulk_actions(self):
         url = f'/student/admin/professors/{self.prof.pk}/'
         self.assertEqual(self.client.get(url).status_code, 200)
-        c = Client()
-        c.force_login(self.chair)
-        c.post(reverse('reviewer_admin:professor_access'), {'user_id': self.prof.pk, 'operation': 'grant'})
+        type(self.prof).objects.filter(pk=self.prof.pk).update(role='reviewer')
         for person in (self.dual, self.prof):
             detail = f'/student/admin/professors/{person.pk}/'
             self.assertContains(self.client.get(detail), 'فقط مشاهده')
@@ -86,7 +84,7 @@ class ParticipantTests(TestCase):
             person.refresh_from_db()
             self.assertTrue(person.is_active and person.is_reviewer)
             self.assertFalse(person.first_name)
-        self.assertNotEqual(self.client.get(reverse('reviewer_admin:professor_access')).status_code, 200)
+        self.assertNotEqual(self.client.get('/reviewer/admin/accounts/user/professor-access/').status_code, 200)
 
     def test_access_is_scoped(self):
         for target in (self.manager, self.chair, self.student, self.root):

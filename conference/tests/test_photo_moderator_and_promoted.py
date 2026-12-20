@@ -226,7 +226,7 @@ class PhotoModeratorAndPromotedMemberTests(TestCase):
         from content.yalda import _participant
 
         # Standalone photo_moderator MUST remain rejected on participant logins and Yalda
-        for login_url in ("student:login", "professor:login", "reviewer:login"):
+        for login_url in ("student:login", "professor:login"):
             bad = self.client.post(
                 reverse(login_url),
                 {"username": self.photo_mod.username, "password": PASSWORD},
@@ -284,13 +284,13 @@ class PhotoModeratorAndPromotedMemberTests(TestCase):
         self.assertIn(self.professor, list(ProfessorPasswordResetForm().get_users(self.professor.email)))
         self.assertEqual(self.client.get(reverse("student:dashboard")).status_code, 403)
 
-        # Reviewer promoted to creator_admin can still log into /reviewer/login/ AND /professor/login/
+        # Previously assigned reviewers retain their separate professor account.
         self.client.logout()
         r_login = self.client.post(
-            reverse("reviewer:login"), {"username": reviewer.username, "password": PASSWORD}
+            reverse("professor:login"), {"username": reviewer.username, "password": PASSWORD}
         )
-        self.assertRedirects(r_login, reverse("reviewer:dashboard"), fetch_redirect_response=False)
-        self.assertEqual(self.client.get(reverse("reviewer:dashboard")).status_code, 200)
+        self.assertRedirects(r_login, reverse("professor:dashboard"), fetch_redirect_response=False)
+        self.assertEqual(self.client.get(reverse("professor:dashboard")).status_code, 200)
         self.assertEqual(self.client.get(reverse("professor:dashboard")).status_code, 200)
         self.assertTrue(_participant(reviewer))
         self.assertIn(reviewer, list(ReviewerPasswordResetForm().get_users(reviewer.email)))

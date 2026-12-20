@@ -35,7 +35,7 @@ def send_password_setup_email(user, *, area="reviewer", request=None):
     elif area == "creator":
         url_name = "creator:password_reset_confirm"
     else:
-        url_name = "reviewer:password_reset_confirm"
+        url_name = "professor:password_reset_confirm"
 
     path = reverse(url_name, kwargs={"uidb64": uidb64, "token": token})
     link = f"https://{settings.CONFERENCE_HOST}{path}"

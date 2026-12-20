@@ -1,7 +1,7 @@
 """AuditLog admin: read-only, area-scoped, registered on every admin site."""
 from django.contrib import admin
 
-from admin_sites import creator_admin_site, reviewer_admin_site, student_admin_site
+from admin_sites import creator_admin_site, student_admin_site
 from audit.admin_mixins import ReadOnlyAuditAdmin
 from audit.models import AuditLog
 
@@ -12,7 +12,6 @@ class BaseAuditLogAdmin(ReadOnlyAuditAdmin):
     )
 
 
-@admin.register(AuditLog, site=reviewer_admin_site)
 class ReviewerAuditLogAdmin(BaseAuditLogAdmin):
     area = "reviewer"
     csv_filename = "audit-reviewer.csv"
