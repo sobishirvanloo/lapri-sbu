@@ -390,7 +390,7 @@ def validate_page_document(value):
         if extension == '.pdf':
             if value.read(5) != b'%PDF-':
                 raise ValidationError('فایل PDF معتبر نیست.')
-            value.seek(max(value.size - 1024, 0))
+            value.seek(max(value.size - 4096, 0))
             if b'%%EOF' not in value.read():
                 raise ValidationError('فایل PDF معتبر نیست.')
         elif extension in formats:
@@ -447,6 +447,16 @@ class Page(Illustrated):
     def menu_label(self):
         return self.nav_label or self.title
 
+    @property
+    def document_extension(self):
+        if not self.document:
+            return ""
+        return Path(self.document.name).suffix.lower()
+
+    @property
+    def is_pdf_document(self):
+        return self.document_extension == ".pdf"
+
     def get_absolute_url(self):
         return reverse("content:page", kwargs={"slug": self.slug})
 
@@ -475,6 +485,10 @@ class SiteFile(Illustrated):
     @property
     def filename(self):
         return self.file.name.rsplit("/", 1)[-1]
+
+    @property
+    def is_pdf(self):
+        return Path(self.file.name).suffix.lower() == ".pdf" if self.file else False
 
 
 from .yalda_copy import AREA_CHOICES

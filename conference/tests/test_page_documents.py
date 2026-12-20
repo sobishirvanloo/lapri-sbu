@@ -39,8 +39,11 @@ class PageDocumentTests(TestCase):
             home = self.client.get('/')
             self.assertIn(page, home.context['nav_pages'])
             self.assertNotIn(page, home.context['people_pages'])
-            self.assertContains(home, 'href="/p/documents/">فایل‌های همایش</a>')
+            self.assertContains(home, 'target="_blank" rel="noopener" href="/p/documents/">فایل‌های همایش</a>')
             viewer = self.client.get(page.get_absolute_url())
+            self.assertContains(viewer, 'id="pdf-reader-app"')
+            self.assertContains(viewer, '/assets/js/vendor/pdfjs/pdf.min.js')
+            self.assertContains(viewer, '/assets/js/pdf_reader.js')
             self.assertContains(viewer, 'class="document-frame"')
             self.assertContains(viewer, 'height:100dvh')
             self.assertContains(viewer, 'src="/p/documents/file/"')
@@ -97,7 +100,10 @@ class PageDocumentTests(TestCase):
                                        document=SimpleUploadedFile('poster.png', buf.getvalue()))
             inline = self.client.get(reverse('content:page_file', args=[page.slug]))
             self.assertEqual(inline['Content-Type'], 'image/png')
-            self.assertEqual(self.client.get(page.get_absolute_url()).status_code, 200)
+            img_viewer = self.client.get(page.get_absolute_url())
+            self.assertEqual(img_viewer.status_code, 200)
+            self.assertNotContains(img_viewer, 'id="pdf-reader-app"')
+            self.assertNotContains(img_viewer, 'pdf.min.js')
 
     def test_nav_visibility_is_independent_of_published_document(self):
         with tempfile.TemporaryDirectory() as media, override_settings(MEDIA_ROOT=media):

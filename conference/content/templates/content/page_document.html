@@ -7,6 +7,11 @@
     <title>{{ page.title }} | نمایش فایل</title>
     <link rel="icon" type="image/png" href="/assets/img/favicon.png">
     <link rel="stylesheet" href="/assets/css/conference.css?v=17">
+    {% if page.is_pdf_document %}
+    <link rel="stylesheet" href="/assets/css/pdf_reader.css?v=1">
+    <script defer src="/assets/js/vendor/pdfjs/pdf.min.js"></script>
+    <script defer src="/assets/js/pdf_reader.js?v=1"></script>
+    {% endif %}
     <style>
         html, body { width:100%; height:100%; margin:0; overflow:hidden; background:#00142b; }
         .document-frame { display:block; width:100%; height:100dvh; border:0; background:#f4f5f7; }
@@ -28,6 +33,68 @@
         }
     </style>
 </head>
+{% if page.is_pdf_document %}
+<body class="pdf-reader-body theme-dark" id="pdf-reader-app"
+      data-file-url="{% url 'content:page_file' page.slug %}"
+      data-worker-url="/assets/js/vendor/pdfjs/pdf.worker.min.js">
+
+    <header class="pdf-topbar">
+        <div class="pdf-bar-group pdf-title-wrap">
+            <a class="pdf-btn" href="{% url 'content:home' %}">← سایت</a>
+            <button type="button" id="pdf-thumbs-toggle" class="pdf-btn" title="فهرست صفحات">📑 صفحات</button>
+            <h1 class="pdf-doc-title" title="{{ page.title }}">📖 {{ page.title }}</h1>
+        </div>
+
+        <div class="pdf-bar-group">
+            <button type="button" id="pdf-prev-btn" class="pdf-btn pdf-btn-icon" title="صفحه قبل">▶</button>
+            <div class="pdf-page-box">
+                <input type="number" id="pdf-page-input" min="1" value="1" aria-label="شماره صفحه">
+                <span>/</span>
+                <span id="pdf-page-total">—</span>
+            </div>
+            <button type="button" id="pdf-next-btn" class="pdf-btn pdf-btn-icon" title="صفحه بعد">◀</button>
+
+            <button type="button" id="pdf-zoom-out" class="pdf-btn pdf-btn-icon" title="کوچک‌نمایی">−</button>
+            <span id="pdf-zoom-label" class="pdf-zoom-label">عرض مناسب</span>
+            <button type="button" id="pdf-zoom-in" class="pdf-btn pdf-btn-icon" title="بزرگ‌نمایی">+</button>
+            <button type="button" id="pdf-zoom-fit" class="pdf-btn pdf-hide-sm" title="تنظیم با عرض صفحه">عرض صفحه</button>
+        </div>
+
+        <div class="pdf-bar-group">
+            <div class="pdf-segmented" role="group" aria-label="حالت مطالعه">
+                <button type="button" id="pdf-mode-scroll" class="pdf-btn is-active">اسکرول</button>
+                <button type="button" id="pdf-mode-book" class="pdf-btn">کتاب</button>
+                <button type="button" id="pdf-mode-browser" class="pdf-btn">مرورگر</button>
+            </div>
+            <button type="button" id="pdf-theme-btn" class="pdf-btn pdf-hide-sm">تم: شب</button>
+            <button type="button" id="pdf-fullscreen-btn" class="pdf-btn pdf-btn-icon pdf-hide-sm" title="تمام‌صفحه">⛶</button>
+            <a class="pdf-btn pdf-hide-sm" href="{% url 'content:page_file' page.slug %}" target="_blank" rel="noopener">تب جدید ↗</a>
+            <a class="pdf-btn pdf-btn-gold" href="{% url 'content:page_download' page.slug %}">دانلود ↓</a>
+        </div>
+    </header>
+
+    <main class="pdf-workspace">
+        <aside id="pdf-thumbs-drawer" class="pdf-thumbs-drawer" aria-label="تصاویر بندانگشتی صفحات" hidden></aside>
+
+        <section id="pdf-stage" class="pdf-stage" aria-label="نمایشگر صفحات کتاب PDF">
+            <div id="pdf-loading" class="pdf-loading-banner">
+                <div class="pdf-spinner" aria-hidden="true"></div>
+                <div id="pdf-loading-text">در حال آماده‌سازی نمایشگر PDF...</div>
+                <div class="pdf-progress-track"><div id="pdf-progress-fill" class="pdf-progress-fill"></div></div>
+            </div>
+            <div id="pdf-pages-wrap" class="pdf-pages-wrap"></div>
+        </section>
+
+        <iframe id="pdf-native-frame" class="document-frame" src="{% url 'content:page_file' page.slug %}" title="فایل {{ page.title }}" loading="lazy" hidden>
+            <p>نمایش فایل در مرورگر شما ممکن نیست. <a href="{% url 'content:page_download' page.slug %}">دریافت فایل</a></p>
+        </iframe>
+    </main>
+
+    <noscript>
+        <style>#pdf-stage, #pdf-loading, .pdf-thumbs-drawer { display:none !important; } #pdf-native-frame { display:block !important; }</style>
+    </noscript>
+</body>
+{% else %}
 <body>
     <iframe class="document-frame" src="{% url 'content:page_file' page.slug %}" title="فایل {{ page.title }}">
         <p>نمایش فایل در مرورگر شما ممکن نیست. <a href="{% url 'content:page_download' page.slug %}">دریافت فایل</a></p>
@@ -37,4 +104,5 @@
         <a class="download" href="{% url 'content:page_download' page.slug %}">دانلود فایل ↓</a>
     </nav>
 </body>
+{% endif %}
 </html>
