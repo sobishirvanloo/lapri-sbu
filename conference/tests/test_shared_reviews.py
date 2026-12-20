@@ -50,7 +50,8 @@ class SharedReviewsTests(TestCase):
 
     def test_only_reviewer_admin_sees_both_login_links(self):
         self.configure()
-        paths = [reverse('reviewer_admin:index'), reverse('reviewer_admin:shared_review_dashboard')]
+        paths = [reverse('reviewer_admin:index'), reverse('reviewer_admin:shared_review_access'),
+                 reverse('reviewer_admin:shared_review_dashboard')]
         links = [self.url('login', kind) for kind in ('oral', 'poster')]
         root = User.objects.create_superuser(username='qa-root', password=None)
         other_admin = make_staff_admin('qa-participants', User.Roles.STUDENT_ADMIN, 'student_admins')

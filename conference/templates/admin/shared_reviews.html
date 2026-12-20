@@ -6,6 +6,7 @@
   <h2>تنظیم ورود مشترک</h2>
   <p>این نام و رمز برای هر دو ورودی است و مجوز مدیریت ندارد. ذخیره، نشست‌های مشترک قبلی را باطل می‌کند.</p>
   <form method="post" autocomplete="off">{% csrf_token %}{{ access_form.as_p }}<button class="adm-btn adm-btn-primary">ذخیره و فعال‌سازی</button> <a href="{{ dashboard }}">بازگشت</a></form>
+  {% include 'admin/_shared_review_links.html' %}
   {% elif deleting %}
   <h2>حذف فرم داوری</h2>
   <p>فرم {{ deleting.slot }} برای <bdi>{{ deleting.entry.code }}</bdi> ({{ deleting.entry.get_kind_display }}) حذف می‌شود و جای آن برای ثبت دوباره باز می‌شود.</p>
