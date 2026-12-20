@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% load static %}
 {% block title %}داوری {{ kind_label }}{% endblock %}
 {% block nav %}
 <form method="post" action="{% url 'reviews:shared_logout' kind %}" class="inline-form">{% csrf_token %}<button class="link-button">خروج</button></form>
@@ -8,10 +9,14 @@
   <h1>داوری {{ kind_label }}</h1>
   <form method="get">
     <label for="review-code">شماره {% if kind == 'oral' %}ارائه{% else %}پوستر{% endif %}</label>
-    <input id="review-code" type="search" value="{{ query }}" name="q" maxlength="30" dir="ltr" required>
+    <input id="review-code" type="search" value="{{ query }}" name="q" maxlength="30" dir="ltr" required
+           autocomplete="off" data-review-suggest="{% url 'reviews:shared_suggest' kind %}" aria-controls="review-code-suggestions">
     <button class="btn btn-primary">جست‌وجو</button>
   </form>
+  <p id="review-code-status" role="status"></p>
+  <ul id="review-code-suggestions"></ul>
   {% if error %}<p class="notice" role="status">{{ error }}</p>
   {% elif entry %}<p><a class="btn btn-primary" href="{% url 'reviews:shared_form' kind entry.pk %}">فرم داوری شماره <bdi>{{ entry.code }}</bdi></a></p>{% endif %}
 </section>
 {% endblock %}
+{% block scripts %}<script src="{% static 'js/shared-review-search.js' %}" defer></script>{% endblock %}

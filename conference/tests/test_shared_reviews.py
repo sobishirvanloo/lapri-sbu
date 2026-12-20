@@ -124,6 +124,79 @@ class SharedReviewsTests(TestCase):
         self.assertEqual(self.client.post(delete, {}).status_code, 302)
         self.assertFalse(SharedReview.objects.exists())
 
+    def test_live_suggestions_are_scoped_and_rank_exact_then_prefix(self):
+        from django.urls import resolve
+
+        self.configure()
+        url = self.url('suggest', 'oral')
+        self.assertEqual(resolve(url).url_name, 'shared_suggest')
+        for code in ('001', '001-A', '001-B', 'X001', '999'):
+            SharedEntry.objects.create(kind='oral', code=code)
+        SharedEntry.objects.create(kind='poster', code='001-POSTER')
+        judge = Client()
+        self.assertEqual(judge.get(url, {'q': '001'}).status_code, 403)
+        self.enter('poster', judge)
+        self.assertEqual(judge.get(url, {'q': '001'}).status_code, 403)
+        self.enter('oral', judge)
+        response = judge.get(url, {'q': '۰۰١'})
+        self.assertIn('no-store', response['Cache-Control'])
+        self.assertEqual([row['code'] for row in response.json()['results']], ['001', '001-A', '001-B', 'X001'])
+        self.assertEqual(judge.get(url).json()['results'], [])
+        self.assertEqual(judge.get(url, {'q': 'bad <query>'}).json()['results'], [])
+        self.assertContains(judge.get(self.url('index', 'oral')), url)
+        SharedEntry.objects.bulk_create([SharedEntry(kind='oral', code=f'001-Z{i}') for i in range(10)])
+        self.assertEqual(len(judge.get(url, {'q': '001'}).json()['results']), 8)
+
+    def test_oral_rubric_is_independent_of_seed_state(self):
+        from reviews.shared import make_form
+
+        rows = Criterion.objects.filter(form_kind='oral')
+        rows.filter(order=1).update(text='old label', max_score=1, is_active=False)
+        rows.filter(order=14).delete()
+        form = make_form(SharedEntry(kind='oral', code='FORM'))
+        self.assertEqual([c.order for c in form.criteria], list(range(1, 15)))
+        self.assertEqual([c.max_score for c in form.criteria], [10, 5, 5, 5, 10, 10, 5, 5, 5, 10, 5, 5, 10, 10])
+        self.assertEqual(form.criteria[0].text, 'نوآوری و اصالت علمی پژوهش')
+        self.assertTrue(make_form(SharedEntry(kind='oral', code='FORM'), {
+            **{f'score_{c.pk}': '1' for c in form.criteria}, 'standing': 'honorable',
+            'publishability': 'A', 'strengths': 'نمونه', 'weaknesses': 'نمونه',
+        }).is_valid())
+
+    def test_oral_document_metadata_survives_edit_and_exports(self):
+        self.configure()
+        judge = Client()
+        self.enter('oral', judge)
+        entry = SharedEntry.objects.create(kind='oral', code='DOC-001')
+        url = self.url('form', 'oral', entry.pk)
+        fields = dict(paper_title='عنوان نمونه', speaker_name='سخنران نمونه',
+                      corresponding_author='نویسنده نمونه', subject_area='اپتیک',
+                      reviewer_name='داور نمونه', session_hall='سالن نمونه',
+                      reviewer_signature='امضای نمونه', review_date='۱۴۰۵/۰۹/۲۹')
+        response = judge.get(url)
+        for field in fields:
+            self.assertContains(response, f'name="{field}"')
+        self.assertContains(response, 'بخش دوم ـ جدول یکپارچه امتیازدهی')
+        self.assertEqual(len(response.context['form'].criteria), 14)
+        self.assertEqual(response.context['limits']['total'], 100)
+        self.assertEqual(judge.post(url, {**self.data('oral'), **fields, 'code': 'FORGED'}).status_code, 302)
+        record = entry.forms.get()
+        self.assertEqual({k: record.answers[k] for k in fields}, fields)
+        edit = reverse('reviewer_admin:shared_review_edit', args=[record.pk])
+        self.assertContains(self.client.get(edit), fields['reviewer_signature'])
+        fields['paper_title'] = 'عنوان اصلاح‌شده'
+        self.assertEqual(self.client.post(edit, {**self.data('oral'), **fields}).status_code, 302)
+        record.refresh_from_db()
+        dashboard = reverse('reviewer_admin:shared_review_dashboard')
+        csv_result = self.client.get(dashboard, {'export': 'csv'})
+        self.assertEqual(csv_result.content, self.client.get(dashboard, {'export': 'csv', 'selected': record.pk}).content)
+        self.assertTrue(self.client.get(dashboard, {'export': 'pdf', 'selected': record.pk}).content.startswith(b'%PDF-'))
+        row = next(csv.DictReader(StringIO(csv_result.content.decode('utf-8-sig'))))
+        pdf_details = ' '.join(line for _, line in wrapped_pdf_rows([record]))
+        self.assertIn('DOC-001', row.values())
+        for value in fields.values():
+            self.assertIn(value, row.values())
+            self.assertIn(value, pdf_details)
+
     def test_shared_form_validates_scores_and_ignores_client_totals(self):
         from audit.models import AuditLog
 
@@ -181,6 +254,7 @@ class SharedReviewsTests(TestCase):
             'username': 'desk', 'password': 'a-new-shared-password-98',
         }).status_code, 302)
         self.assertRedirects(client.get(self.url('index', 'oral')), login_url)
+        self.assertEqual(client.get(self.url('suggest', 'oral'), {'q': '123'}).status_code, 403)
         self.assertFalse(entry.forms.exists())
 
     def test_legacy_assignment_workflow_is_not_exposed_even_before_setup(self):

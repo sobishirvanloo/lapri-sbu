@@ -1,0 +1,60 @@
+{% extends 'reviewer/review_form.html' %}
+{% block content %}
+<div class="form-header">
+    <p class="conference-title">{{ CONFERENCE_TITLE }}</p>
+    <h1 class="page-title">فرم جامع داوری ارائه‌های شفاهی کنفرانس</h1>
+</div>
+<form method="post" class="review-form" novalidate>
+    {% csrf_token %}
+    {% if form.non_field_errors %}<div class="form-errors" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+    <section class="panel">
+        <h2 class="panel-title">بخش اول ـ مشخصات ارائه</h2>
+        {% include 'reviewer/_oral_detail_field.html' with field=oral_details.0 only %}
+        <div class="info-grid">
+            <div><span class="label">کد مقاله:</span> <bdi dir="ltr">{{ paper.code }}</bdi></div>
+            {% for field in oral_details|slice:'1:' %}{% include 'reviewer/_oral_detail_field.html' with field=field only %}{% endfor %}
+        </div>
+    </section>
+    <section class="panel">
+        <h2 class="panel-title">بخش دوم ـ جدول یکپارچه امتیازدهی</h2>
+        <p>لطفاً هر معیار را در محدودهٔ امتیاز تعیین‌شده ارزیابی کنید.{% if oral_reference_rubric %} امتیازهای ردیف‌های ۱ تا ۱۲ برای انتخاب سخنران برتر و ردیف‌های ۱۳ و ۱۴ برای ارزیابی قابلیت انتشار مقاله استفاده می‌شوند.{% endif %}</p>
+        <div class="table-wrap">
+            <table class="table score-table">
+                <thead><tr><th scope="col">ردیف</th><th scope="col">معیار ارزیابی</th><th scope="col">حداکثر امتیاز</th><th scope="col">امتیاز داور</th></tr></thead>
+                <tbody>
+                    {% for criterion, field in score_fields %}
+                    <tr>
+                        <td>{{ criterion.order|fa_digits }}</td>
+                        <td>{{ criterion.text }}</td>
+                        <td>{{ criterion.max_score|fa_digits }}</td>
+                        <td class="score-cell">{{ field }}{{ field.errors }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+                <tfoot><tr><th scope="row" colspan="2">مجموع امتیاز</th><td>{{ limits.total|fa_digits }}</td><td><output id="sum-total">۰</output></td></tr></tfoot>
+            </table>
+        </div>
+    </section>
+    <section class="panel">
+        <h2 class="panel-title">بخش سوم ـ نظر نهایی داور</h2>
+        <fieldset class="field">
+            <legend>الف) وضعیت سخنران در رقابت:</legend>
+            {{ form.standing }}{{ form.standing.errors }}
+        </fieldset>
+        <fieldset class="field">
+            <legend>ب) قابلیت انتشار مقاله در مجله کنفرانس:</legend>
+            {{ form.publishability }}{{ form.publishability.errors }}
+        </fieldset>
+        {% include 'reviewer/_oral_detail_field.html' with field=form.strengths prefix='پ)' only %}
+        {% include 'reviewer/_oral_detail_field.html' with field=form.weaknesses prefix='ت)' only %}
+        {% include 'reviewer/_oral_detail_field.html' with field=form.notes prefix='ث)' only %}
+        <div class="info-grid">
+            {% include 'reviewer/_oral_detail_field.html' with field=form.reviewer_signature only %}
+            {% include 'reviewer/_oral_detail_field.html' with field=form.review_date only %}
+        </div>
+    </section>
+    <div class="form-actions">
+        <button type="submit" name="action" value="final" class="btn btn-primary"{% if not shared_admin %} onclick="return confirm('پس از ثبت نهایی، امکان ویرایش توسط شما وجود ندارد. ادامه می‌دهید؟');"{% endif %}>{% if shared_admin %}ذخیره تغییرات{% else %}ثبت نهایی{% endif %}</button>
+    </div>
+</form>
+{% endblock %}

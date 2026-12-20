@@ -1,0 +1,6 @@
+<div class="field">
+    <label for="{{ field.id_for_label }}">{% if prefix %}{{ prefix }} {% endif %}{{ field.label }}</label>
+    {{ field }}
+    {{ field.errors }}
+    {% if field.help_text %}<p id="{{ field.auto_id }}_helptext" class="muted small">{{ field.help_text }}</p>{% endif %}
+</div>

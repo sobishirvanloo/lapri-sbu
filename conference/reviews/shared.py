@@ -3,13 +3,16 @@ import re
 from types import SimpleNamespace
 from uuid import UUID, uuid4
 
+from django import forms
 from django.contrib import messages
 from django.contrib.auth.hashers import check_password
 from django.core.exceptions import PermissionDenied
 from django.core.validators import MaxLengthValidator
 from django.db import IntegrityError, OperationalError, transaction
-from django.http import Http404
+from django.db.models import Case, Value, When
+from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_http_methods
@@ -19,9 +22,20 @@ from audit.models import AuditLog
 from audit.utils import get_client_ip, log_event
 from reviews.forms import build_review_form, normalize_digits
 from reviews.models import Criterion, Paper, SharedEntry, SharedReview, SharedReviewAccess
+from reviews.oral_rubric import ORAL_CRITERIA
 from reviews.services import criteria_for, criteria_limits
 
 SESSION_KEY = 'shared_review_desks'
+ORAL_DETAILS = (
+    ('paper_title', 'عنوان مقاله', 300),
+    ('speaker_name', 'نام سخنران', 150),
+    ('corresponding_author', 'نام نویسنده مسئول', 150),
+    ('subject_area', 'محور تخصصی', 150),
+    ('reviewer_name', 'نام داور', 150),
+    ('session_hall', 'سالن / جلسه', 150),
+    ('reviewer_signature', 'نام و امضای داور', 150),
+    ('review_date', 'تاریخ', 30),
+)
 
 
 def normalize_code(value):
@@ -113,8 +127,38 @@ def index(request, kind):
     return private_page(request, 'reviewer/shared_index.html', context)
 
 
+@never_cache
+@require_http_methods(['GET'])
+def suggest(request, kind):
+    kind_label(kind)
+    access = SharedReviewAccess.objects.filter(pk=1).first()
+    if not desk_session(request, access, kind):
+        return JsonResponse({'results': []}, status=403)
+    try:
+        query = normalize_code(request.GET.get('q', ''))
+    except ValueError:
+        return JsonResponse({'results': []})
+    matches = (SharedEntry.objects.filter(kind=kind, code__contains=query)
+               .annotate(relevance=Case(When(code=query, then=Value(0)),
+                                        When(code__startswith=query, then=Value(1)), default=Value(2)))
+               .order_by('relevance', 'code').values_list('pk', 'code')[:8])
+    return JsonResponse({'results': [
+        {'code': code, 'url': reverse('reviews:shared_form', args=[kind, pk])}
+        for pk, code in matches
+    ]}, headers={'X-Robots-Tag': 'noindex, nofollow, noarchive', 'Referrer-Policy': 'no-referrer'})
+
+
 def make_form(entry, post=None, *, saved=None):
-    criteria = ([Criterion(**c) for c in saved.rubric] if saved is not None else criteria_for(entry.kind))
+    if saved is not None:
+        criteria = [Criterion(**c) for c in saved.rubric]
+    elif entry.kind == Paper.Kind.ORAL:
+        # Keep existing IDs for familiar export columns, but do not depend on
+        # database labels, limits, activation, or completion of rubric seeding.
+        ids = dict(Criterion.objects.filter(form_kind=entry.kind).values_list('order', 'pk'))
+        criteria = [Criterion(pk=ids.get(order, -order), order=order, text=text, max_score=maximum, group=group)
+                    for order, text, maximum, group in ORAL_CRITERIA]
+    else:
+        criteria = criteria_for(entry.kind)
     if post is not None:
         post = post.copy()
         post['action'] = 'final'
@@ -122,6 +166,12 @@ def make_form(entry, post=None, *, saved=None):
     # The existing form only needs the presentation kind for validation and rendering.
     form_preview = SimpleNamespace(assignment=SimpleNamespace(paper=entry), pk=None)
     form = build_review_form(form_preview, data=post, criteria=criteria, initial_answers=saved.answers if saved else {})
+    if entry.kind == Paper.Kind.ORAL:
+        for name, label, length in ORAL_DETAILS:
+            form.fields[name] = forms.CharField(label=label, max_length=length, required=False)
+        form.fields['reviewer_signature'].help_text = 'نام کامل را به‌عنوان امضای تایپی وارد کنید.'
+        for name in ('standing', 'publishability'):
+            form.fields[name].choices = [choice for choice in form.fields[name].choices if choice[0]]
     for field in ('strengths', 'weaknesses', 'notes'):
         if field in form.fields:
             form.fields[field].max_length = 4000
@@ -138,7 +188,13 @@ def form_values(form):
 
 
 def render_form(request, entry, form, *, admin_mode=False, status=200):
-    return private_page(request, 'reviewer/review_form.html', {
+    oral = entry.kind == Paper.Kind.ORAL
+    template = 'reviewer/shared_oral_form.html' if oral else 'reviewer/review_form.html'
+    return private_page(request, template, {
+        'oral_details': [form[name] for name, _, _ in ORAL_DETAILS[:-2]] if oral else (),
+        'oral_reference_rubric': oral and [
+            (c.order, c.text, c.max_score, c.group) for c in form.criteria
+        ] == ORAL_CRITERIA,
         'kind': entry.kind, 'paper': entry, 'form': form, 'shared': True, 'shared_admin': admin_mode,
         'score_fields': [(c, form[f'score_{c.pk}']) for c in form.criteria],
         'limits': criteria_limits(entry.kind, form.criteria),

@@ -22,7 +22,7 @@ from audit.models import AuditLog
 from audit.utils import log_event
 from reviews.models import Paper, Review, SharedEntry, SharedReview, SharedReviewAccess
 from reviews.services import publishability_choices, standing_choices
-from reviews.shared import form_values, make_form, normalize_code, render_form
+from reviews.shared import ORAL_DETAILS, form_values, make_form, normalize_code, render_form
 
 DASHBOARD = 'reviewer_admin:shared_review_dashboard'
 
@@ -104,6 +104,7 @@ FIXED_FIELDS = (
     ('publishability', 'قابلیت انتشار'), ('standing', 'ارزیابی نهایی'),
     ('strengths', 'نقاط قوت'), ('weaknesses', 'نقاط ضعف و پیشنهادها'), ('notes', 'توضیحات تکمیلی'),
 )
+ORAL_EXPORT_FIELDS = tuple((name, label) for name, label, _ in ORAL_DETAILS)
 
 
 def human_values(record):
@@ -140,7 +141,7 @@ def wrapped_pdf_rows(records):
     for record in records:
         values = human_values(record)
         ident = f'{record.entry.get_kind_display()} · {record.entry.code} · فرم {record.slot}'
-        fields = [('امتیاز کل', record.total)] + [(label, values[name]) for name, label in FIXED_FIELDS if name in values]
+        fields = [('امتیاز کل', record.total)] + [(label, values[name]) for name, label in (*FIXED_FIELDS, *ORAL_EXPORT_FIELDS) if name in values]
         fields += [(c['text'], f"{values[f'score_{c['pk']}']} / {c['max_score']}") for c in record.rubric]
         for label, value in fields:
             for line in wrap(f'{label}: {value}', 970):
@@ -157,14 +158,15 @@ def export_results(request, records, fmt):
         for c in record.rubric:
             key = (record.entry.kind, c['pk'], c['text'], c['max_score'])
             criteria.setdefault(key, f"{record.entry.get_kind_display()} | {c['text']} | سقف {c['max_score']} | {c['pk']}")
-    headers = ['نوع ارائه', 'شماره', 'فرم', 'امتیاز کل'] + [label for _, label in FIXED_FIELDS] + list(criteria.values())
+    fields = FIXED_FIELDS + (ORAL_EXPORT_FIELDS if any(r.entry.kind == Paper.Kind.ORAL for r in records) else ())
+    headers = ['نوع ارائه', 'شماره', 'فرم', 'امتیاز کل'] + [label for _, label in fields] + list(criteria.values())
 
     def rows():
         for record in records:
             values = human_values(record)
             scores = {(record.entry.kind, c['pk'], c['text'], c['max_score']): values[f"score_{c['pk']}"] for c in record.rubric}
             yield [record.entry.get_kind_display(), record.entry.code, record.slot, record.total,
-                   *(values.get(name, '') for name, _ in FIXED_FIELDS), *(scores.get(k, '') for k in criteria)]
+                   *(values.get(name, '') for name, _ in fields), *(scores.get(k, '') for k in criteria)]
 
     return csv_response('shared-reviews.csv', headers, rows())
 
