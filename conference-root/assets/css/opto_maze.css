@@ -314,20 +314,7 @@ body.opto-fullframe-open #chatbot-launcher {
     gap: 8px;
 }
 
-#view-chess .opto-stage.is-fullframe .opto-live-cam {
-    height: 132px;
-    width: 176px;
-}
 
-#view-chess .opto-stage.is-fullframe .opto-mouse-card {
-    height: 132px;
-    width: 96px;
-}
-
-#view-chess .opto-stage.is-fullframe .opto-mouse-mascot {
-    width: 58px;
-    height: 58px;
-}
 
 #view-chess .opto-stage.is-fullframe .opto-bench-row {
     flex: 1 1 auto;
@@ -367,50 +354,6 @@ body.opto-fullframe-open #chatbot-launcher {
     flex-shrink: 0;
 }
 
-.opto-live-cam {
-    position: relative;
-    width: 146px;
-    height: 102px;
-    border-radius: 14px;
-    overflow: hidden;
-    background: #001d3d;
-    border: 2px solid #38bdf8;
-    box-shadow: 0 10px 22px rgba(0, 29, 61, 0.28), 0 0 0 3px rgba(56, 189, 248, 0.22);
-    transition: border-color 0.15s ease, box-shadow 0.15s ease;
-    flex-shrink: 0;
-}
-
-.opto-live-cam.is-pulse {
-    border-color: #ffd60a;
-    box-shadow: 0 0 28px rgba(255, 214, 10, 0.88), 0 0 0 3px rgba(255, 214, 10, 0.55);
-}
-
-.opto-live-cam.is-alert {
-    border-color: #ef4444;
-    box-shadow: 0 0 28px rgba(239, 68, 68, 0.92), 0 0 0 3px rgba(239, 68, 68, 0.55);
-}
-
-.opto-live-cam.is-win {
-    border-color: #10b981;
-    box-shadow: 0 0 28px rgba(16, 185, 129, 0.88), 0 0 0 3px rgba(16, 185, 129, 0.5);
-}
-
-.opto-live-img-wrap {
-    position: relative;
-    width: 100%;
-    height: 100%;
-    transform-origin: 50% 42%;
-    will-change: transform;
-}
-
-.opto-live-img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    object-position: center;
-    display: block;
-    filter: contrast(1.08) saturate(1.16) brightness(0.97);
-}
 
 .opto-eye-lid {
     position: absolute;
@@ -423,8 +366,8 @@ body.opto-fullframe-open #chatbot-launcher {
     pointer-events: none;
     transition: transform 0.065s linear, opacity 0.05s linear;
 }
-.opto-eye-lid.left { left: 51.1%; top: 31.05%; width: 3.5%; }
-.opto-eye-lid.right { left: 57.1%; top: 30.85%; width: 2.9%; }
+.opto-eye-lid.left { left: 48.5%; top: 43%; width: 7%; }
+.opto-eye-lid.right { left: 63.7%; top: 43%; width: 7%; }
 
 .opto-live-cam.is-blinking .opto-eye-lid {
     transform: translate(-50%, -50%) scaleY(1);
@@ -439,8 +382,8 @@ body.opto-fullframe-open #chatbot-launcher {
     pointer-events: none;
     transition: background 0.14s ease, box-shadow 0.14s ease;
 }
-.opto-lens-glint.left { left: 51.2%; top: 31.8%; width: 4.5%; }
-.opto-lens-glint.right { left: 57.2%; top: 31.6%; width: 3.5%; }
+.opto-lens-glint.left { left: 48.5%; top: 43%; width: 11%; }
+.opto-lens-glint.right { left: 63.7%; top: 43%; width: 11%; }
 
 .opto-eye-pupil {
     position: absolute;
@@ -489,50 +432,7 @@ body.opto-fullframe-open #chatbot-launcher {
     opacity: 0.9;
 }
 
-.opto-hand-spark {
-    position: absolute;
-    width: 18px;
-    height: 18px;
-    border-radius: 50%;
-    transform: translate(-50%, -50%) scale(0.4);
-    border: 2px solid #ffd60a;
-    opacity: 0;
-    pointer-events: none;
-}
-.opto-hand-spark.left { left: 34.5%; top: 82%; }
-.opto-hand-spark.right { left: 63.5%; top: 81%; }
 
-@keyframes handPulseRing {
-    0% { transform: translate(-50%, -50%) scale(0.35); opacity: 0.95; }
-    100% { transform: translate(-50%, -50%) scale(1.65); opacity: 0; }
-}
-
-.opto-live-cam.is-pulse .opto-hand-spark {
-    animation: handPulseRing 0.34s ease-out;
-}
-
-.opto-live-scanline {
-    position: absolute;
-    left: 0;
-    right: 0;
-    height: 18px;
-    background: linear-gradient(180deg, transparent, rgba(56, 189, 248, 0.14), transparent);
-    pointer-events: none;
-    animation: liveScan 3.2s linear infinite;
-}
-
-@keyframes liveScan {
-    0% { top: -20px; }
-    100% { top: 100%; }
-}
-
-.opto-live-tint {
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(150deg, rgba(56, 189, 248, 0.16) 0%, rgba(0, 53, 102, 0.18) 55%, rgba(0, 29, 61, 0.34) 100%);
-    mix-blend-mode: soft-light;
-    pointer-events: none;
-}
 
 /* Fiber Overheat & Error HUD States */
 #view-chess .opto-pill.is-warm {
@@ -823,74 +723,14 @@ body.opto-fullframe-open #chatbot-launcher {
     display: block;
 }
 
-.opto-live-badge {
-    position: absolute;
-    top: 7px;
-    right: 8px;
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    padding: 2px 7px;
-    border-radius: 999px;
-    background: rgba(0, 8, 20, 0.82);
-    border: 1px solid rgba(56, 189, 248, 0.65);
-    color: #ffffff;
-    font-size: 9.5px;
-    font-weight: 800;
-}
 
-.opto-live-dot {
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: #ef4444;
-    animation: pulseLive 1.2s infinite;
-}
 
 @keyframes pulseLive {
     0%, 100% { opacity: 1; transform: scale(1); }
     50% { opacity: 0.4; transform: scale(0.75); }
 }
 
-.opto-live-caption {
-    position: absolute;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    padding: 3px 8px;
-    background: rgba(0, 29, 61, 0.86);
-    color: #bae6fd;
-    font-size: 9.5px;
-    font-weight: 700;
-    text-align: center;
-}
 
-.opto-mouse-card {
-    width: 82px;
-    height: 102px;
-    border-radius: 14px;
-    background: linear-gradient(180deg, #ffffff 0%, #e0f2fe 100%);
-    border: 2px solid #38bdf8;
-    box-shadow: 0 8px 20px rgba(2, 132, 199, 0.16);
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: space-between;
-    padding: 5px 4px;
-    overflow: hidden;
-    flex-shrink: 0;
-    transition: border-color 0.15s ease, box-shadow 0.15s ease;
-}
-
-.opto-mouse-card.is-pulse {
-    border-color: #ffd60a;
-    box-shadow: 0 0 22px rgba(255, 214, 10, 0.7);
-}
-
-.opto-mouse-card.is-alert {
-    border-color: #ef4444;
-    box-shadow: 0 0 22px rgba(239, 68, 68, 0.7);
-}
 
 @keyframes mouseFloatIdle {
     0%, 100% { transform: translateY(0px) rotate(0deg); }
@@ -902,17 +742,7 @@ body.opto-fullframe-open #chatbot-launcher {
     50% { transform: translateY(-6px) rotate(2deg) scale(1.06); }
 }
 
-.opto-mouse-mascot {
-    width: 48px;
-    height: 48px;
-    object-fit: contain;
-    animation: mouseFloatIdle 2.4s ease-in-out infinite;
-    filter: drop-shadow(0 6px 8px rgba(0, 29, 61, 0.22));
-}
 
-.opto-mouse-card.is-moving .opto-mouse-mascot {
-    animation: mouseScurry 0.28s ease-in-out infinite;
-}
 
 .opto-mouse-state {
     width: 100%;
@@ -1641,18 +1471,16 @@ body.opto-fullframe-open #chatbot-launcher {
     #view-chess .opto-stage.is-fullframe .opto-pill { padding: 4px 7px; font-size: 10.5px; }
     #view-chess .opto-stage.is-fullframe .opto-btn { padding: 5px 8px; font-size: 11px; }
     #view-chess .opto-stage.is-fullframe .opto-dpad { grid-template-columns: repeat(3, 36px); grid-template-rows: repeat(2, 36px); }
-    #view-chess .opto-stage.is-fullframe .opto-live-cam { height: 84px; width: 112px; border-radius: 12px; }
-    #view-chess .opto-stage.is-fullframe .opto-mouse-card { height: 84px; width: 72px; border-radius: 12px; }
-    #view-chess .opto-stage.is-fullframe .opto-mouse-mascot { width: 42px; height: 42px; }
-    #view-chess .opto-stage.is-fullframe .opto-mouse-state,
-    #view-chess .opto-stage.is-fullframe .opto-live-caption { font-size: 8px; padding: 1px 4px; }
+    #view-chess .opto-stage.is-fullframe .opto-mouse-state { padding: 3px 5px; }
     .opto-cam-hint { top: auto; bottom: 8px; left: 8px; right: 8px; text-align: center; font-size: 10px; padding: 4px 8px; }
     .opto-cam-stack { width: 100%; justify-content: flex-end; }
-    .opto-live-cam { width: 212px; height: 160px; }
-    .opto-mouse-card { width: 96px; height: 160px; }
+
     .opto-legend-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .opto-podium-grid { grid-template-columns: 1fr; }
 }
+
+/* Keep the floating support launcher off the optics toolbar during a run. */
+body:has(#opto-maze-root.is-playing) #support-chat-launcher { display: none !important; }
 
 /* Focused optics lab: play surface first, optional telemetry second. */
 #view-chess .opto-page-shell { width: min(1460px, calc(100% - 32px)); gap: 16px; }
@@ -1727,7 +1555,7 @@ body.opto-fullframe-open #chatbot-launcher {
 #view-chess .opto-dpad { grid-template-columns: repeat(3, 44px); grid-template-rows: repeat(2, 44px); flex: 0 0 auto; }
 #view-chess .opto-dpad button { min-height: 44px; background: #20415a; border-color: #487895; color: #f8fafc; }
 #view-chess .opto-dpad button:active { background: #0d9488; color: #fff; }
-#view-chess .opto-cam-hint { max-width: calc(100% - 24px); background: rgba(8, 25, 42, .88); border-color: #2a526b; color: #d0e8f5; }
+#view-chess .opto-cam-hint { max-width: calc(100% - 130px); background: rgba(8, 25, 42, .88); border-color: #2a526b; color: #d0e8f5; }
 #view-chess .opto-zoom-controls { position: absolute; z-index: 4; bottom: 10px; right: 10px; display: flex; gap: 6px; direction: ltr; }
 #view-chess .opto-zoom-controls .opto-btn { width: 40px; height: 40px; padding: 0; font-size: 22px; background: rgba(12, 44, 61, .9); border-color: #4a8a9c; color: #fff; }
 #view-chess .opto-canvas-wrap:has(#opto-replay-bar:not([hidden])) .opto-zoom-controls { display: none; }
@@ -1742,13 +1570,161 @@ body.opto-fullframe-open #chatbot-launcher {
 #view-chess .opto-stage.is-fullframe .opto-canvas-wrap { height: 100%; min-height: 220px; }
 #view-chess .opto-stage.is-fullframe .opto-tools-dock { overflow-y: auto; }
 #view-chess .opto-stage.is-fullframe .opto-hud { flex: none; }
-#view-chess .opto-overlay-card { color: #102a42; }
-#view-chess .opto-overlay-card h3 { color: #0a2742; }
-#view-chess .opto-overlay-card p { color: #334155; }
-#view-chess .opto-brief-rules { margin: 0 0 12px; font-size: 12px; line-height: 1.6; }
-#view-chess .opto-brief-rules summary { color: #075985; cursor: pointer; font-weight: 800; padding: 4px 0; }
+#view-chess .opto-stage.is-fullframe { overflow-y: auto; }
+#view-chess .opto-stage.is-fullframe .opto-bench-row { min-height: 370px; }
+#view-chess .opto-hud .opto-pill strong { direction: ltr; unicode-bidi: isolate; }
+#view-chess .opto-hud .opto-pause-btn { min-height: 44px; background: #20354a; border-color: #678398; color: #f3faff; }
+#view-chess #opto-restart-btn, #view-chess .opto-tool-actions .opto-btn { background: #193b53; border-color: #40667e; color: #ecf8ff; }
+#view-chess #opto-restart-btn:hover, #view-chess .opto-tool-actions .opto-btn:hover { background: #20516c; }
+#view-chess .opto-overlay-msg { background: rgba(3, 15, 27, .82); }
+#view-chess .opto-overlay-card { background: #0b2035; border: 1px solid #3b8da2; color: #e2f6ff; box-shadow: 0 18px 50px rgba(0, 5, 15, .6), inset 0 0 0 1px rgba(103, 232, 249, .12); }
+#view-chess .opto-overlay-card h3 { color: #f0fcff; }
+#view-chess .opto-overlay-card p { color: #c3dfeb; }
+#view-chess .opto-brief-card { position: relative; overflow-y: auto; }
+#view-chess .opto-brief-card::before { content: ""; position: absolute; inset: 0 16px auto; height: 2px; background: linear-gradient(90deg, transparent, #5eead4, #38bdf8, transparent); }
+#view-chess .opto-brief-pill { color: #c5eeff; background: #123a56; border-color: #277b9b; }
+#view-chess .opto-brief-attempt { color: #b7f7d8; background: #113d36; border-color: #318f70; }
+#view-chess .opto-brief-attempt.is-practice { color: #fde68a; background: #493816; border-color: #a87614; }
+#view-chess .opto-overlay-card .opto-brief-specs { color: #e6f6ff; background: #112b42; border-color: #2e5870; }
+#view-chess .opto-brief-warning { color: #fecaca; background: #3d1d2a; border-color: #ef4444; }
+#view-chess .opto-brief-rules { margin: 0 0 12px; font-size: 12px; line-height: 1.6; color: #c3dfeb !important; }
+#view-chess .opto-brief-rules summary { color: #8be8f3; cursor: pointer; font-weight: 800; padding: 4px 0; }
 #view-chess .opto-brief-rules p { margin: 4px 0 !important; }
+#view-chess .opto-brief-card strong { color: #8ff5e1; }
+#view-chess .opto-brief-rules summary:focus-visible { outline: 3px solid #facc15; outline-offset: 3px; }
+#view-chess .opto-brief-card #opto-brief-start-btn { color: #042930; border-color: #5eead4; background: linear-gradient(95deg, #5eead4, #38bdf8); box-shadow: 0 8px 24px rgba(34, 211, 238, .24); }
+#view-chess .opto-brief-card #opto-brief-start-btn:hover { background: #8bf3e3; color: #042930; }
 #view-chess #opto-brief-replay-btn:disabled { display: none; }
+
+/* Operate surface: the symbolic operator reacts to the experiment while the board stays primary. */
+#view-chess .opto-stage { position: relative; overflow: hidden; }
+#view-chess .opto-stage::before {
+    content: "";
+    position: absolute;
+    inset: 0 16px auto;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, #38bdf8 28%, #34d399 62%, transparent);
+    opacity: .75;
+    pointer-events: none;
+}
+#view-chess .opto-hud {
+    grid-template-columns: minmax(0, 1fr) clamp(260px, 26vw, 310px);
+    grid-template-rows: auto auto auto;
+    grid-template-areas: "header operator" "stats operator" "more more";
+    align-items: center;
+}
+#view-chess .opto-hud > .opto-hud-title-row { grid-area: header; min-width: 0; }
+#view-chess .opto-hud > .opto-stats { grid-area: stats; min-width: 0; }
+#view-chess .opto-hud > .opto-more { grid-area: more; }
+/* Two independent silhouettes: neither can obscure the other in fullscreen. */
+#view-chess .opto-broadcast {
+    --signal: #5ee7ff;
+    --portrait: 113px;
+    --mascot: 104px;
+    grid-area: operator;
+    height: 124px;
+    min-width: 0;
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+    pointer-events: none;
+    border: 1px solid #31788b;
+    border-radius: 14px;
+    background:
+        radial-gradient(ellipse at 15% 60%, #0b6379, transparent 49%),
+        radial-gradient(ellipse at 88% 70%, #125267, transparent 40%),
+        repeating-linear-gradient(90deg, #53dbf40c 0 1px, transparent 1px 14px),
+        repeating-linear-gradient(0deg, #53dbf40c 0 1px, transparent 1px 14px), #06192c;
+}
+#view-chess .opto-broadcast.is-pulse { --signal: #ffe47e; }
+#view-chess .opto-broadcast.is-alert { --signal: #ff8b81; }
+#view-chess .opto-broadcast.is-win { --signal: #57ffb4; }
+#view-chess .opto-broadcast:is(.is-pulse, .is-alert, .is-win) { border-color: var(--signal); box-shadow: inset 0 0 12px -6px var(--signal); }
+#view-chess .opto-live-img-wrap {
+    position: absolute;
+    left: 0;
+    bottom: 14px;
+    width: var(--portrait);
+    height: var(--portrait);
+    transform-origin: 50% 85%;
+}
+#view-chess .opto-live-img-wrap picture, #view-chess .opto-live-img-wrap .opto-live-img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+#view-chess .opto-live-img { filter: drop-shadow(0 0 7px #00d6ff55); }
+#view-chess .opto-live-badge {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    top: 6px;
+    right: 12px;
+    font-size: 11px;
+    font-weight: 800;
+    color: #defbff;
+}
+#view-chess .opto-live-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--signal); box-shadow: 0 0 7px var(--signal); }
+#view-chess .opto-signal {
+    position: absolute;
+    left: 37%;
+    top: 30%;
+    width: 28%;
+    fill: none;
+    stroke: var(--signal);
+    stroke-linejoin: round;
+    stroke-width: 2.8px;
+    filter: drop-shadow(0 0 3px currentColor);
+    color: var(--signal);
+    opacity: .48;
+}
+#view-chess .opto-broadcast:is(.is-pulse, .is-alert, .is-win) .opto-signal { opacity: 1; }
+#view-chess .opto-broadcast.is-pulse path { stroke-dasharray: 46 130; animation: optoSignal .48s linear infinite; }
+@keyframes optoSignal { to { stroke-dashoffset: -176; } }
+#view-chess .opto-live-caption {
+    position: absolute;
+    inset: auto 0 0;
+    background: #051729ed;
+    color: var(--signal);
+    text-align: center;
+    font-weight: 800;
+    font-size: 11px;
+    line-height: 23px;
+}
+#view-chess .opto-mouse-card {
+    position: absolute;
+    bottom: 10px;
+    right: 1px;
+    width: var(--mascot);
+    height: var(--mascot);
+    transform: scaleX(-1);
+}
+#view-chess .opto-mouse-mascot {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    animation: mouseFloatIdle 2.4s ease-in-out infinite;
+    filter: drop-shadow(0 0 6px #2cdaffa6);
+}
+#view-chess .opto-mouse-card.is-moving .opto-mouse-mascot { animation: mouseScurry .32s ease-in-out infinite; }
+#view-chess .opto-broadcast:is(.is-pulse, .is-alert, .is-win) .opto-mouse-mascot { filter: drop-shadow(0 0 6px var(--signal)); }
+#view-chess .opto-canvas-wrap::before {
+    content: "";
+    position: absolute;
+    inset: 7px;
+    z-index: 2;
+    border: 1px solid rgba(103,232,249,.12);
+    border-radius: 10px;
+    background: linear-gradient(#67e8f9,#67e8f9) top left / 28px 2px no-repeat,
+                linear-gradient(#67e8f9,#67e8f9) top left / 2px 28px no-repeat,
+                linear-gradient(#67e8f9,#67e8f9) bottom right / 28px 2px no-repeat,
+                linear-gradient(#67e8f9,#67e8f9) bottom right / 2px 28px no-repeat;
+    opacity: .72;
+    pointer-events: none;
+}
 
 @media (max-width: 920px) {
     #view-chess .opto-bench-row { grid-template-columns: 1fr; grid-template-areas: "canvas" "controls" "tools"; grid-template-rows: auto auto auto; }
@@ -1776,7 +1752,12 @@ body.opto-fullframe-open #chatbot-launcher {
     #view-chess .opto-topbar h1 { font-size: 14px; }
     #view-chess .opto-back-btn { min-height: 40px; padding: 7px 12px; font-size: 11px; }
     #view-chess .opto-stage { padding: 9px; border-radius: 16px; }
-    #view-chess .opto-hud { margin-bottom: 10px; gap: 7px; }
+    #view-chess .opto-hud { margin-bottom: 8px; gap: 7px; grid-template-columns: minmax(0, 1fr) clamp(146px, 40vw, 212px); grid-template-areas: "header operator" "stats stats" "more more"; }
+    #view-chess .opto-hud-title-row { flex-direction: column; align-items: flex-start; gap: 5px; }
+    #view-chess .opto-broadcast { --portrait: 84px; --mascot: 72px; height: 108px; }
+    #view-chess .opto-broadcast .opto-live-badge { top: 3px; right: 6px; font-size: 10px; }
+    #view-chess .opto-broadcast .opto-mouse-card { right: 0; bottom: 15px; }
+    #view-chess .opto-signal { width: 20%; top: 22%; left: 48%; }
     #view-chess .opto-hud-title { font-size: 18px; }
     #view-chess .opto-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
     #view-chess .opto-pill { justify-content: space-between; min-width: 0; padding: 6px 8px; font-size: 11px; }
@@ -1814,7 +1795,10 @@ body.opto-fullframe-open #chatbot-launcher {
 }
 @media (max-width: 360px) {
     #view-chess .opto-eyebrow { font-size: 10px; }
+    #view-chess .opto-hud { grid-template-columns: minmax(0, 1fr) 128px; }
+    #view-chess .opto-broadcast { --portrait: 73px; --mascot: 61px; }
     #view-chess .opto-heat-track { display: none; }
+    #view-chess .opto-stage.is-fullframe .opto-canvas-wrap { height: clamp(260px, 42dvh, 360px); }
     #view-chess .opto-toolbar { display: grid; grid-template-columns: minmax(0, 1fr) 152px; align-items: stretch; }
     #view-chess .opto-toolbar-intro { min-width: 0; flex-direction: column; flex-wrap: nowrap; align-items: stretch; justify-content: space-between; }
     #view-chess .opto-toolbar-intro .opto-mobile-tip { flex: 0 1 auto; width: 100%; overflow-wrap: anywhere; }
@@ -1823,5 +1807,5 @@ body.opto-fullframe-open #chatbot-launcher {
     #view-chess .opto-mobile-tip { font-size: 10px; }
 }
 @media (prefers-reduced-motion: reduce) {
-    #view-chess .opto-stage *, #view-chess .opto-stage *::before, #view-chess .opto-stage *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+    #view-chess .opto-stage *, #view-chess .opto-stage *::before, #view-chess .opto-stage *::after { animation: none !important; transition: none !important; }
 }

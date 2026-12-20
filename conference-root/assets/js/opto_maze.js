@@ -8,6 +8,7 @@
 
     var THREE = window.THREE;
 
+    var reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
     var liveCam = document.getElementById("opto-live-cam");
     var liveImgWrap = document.getElementById("opto-live-img-wrap");
     var liveCaption = document.getElementById("opto-live-caption");
@@ -1022,9 +1023,11 @@
     function getDefaultRadius(aspect) {
         var tanHalf = Math.tan((42 * Math.PI / 180) / 2);
         var a = Math.max(0.55, aspect || 1.6);
-        var rHoriz = 8.9 / (tanHalf * a);
-        var rVert = (5.4 * Math.cos(0.62) + 0.9) / tanHalf;
-        return Math.max(12.2, Math.min(a < 1 ? 40 : 28, Math.max(rHoriz, rVert)));
+        // The near edge projects wider than the centre; include its offset before fitting.
+        var depth = (ROWS / 2 + 0.25) * Math.sin(0.62);
+        var rHoriz = depth + (COLS / 2 + 0.55) / (tanHalf * a);
+        var rVert = depth + (ROWS / 2 + 0.7) * Math.cos(0.62) / tanHalf;
+        return Math.min(40, Math.max(rHoriz, rVert));
     }
 
     // -----------------------------------------------------------------------
@@ -1051,12 +1054,12 @@
 
     var scene = new THREE.Scene();
     // Dark studio backdrop separates the luminous optical board from the controls.
-    scene.background = new THREE.Color(0x071827);
-    scene.fog = new THREE.Fog(0x071827, 24, 48);
+    scene.background = makeLabBackdrop();
+    scene.fog = new THREE.Fog(0x071827, 42, 62);
 
     var camera = new THREE.PerspectiveCamera(42, 16 / 10, 0.1, 80);
 
-    var hemiLight = new THREE.HemisphereLight(0xffffff, 0xcbd5e1, 0.96);
+    var hemiLight = new THREE.HemisphereLight(0xeaf5ff, 0x658db3, 0.84);
     scene.add(hemiLight);
 
     var keyLight = new THREE.DirectionalLight(0xffffff, 1.15);
@@ -1073,7 +1076,7 @@
     keyLight.shadow.bias = -0.0005;
     scene.add(keyLight);
 
-    var fillLight = new THREE.DirectionalLight(0xbae6fd, 0.45);
+    var fillLight = new THREE.DirectionalLight(0x65deff, 0.62);
     fillLight.position.set(-9, 10, -7);
     scene.add(fillLight);
 
@@ -1086,15 +1089,34 @@
     studioFloor.receiveShadow = true;
     scene.add(studioFloor);
 
+    function makeLabBackdrop() {
+        var c = document.createElement("canvas");
+        c.width = 1024; c.height = 640;
+        var ctx = c.getContext("2d");
+        var grad = ctx.createRadialGradient(512, 312, 40, 512, 312, 580);
+        grad.addColorStop(0, "#12425d");
+        grad.addColorStop(0.64, "#09263c");
+        grad.addColorStop(1, "#040f20");
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, c.width, c.height);
+        ctx.fillStyle = "rgba(100,218,242,0.19)";
+        for (var y = 0; y < c.height; y += 24) {
+            for (var x = 0; x < c.width; x += 24) {
+                ctx.fillRect(x, y, 2, 2);
+            }
+        }
+        return new THREE.CanvasTexture(c);
+    }
+
     function makeBreadboardTexture() {
         var c = document.createElement("canvas");
         c.width = 1024;
         c.height = 640;
         var g = c.getContext("2d");
         var grad = g.createLinearGradient(0, 0, c.width, c.height);
-        grad.addColorStop(0, "#334155");
-        grad.addColorStop(0.5, "#475569");
-        grad.addColorStop(1, "#334155");
+        grad.addColorStop(0, "#101e32");
+        grad.addColorStop(0.5, "#1a344a");
+        grad.addColorStop(1, "#0b182b");
         g.fillStyle = grad;
         g.fillRect(0, 0, c.width, c.height);
         g.strokeStyle = "rgba(255,255,255,0.035)";
@@ -1108,9 +1130,12 @@
             for (var col = 0; col < COLS; col++) {
                 var cx = (col + 0.5) * cw;
                 var cy = (row + 0.5) * ch;
-                g.fillStyle = "#0f172a";
+                g.strokeStyle = "rgba(109,196,237,0.13)";
+                g.lineWidth = 1;
+                g.strokeRect(cx - cw / 2, cy - ch / 2, cw, ch);
+                g.fillStyle = "#030b1a";
                 g.beginPath(); g.arc(cx, cy, 4.0, 0, Math.PI * 2); g.fill();
-                g.strokeStyle = "rgba(148,163,184,0.52)";
+                g.strokeStyle = "rgba(124,204,230,0.68)";
                 g.lineWidth = 1.2;
                 g.beginPath(); g.arc(cx, cy, 5.4, 0, Math.PI * 2); g.stroke();
             }
@@ -1151,7 +1176,7 @@
 
     var tableTop = new THREE.Mesh(
         new THREE.BoxGeometry(COLS, 0.28, ROWS),
-        new THREE.MeshStandardMaterial({ map: makeBreadboardTexture(), metalness: 0.65, roughness: 0.34 })
+        new THREE.MeshStandardMaterial({ map: makeBreadboardTexture(), metalness: 0.28, roughness: 0.72 })
     );
     tableTop.position.y = -0.14;
     tableTop.receiveShadow = true;
@@ -1279,11 +1304,16 @@
     // 3D Articulated White Lab Mouse + Optogenetic Implant + Flexible Fiber
     // -----------------------------------------------------------------------
     var mouseGroup = new THREE.Group();
+    // Scale only the artwork. The simulated mouse and all picking stay in grid units.
+    mouseGroup.scale.setScalar(1.42);
     scene.add(mouseGroup);
+    var mouseEars = [];
 
-    var whiteFurMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.55, metalness: 0.06 });
-    var pinkMat = new THREE.MeshStandardMaterial({ color: 0xf9a8d4, roughness: 0.5 });
-    var eyeRubyMat = new THREE.MeshStandardMaterial({ color: 0x9f1239, emissive: 0x881337, emissiveIntensity: 0.5, roughness: 0.2 });
+    var whiteFurMat = new THREE.MeshStandardMaterial({ color: 0xf6f7f4, roughness: 0.76, metalness: 0 });
+    var pinkMat = new THREE.MeshStandardMaterial({ color: 0xe9a3ae, roughness: 0.66 });
+    var mouseEarInnerMat = new THREE.MeshStandardMaterial({ color: 0xf5acbd, roughness: 0.88, side: THREE.DoubleSide });
+    var mousePawMat = new THREE.MeshStandardMaterial({ color: 0xe7a3b0, roughness: 0.8 });
+    var eyeRubyMat = new THREE.MeshStandardMaterial({ color: 0x680a38, emissive: 0x450021, emissiveIntensity: 0.35, roughness: 0.12 });
     var metalMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.9, roughness: 0.2 });
     var goldEmissiveMat = new THREE.MeshStandardMaterial({ color: 0xffd60a, emissive: 0xffd60a, emissiveIntensity: 1.1 });
 
@@ -1298,25 +1328,38 @@
     mouseGroup.add(mouseHeadGroup);
 
     var headMesh = new THREE.Mesh(new THREE.SphereGeometry(0.115, 18, 14), whiteFurMat);
-    headMesh.scale.set(1.2, 0.9, 0.9);
+    headMesh.scale.set(1.26, 1.05, 1.10);
     headMesh.castShadow = true;
     mouseHeadGroup.add(headMesh);
 
     var noseMesh = new THREE.Mesh(new THREE.SphereGeometry(0.03, 10, 10), pinkMat);
-    noseMesh.position.set(0.14, -0.015, 0);
+    noseMesh.position.set(0.153, -0.015, 0);
     mouseHeadGroup.add(noseMesh);
 
-    [-0.058, 0.058].forEach(function (ez) {
-        var ear = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.02, 14), pinkMat);
-        ear.rotation.z = Math.PI / 2 - 0.3;
-        ear.position.set(-0.04, 0.092, ez);
+    [-0.065, 0.065].forEach(function (ez) {
+        var ear = new THREE.Mesh(new THREE.SphereGeometry(0.066, 18, 14), whiteFurMat);
+        ear.scale.set(0.72, 1.36, 1.14);
+        ear.position.set(-0.052, 0.098, ez * 1.54);
+        mouseEars.push(ear);
+        ear.castShadow = true;
         mouseHeadGroup.add(ear);
-        var eye = new THREE.Mesh(new THREE.SphereGeometry(0.023, 10, 10), eyeRubyMat);
-        eye.position.set(0.088, 0.034, ez * 0.9);
+        var innerEar = new THREE.Mesh(new THREE.SphereGeometry(0.047, 16, 12), mouseEarInnerMat);
+        innerEar.scale.set(0.51, 1.12, 1.08);
+        innerEar.position.set(0.046, 0.005, 0);
+        ear.add(innerEar);
+        var cheek = new THREE.Mesh(new THREE.SphereGeometry(0.045, 14, 10), whiteFurMat);
+        cheek.scale.set(1.04, 0.68, 0.75);
+        cheek.position.set(0.11, -0.034, ez * 0.97);
+        mouseHeadGroup.add(cheek);
+        var eye = new THREE.Mesh(new THREE.SphereGeometry(0.029, 14, 12), eyeRubyMat);
+        eye.position.set(0.083, 0.053, ez * 1.24);
         mouseHeadGroup.add(eye);
+        var glint = new THREE.Mesh(new THREE.SphereGeometry(0.008, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+        glint.position.set(0.094, 0.071, ez * 1.24 + (ez > 0 ? 0.018 : -0.018));
+        mouseHeadGroup.add(glint);
     });
 
-    var whiskerMat = new THREE.LineBasicMaterial({ color: 0x94a3b8 });
+    var whiskerMat = new THREE.LineBasicMaterial({ color: 0xcbe1ec, transparent: true, opacity: 0.68 });
     [-1, 1].forEach(function (side) {
         [-0.02, 0.01, 0.04].forEach(function (ang) {
             var geo = new THREE.BufferGeometry().setFromPoints([
@@ -1333,8 +1376,48 @@
 
     var implantRing = new THREE.Mesh(new THREE.TorusGeometry(0.042, 0.01, 8, 18), goldEmissiveMat);
     implantRing.rotation.x = Math.PI / 2;
-    implantRing.position.set(0.0, 0.092, 0);
+    implantRing.position.set(0.0, 0.125, 0);
     mouseHeadGroup.add(implantRing);
+
+    // The optical guide, its gold coupler and the head nod together.
+    var fiberCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0, 0.16, 0), new THREE.Vector3(-0.04, 0.24, 0),
+        new THREE.Vector3(-0.18, 0.25, 0), new THREE.Vector3(-0.27, 0.15, 0),
+        new THREE.Vector3(-0.31, 0.08, 0)
+    ]);
+    var mouseFiberGlow = new THREE.Mesh(
+        new THREE.TubeGeometry(fiberCurve, 18, 0.014, 6, false),
+        new THREE.MeshStandardMaterial({ color: 0x54cfff, emissive: 0x22d3ee, roughness: 0.24 })
+    );
+    mouseHeadGroup.add(mouseFiberGlow);
+    var fiberSocket = new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.009, 6, 12), metalMat);
+    fiberSocket.rotation.x = Math.PI / 2;
+    fiberSocket.position.set(0, 0.16, 0);
+    mouseHeadGroup.add(fiberSocket);
+
+    var haloTexture = (function () {
+        var surface = document.createElement("canvas");
+        surface.width = surface.height = 128;
+        var ctx = surface.getContext("2d");
+        var falloff = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+        falloff.addColorStop(0, "#fff");
+        falloff.addColorStop(0.45, "#ffffff99");
+        falloff.addColorStop(1, "#ffffff00");
+        ctx.fillStyle = falloff;
+        ctx.fillRect(0, 0, 128, 128);
+        return new THREE.CanvasTexture(surface);
+    })();
+
+    function lightPool(size, color) {
+        var light = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({
+            map: haloTexture, color: color, transparent: true, depthWrite: false,
+            blending: THREE.AdditiveBlending, toneMapped: false
+        }));
+        light.rotation.x = -Math.PI / 2;
+        return light;
+    }
+    var mouseHalo = lightPool(1.48, 0x31dfff);
+    scene.add(mouseHalo);
 
     var shockwaveRing = new THREE.Mesh(
         new THREE.TorusGeometry(0.15, 0.014, 8, 28),
@@ -1348,15 +1431,32 @@
     [[0.11, 0.068], [0.11, -0.068], [-0.135, 0.075], [-0.135, -0.075]].forEach(function (lp) {
         var leg = new THREE.Mesh(new THREE.CylinderGeometry(0.023, 0.019, 0.105, 8), pinkMat);
         leg.position.set(lp[0], 0.052, lp[1]);
+        var paw = new THREE.Mesh(new THREE.SphereGeometry(0.034, 10, 8), mousePawMat);
+        paw.scale.set(1.16, 0.52, 0.86);
+        paw.position.set(0.018, -0.046, lp[1] > 0 ? 0.009 : -0.009);
+        leg.add(paw);
         mouseGroup.add(leg);
         legs.push(leg);
     });
 
-    var tailSegments = [];
-    for (var ts = 0; ts < 6; ts++) {
-        var seg = new THREE.Mesh(new THREE.SphereGeometry(0.024 - ts * 0.0026, 8, 8), pinkMat);
-        mouseGroup.add(seg);
-        tailSegments.push(seg);
+    // Connected, tapering joints keep the tail curved even while turning in place.
+    var tailJoints = [];
+    for (var ts = 0; ts < 10; ts++) {
+        var joint = new THREE.Group();
+        if (ts === 0) {
+            joint.position.set(-0.21, 0.113, 0);
+            joint.rotation.z = 0.15;
+            mouseGroup.add(joint);
+        } else {
+            joint.position.x = -0.037;
+            tailJoints[ts - 1].add(joint);
+        }
+        var radius = 0.023 - ts * 0.0015;
+        var seg = new THREE.Mesh(new THREE.CylinderGeometry(radius - 0.0015, radius, 0.043, 7), pinkMat);
+        seg.rotation.z = Math.PI / 2;
+        seg.position.x = -0.0185;
+        joint.add(seg);
+        tailJoints.push(joint);
     }
 
     // Desktop Optogenetic Laser Diode Pump Source + Thermal Ring + Coherent 473nm Beam Link
@@ -1388,7 +1488,10 @@
         opacity: 0.9,
         roughness: 0.1
     });
-    var laserLinkMesh = null;
+    var beamAxis = new THREE.Vector3(0, 1, 0);
+    var laserDirection = new THREE.Vector3();
+    var laserLinkMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.020, 1, 8), laserLinkMat);
+    scene.add(laserLinkMesh);
     var laserLineStart = new THREE.Vector3();
     var laserLineEnd = new THREE.Vector3();
 
@@ -1409,8 +1512,7 @@
     var detectorMeshes = [];
     var railCarriages = {};
     var activeBurnSparks = [];
-    var exitRingMesh = null;
-    var exitGlowMat = null;
+
 
     function spawnBurnParticles(gx, gy) {
         var wx = toWorldX(gx);
@@ -1463,6 +1565,100 @@
         }
     }
 
+    // Reuse a fixed set of batches, including the exposed edges. No mesh per tile.
+    function tileBatch(geometry, material, perTile) {
+        var batch = new THREE.InstancedMesh(geometry, material, COLS * ROWS * perTile);
+        batch.frustumCulled = false;
+        scene.add(batch);
+        return batch;
+    }
+    var wallBases = tileBatch(new THREE.BoxGeometry(0.994, 0.44, 0.994),
+        new THREE.MeshStandardMaterial({ color: 0x0d2744, metalness: 0.39, roughness: 0.48 }), 1);
+    wallBases.castShadow = true;
+    // A single machined cap texture gives each wall a bevel and recessed fasteners.
+    function makeWallCapTexture() {
+        var c = document.createElement("canvas");
+        c.width = c.height = 128;
+        var g = c.getContext("2d");
+        var finish = g.createLinearGradient(0, 0, 96, 128);
+        finish.addColorStop(0, "#265780");
+        finish.addColorStop(0.54, "#173e61");
+        finish.addColorStop(1, "#102845");
+        g.fillStyle = finish;
+        g.fillRect(0, 0, 128, 128);
+        g.strokeStyle = "#5097b8";
+        g.lineWidth = 3;
+        g.strokeRect(3, 3, 122, 122);
+        g.strokeStyle = "#10243a";
+        g.strokeRect(8, 8, 112, 112);
+        [20, 108].forEach(function (x) {
+            [20, 108].forEach(function (y) {
+                g.fillStyle = "#051a30";
+                g.beginPath(); g.arc(x, y, 4, 0, Math.PI * 2); g.fill();
+                g.fillStyle = "#3f7697";
+                g.fillRect(x - 2, y - 1, 4, 2);
+            });
+        });
+        return new THREE.CanvasTexture(c);
+    }
+    var wallTops = tileBatch(new THREE.BoxGeometry(0.978, 0.08, 0.978),
+        new THREE.MeshStandardMaterial({ map: makeWallCapTexture(), metalness: 0.40, roughness: 0.58 }), 1);
+    var edgeLights = tileBatch(new THREE.BoxGeometry(1, 0.065, 1),
+        new THREE.MeshBasicMaterial({ color: 0x6ce6fa, toneMapped: false }), 4);
+
+    function layoutWalls(map) {
+        var stamp = new THREE.Matrix4();
+        var count = 0, edges = 0;
+        function rail(x, z, width, depth) {
+            stamp.makeScale(width, 1, depth).setPosition(x, 0.502, z);
+            edgeLights.setMatrixAt(edges++, stamp);
+        }
+        for (var y = 0; y < ROWS; y++) {
+            for (var x = 0; x < COLS; x++) {
+                if (map[y][x] !== "#") continue;
+                var wx = toWorldX(x + 0.5), wz = toWorldZ(y + 0.5);
+                wallBases.setMatrixAt(count, stamp.makeTranslation(wx, 0.22, wz));
+                wallTops.setMatrixAt(count++, stamp.makeTranslation(wx, 0.48, wz));
+                if (x > 0 && map[y][x - 1] !== "#") rail(wx - 0.46, wz, 0.065, 0.995);
+                if (x + 1 < COLS && map[y][x + 1] !== "#") rail(wx + 0.46, wz, 0.065, 0.995);
+                if (y > 0 && map[y - 1][x] !== "#") rail(wx, wz - 0.46, 0.995, 0.065);
+                if (y + 1 < ROWS && map[y + 1][x] !== "#") rail(wx, wz + 0.46, 0.995, 0.065);
+            }
+        }
+        wallBases.count = wallTops.count = count;
+        edgeLights.count = edges;
+        [wallBases, wallTops, edgeLights].forEach(function (batch) { batch.instanceMatrix.needsUpdate = true; });
+    }
+
+    var exitBeacon = new THREE.Group();
+    scene.add(exitBeacon);
+    var exitPool = lightPool(1.82, 0x2aff9d);
+    exitPool.material.opacity = 0.55;
+    exitPool.position.y = 0.011;
+    exitBeacon.add(exitPool);
+    var exitBandMat = new THREE.MeshBasicMaterial({ toneMapped: false });
+    var exitColumnMat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, opacity: 0.18 });
+    var column = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.40, 0.62, 32, 1, true), exitColumnMat);
+    column.position.y = 0.31;
+    exitBeacon.add(column);
+    function beaconRing(radius, thickness, height) {
+        var ring = new THREE.Mesh(new THREE.TorusGeometry(radius, thickness, 6, 36), exitBandMat);
+        ring.rotation.x = Math.PI / 2;
+        ring.position.y = height;
+        exitBeacon.add(ring);
+        return ring;
+    }
+    beaconRing(0.40, 0.038, 0.05);
+    beaconRing(0.25, 0.026, 0.055);
+    var beaconCrown = beaconRing(0.34, 0.025, 0.62);
+    function paintExit(unlocked) {
+        var tint = unlocked ? 0x38ffab : 0xff604f;
+        exitPool.material.color.setHex(tint);
+        exitBandMat.color.setHex(tint);
+        exitColumnMat.color.setHex(tint);
+        beaconCrown.position.y = 0.62 + (reducedMotion.matches ? 0 : 0.075 * Math.sin(state.timeAcc * 3));
+    }
+
     function buildLevel3D() {
         while (levelGroup.children.length) levelGroup.remove(levelGroup.children[0]);
         plateMeshes = {};
@@ -1470,26 +1666,7 @@
         railCarriages = {};
 
         var lvl = getCurrentLvl();
-        var wallMat = new THREE.MeshStandardMaterial({ color: 0x001d3d, metalness: 0.5, roughness: 0.38 });
-        var wallTrimMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.5 });
-
-        for (var y = 0; y < ROWS; y++) {
-            for (var x = 0; x < COLS; x++) {
-                if (lvl.map[y][x] === "#") {
-                    var wx = toWorldX(x + 0.5);
-                    var wz = toWorldZ(y + 0.5);
-                    var wall = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.48, 0.96), wallMat);
-                    wall.position.set(wx, 0.24, wz);
-                    wall.castShadow = true;
-                    wall.receiveShadow = true;
-                    levelGroup.add(wall);
-
-                    var cap = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.05, 0.98), wallTrimMat);
-                    cap.position.set(wx, 0.50, wz);
-                    levelGroup.add(cap);
-                }
-            }
-        }
+        layoutWalls(lvl.map);
 
         postGroup.position.set(toWorldX(state.post.x), 0, toWorldZ(state.post.y));
 
@@ -1571,33 +1748,9 @@
             }
         });
 
-        // Green Exit Chamber
-        var ex = toWorldX(state.exit.x);
-        var ez = toWorldZ(state.exit.y);
-        exitGlowMat = new THREE.MeshStandardMaterial({
-            color: 0x10b981,
-            emissive: 0x10b981,
-            emissiveIntensity: 0.5,
-            transparent: true,
-            opacity: 0.38
-        });
-        var chamber = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.65, 24, 1, true), exitGlowMat);
-        chamber.position.set(ex, 0.325, ez);
-        levelGroup.add(chamber);
-
-        var padExit = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.4, 0.4, 0.04, 24),
-            new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x10b981, emissiveIntensity: 0.8 })
-        );
-        padExit.position.set(ex, 0.02, ez);
-        levelGroup.add(padExit);
-
-        exitRingMesh = new THREE.Mesh(
-            new THREE.TorusGeometry(0.36, 0.03, 10, 28),
-            new THREE.MeshStandardMaterial({ color: 0x34d399, emissive: 0x10b981, emissiveIntensity: 1.0 })
-        );
-        exitRingMesh.position.set(ex, 0.78, ez);
-        levelGroup.add(exitRingMesh);
+        // One beacon follows the same detector lock in play and on replay.
+        exitBeacon.position.set(toWorldX(state.exit.x), 0, toWorldZ(state.exit.y));
+        paintExit(!lvl.detectors.length);
     }
 
     function makePrismMesh(angleDeg) {
@@ -2018,6 +2171,42 @@
         return 0.014 + 0.044 * ratio;
     }
 
+    var scatterTexture = (function () {
+        var c = document.createElement("canvas");
+        c.width = 8; c.height = 64;
+        var g = c.getContext("2d");
+        var stop = g.createLinearGradient(0, 0, 0, 64);
+        stop.addColorStop(0, "#ffffff00");
+        stop.addColorStop(0.5, "#ffffffbd");
+        stop.addColorStop(1, "#ffffff00");
+        g.fillStyle = stop;
+        g.fillRect(0, 0, 8, 64);
+        return new THREE.CanvasTexture(c);
+    })();
+    var beamGlows = [];
+    var glowPlane = new THREE.PlaneGeometry(1, 1);
+    var activeGlows = 0;
+    function addBeamGlow(seg, mat) {
+        var strip = beamGlows[activeGlows];
+        if (!strip) {
+            strip = new THREE.Mesh(glowPlane, new THREE.MeshBasicMaterial({
+                map: scatterTexture, transparent: true, opacity: 0.33, depthWrite: false,
+                blending: THREE.AdditiveBlending, toneMapped: false
+            }));
+            strip.rotation.order = "YXZ";
+            strip.rotation.x = -Math.PI / 2;
+            scene.add(strip);
+            beamGlows.push(strip);
+        }
+        activeGlows++;
+        var dx = seg.x2 - seg.x1, dz = seg.y2 - seg.y1;
+        strip.material.color.copy(mat.color);
+        strip.scale.set(Math.hypot(dx, dz), 0.48, 1);
+        strip.rotation.y = -Math.atan2(dz, dx);
+        strip.position.set(toWorldX((seg.x1 + seg.x2) / 2), 0.009, toWorldZ((seg.y1 + seg.y2) / 2));
+        strip.visible = true;
+    }
+
     function addBeamCylinder(x1, y1, x2, y2, rStart, rEnd, mat) {
         var a = new THREE.Vector3(toWorldX(x1), 0.25, toWorldZ(y1));
         var b = new THREE.Vector3(toWorldX(x2), 0.25, toWorldZ(y2));
@@ -2035,6 +2224,8 @@
             beamGroup.remove(ch);
             ch.geometry.dispose();
         }
+        for (var k = 0; k < activeGlows; k++) beamGlows[k].visible = false;
+        activeGlows = 0;
         var irSpot = state.irCursorWorld;
         segments.forEach(function (seg) {
             if (seg.wl === 1064) {
@@ -2056,6 +2247,7 @@
             var rStart = seg.warning ? 0.015 : beamRadiusAt(seg, seg.fStart);
             var rEnd = seg.warning ? 0.015 : beamRadiusAt(seg, seg.fEnd);
             addBeamCylinder(seg.x1, seg.y1, seg.x2, seg.y2, rStart, rEnd, mat);
+            if (!seg.warning) addBeamGlow(seg, mat);
         });
     }
 
@@ -2209,6 +2401,7 @@
                 hideOverlay();
                 state.running = false;
                 state.replayMode = true;
+                resetOperator("بازپخش");
                 state.replayData = data.replay_data;
                 state.replayCursor = 0;
                 state.replayOpticIdx = 0;
@@ -2250,6 +2443,8 @@
         var next = !!on;
         if (next && (!state.running || state.completed || state.replayMode)) next = false;
         state.paused = next;
+        if (next) root.classList.remove("is-playing");
+        resetOperator(next ? "توقف آزمایش" : "در حال رصد");
         if (next) {
             state.keys = {};
             state.mouse.vx = 0;
@@ -2408,6 +2603,7 @@
         updateBeams3D([]);
         updateHud();
         setMouseTelemetry("آماده به حرکت", false, null);
+        resetOperator("آمادهٔ شروع");
         if (skipBriefing) {
             hideBriefing();
             hideOverlay();
@@ -2645,6 +2841,7 @@
     }
 
     function updateHud() {
+        root.classList.toggle("is-playing", (state.running || state.replayMode) && !state.paused);
         var lvl = getCurrentLvl();
         var elapsedS = state.elapsedMs / 1000;
         var invTotal = getInventoryTotal(lvl);
@@ -2704,61 +2901,45 @@
 
     function setMouseTelemetry(label, moving, reaction) {
         if (mouseStateEl) mouseStateEl.textContent = label;
-        if (mouseCard) {
-            mouseCard.classList.toggle("is-moving", !!moving);
-            if (reaction === "pulse" || reaction === "alert") {
-                mouseCard.classList.remove("is-pulse", "is-alert");
-                void mouseCard.offsetWidth;
-                mouseCard.classList.add(reaction === "pulse" ? "is-pulse" : "is-alert");
-                setTimeout(function () {
-                    mouseCard.classList.remove(reaction === "pulse" ? "is-pulse" : "is-alert");
-                }, reaction === "pulse" ? 240 : 520);
-            }
+        if (mouseCard) mouseCard.classList.toggle("is-moving", !!moving);
+        if (reaction === "alert" && liveCam && !liveCam.classList.contains("is-alert")) {
+            triggerOperatorReaction("alert");
         }
+    }
+
+    function resetOperator(caption) {
+        clearTimeout(opMotion.reactionTimer);
+        if (liveCam) liveCam.classList.remove("is-alert", "is-pulse", "is-win");
+        if (liveCaption) liveCaption.textContent = caption;
+        opMotion.pulseKick = opMotion.alertKick = opMotion.winKick = 0;
     }
 
     function triggerOperatorReaction(kind, customCaption) {
         if (!liveCam) return;
-        if (opMotion.reactionTimer) clearTimeout(opMotion.reactionTimer);
-        liveCam.classList.remove("is-pulse", "is-alert", "is-win");
-        void liveCam.offsetWidth;
-        if (kind === "alert") {
-            liveCam.classList.add("is-alert");
-            opMotion.alertKick = 1.0;
-            if (liveCaption) liveCaption.textContent = customCaption || "هشدار خطای آزمایش!";
-        } else if (kind === "win") {
-            liveCam.classList.add("is-win");
-            opMotion.winKick = 1.0;
-            if (liveCaption) liveCaption.textContent = "آزمایش موفق ✓";
-        } else {
-            liveCam.classList.add("is-pulse");
-            opMotion.pulseKick = 1.0;
-            if (liveCaption) liveCaption.textContent = "ارسال پالس اپتوژنتیک...";
+        var captions = { alert: "هشدار", pulse: "ارسال پالس", win: "آزمایش موفق" };
+        if (kind === "pulse" && liveCam.classList.contains("is-alert")) return;
+        // Repeated input extends the signal rather than forcing layout on every pulse.
+        clearTimeout(opMotion.reactionTimer);
+        if (!liveCam.classList.contains("is-" + kind)) {
+            resetOperator(customCaption || captions[kind]);
+            liveCam.classList.add("is-" + kind);
         }
-        opMotion.reactionTimer = setTimeout(function () {
-            liveCam.classList.remove("is-pulse", "is-alert", "is-win");
-            if (liveCaption && !state.completed) {
-                liveCaption.textContent = "اپراتور آزمایشگاه • در حال رصد";
-            }
-        }, kind === "alert" ? 720 : (kind === "win" ? 1500 : 280));
+        opMotion[kind + "Kick"] = 1;
+        if (kind !== "win") {
+            opMotion.reactionTimer = setTimeout(function () {
+                resetOperator(state.overheatLock > 0 ? "خنک‌سازی" : "در حال رصد");
+            }, kind === "alert" ? 1100 : 480);
+        }
     }
 
     if (liveCam) (function scheduleBlink() {
         setTimeout(function () {
-            if (liveCam) {
+            if (!reducedMotion.matches && !document.hidden && !state.paused) {
                 liveCam.classList.add("is-blinking");
-                setTimeout(function () {
-                    liveCam.classList.remove("is-blinking");
-                    if (Math.random() < 0.28) {
-                        setTimeout(function () {
-                            liveCam.classList.add("is-blinking");
-                            setTimeout(function () { liveCam.classList.remove("is-blinking"); }, 115);
-                        }, 130);
-                    }
-                }, 130);
+                setTimeout(function () { liveCam.classList.remove("is-blinking"); }, 115);
             }
             scheduleBlink();
-        }, 2200 + Math.random() * 2800);
+        }, 2400 + Math.random() * 3000);
     })();
 
     function firePulse(heatDelta) {
@@ -2775,7 +2956,7 @@
             state.mouse.vx = 0;
             state.mouse.vy = 0;
             sfx.overheatTrip();
-            triggerOperatorReaction("alert", "داغ شدن منبع لیزر! (-۱۰۰)");
+            triggerOperatorReaction("alert", "لیزر داغ شد");
             setMouseTelemetry("منبع لیزر داغ شد! توقف موش ۱.۵s", false, "alert");
             return;
         }
@@ -3195,6 +3376,7 @@
             state.mouse.vx = 0;
             state.mouse.vy = 0;
             if (state.overheatLock === 0) {
+                resetOperator("در حال رصد");
                 setMouseTelemetry("منبع لیزر خنک شد • ادامه دهید", false, null);
             }
         } else if (state.running && !state.paused) {
@@ -3261,58 +3443,46 @@
         mouseGroup.position.set(toWorldX(state.mouse.x), 0, toWorldZ(state.mouse.y));
         mouseGroup.rotation.y = -state.mouse.angle;
         mouseGroup.rotation.x = state.mouse.bank;
-        var breath = 1 + Math.sin(state.timeAcc * 3.5) * 0.035;
+        var t = reducedMotion.matches ? 0 : state.timeAcc;
+        var breath = 1 + Math.sin(t * 3.5) * 0.035;
         mouseBodyMesh.scale.set(1.32, 0.88 * breath, 0.90 * breath);
         var moveMag = Math.min(1, Math.hypot(state.mouse.vx, state.mouse.vy) / 2);
+        var gait = reducedMotion.matches ? 0 : Math.sin(state.mouse.stride) * moveMag;
+        mouseHeadGroup.rotation.z = gait * 0.055 + Math.sin(t * 3.1) * 0.025;
+        mouseEars.forEach(function (ear, idx) {
+            ear.rotation.x = (idx ? 1 : -1) * (0.38 + gait * 0.15 + Math.sin(t * 5) * 0.06);
+        });
         legs.forEach(function (leg, idx) {
-            var phase = (idx === 0 || idx === 3) ? 0 : Math.PI;
-            leg.rotation.z = Math.sin(state.mouse.stride + phase) * 0.55 * moveMag;
+            leg.rotation.z = gait * ((idx === 0 || idx === 3) ? 0.55 : -0.55);
         });
-        tailSegments.forEach(function (seg, idx) {
-            var wave = Math.sin(state.timeAcc * 6 - idx * 0.7) * (0.02 + idx * 0.008);
-            seg.position.set(-0.22 - idx * 0.055, 0.12 - idx * 0.008, wave);
+        tailJoints.forEach(function (joint, idx) {
+            joint.rotation.y = 0.11 * Math.sin(t * 6 - idx * 0.55) + (idx > 4 ? 0.19 : -0.08);
         });
 
-        // Coherent 473nm optogenetic pump laser beam connecting bench source to mouse head implant
-        if (state.overheatLock > 0 || state.heat >= 75) {
-            laserLinkMat.color.setHex(0xff5400);
-            laserLinkMat.emissive.setHex(0xff5400);
-            laserLinkMat.emissiveIntensity = 1.6;
-            postTipMat.color.setHex(0xff5400);
-            postTipMat.emissive.setHex(0xff5400);
-        } else {
-            laserLinkMat.color.setHex(0x38bdf8);
-            laserLinkMat.emissive.setHex(0x38bdf8);
-            laserLinkMat.emissiveIntensity = 1.25;
-            postTipMat.color.setHex(0x38bdf8);
-            postTipMat.emissive.setHex(0x38bdf8);
-        }
+        var warm = state.overheatLock > 0 || state.heat >= 75;
+        var signalColor = warm ? 0xff5400 : 0x38bdf8;
+        laserLinkMat.color.setHex(signalColor);
+        laserLinkMat.emissive.setHex(signalColor);
+        laserLinkMat.emissiveIntensity = warm ? 1.6 : 1.25;
+        postTipMat.color.setHex(signalColor);
+        postTipMat.emissive.setHex(signalColor);
+        mouseFiberGlow.material.emissive.setHex(signalColor);
+        mouseFiberGlow.material.emissiveIntensity = 1 + state.shockwave * 2;
+        mouseHalo.material.color.setHex(warm ? 0xff6633 : 0x31dfff);
+        mouseHalo.material.opacity = 0.52 + (reducedMotion.matches ? 0 : state.shockwave * 0.35);
+        mouseHalo.position.set(mouseGroup.position.x, 0.012, mouseGroup.position.z);
 
+        // Keep the light attached to the animated port; reuse the beam across frames.
         laserLineStart.set(toWorldX(state.post.x) + 0.24, 0.34, toWorldZ(state.post.y));
-        laserLineEnd.set(
-            toWorldX(state.mouse.x) + Math.cos(state.mouse.angle) * 0.18,
-            0.34,
-            toWorldZ(state.mouse.y) + Math.sin(state.mouse.angle) * 0.18
-        );
-        var beamDist = Math.max(0.05, laserLineStart.distanceTo(laserLineEnd));
-        if (laserLinkMesh) {
-            scene.remove(laserLinkMesh);
-            laserLinkMesh.geometry.dispose();
-        }
-        laserLinkMesh = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.016, 0.020, beamDist, 8),
-            laserLinkMat
-        );
+        fiberSocket.getWorldPosition(laserLineEnd);
+        laserDirection.subVectors(laserLineEnd, laserLineStart);
+        laserLinkMesh.scale.y = Math.max(0.05, laserDirection.length());
         laserLinkMesh.position.copy(laserLineStart).add(laserLineEnd).multiplyScalar(0.5);
-        laserLinkMesh.quaternion.setFromUnitVectors(
-            new THREE.Vector3(0, 1, 0),
-            laserLineEnd.clone().sub(laserLineStart).normalize()
-        );
-        scene.add(laserLinkMesh);
+        laserLinkMesh.quaternion.setFromUnitVectors(beamAxis, laserDirection.normalize());
     }
 
     function updateOperatorMotion(dt) {
-        if (!liveImgWrap && !pupilEls.length) return;
+        if (reducedMotion.matches || state.paused || (!liveImgWrap && !pupilEls.length)) return;
         opMotion.time += dt;
         var mouseTargetX = ((state.mouse.x / COLS) - 0.5) * 2;
         var mouseTargetY = ((state.mouse.y / ROWS) - 0.5) * 2;
@@ -3798,7 +3968,7 @@
             canvas.parentElement.classList.add("is-hit");
             setTimeout(function () { canvas.parentElement && canvas.parentElement.classList.remove("is-hit"); }, 320);
         }
-        triggerOperatorReaction("alert", reasonText);
+        triggerOperatorReaction("alert", "خطای نوری");
         setMouseTelemetry(reasonText, false, "alert");
     }
 
@@ -3935,7 +4105,8 @@
 
         state.running = false;
         moveMouse(dt);
-        stepOpticsAndHazards(dt, lvl);
+        var replayStep = stepOpticsAndHazards(dt, lvl);
+        paintExit(lvl.detectors.every(function (_, idx) { return !!replayStep.lit[idx]; }));
         updateHud();
 
         if (tSec > state.replayDuration + 1.1) {
@@ -4032,12 +4203,7 @@
 
         // Exit ring glow
         var allDetectorsLit = (lvl.detectors || []).every(function (_, idx) { return !!lit[idx]; });
-        if (exitRingMesh && exitGlowMat) {
-            exitRingMesh.rotation.y += dt * 1.6;
-            exitRingMesh.rotation.x = Math.sin(state.timeAcc * 2) * 0.2;
-            exitGlowMat.color.setHex(allDetectorsLit ? 0x10b981 : 0xef4444);
-            exitGlowMat.emissive.setHex(allDetectorsLit ? 0x10b981 : 0xef4444);
-        }
+        paintExit(allDetectorsLit);
 
         // Strict Laser Collision -> Immediate Mouse Reset & Error Counter (-150)
         if (!anyBurned) {

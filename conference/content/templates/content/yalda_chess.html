@@ -3,10 +3,10 @@
 {% block extra_head %}
 <link rel="stylesheet" href="/assets/css/yalda-utilities.css">
 <link rel="stylesheet" href="/assets/css/yalda.css?v=7">
-<link rel="stylesheet" href="/assets/css/opto_maze.css?v=17">
+<link rel="stylesheet" href="/assets/css/opto_maze.css?v=19">
 <script defer src="/assets/js/yalda.js?v=7"></script>
 <script defer src="/assets/js/vendor/three.min.js"></script>
-<script defer src="/assets/js/opto_maze.js?v=15"></script>
+<script defer src="/assets/js/opto_maze.js?v=17"></script>
 {% endblock %}
 {% block content %}
 <div id="yalda" dir="rtl">
@@ -59,6 +59,27 @@
               <h1 class="opto-hud-title">هزارتوی اپتوژنتیک</h1>
             </div>
             <button type="button" id="opto-pause-btn" class="opto-btn opto-pause-btn" title="توقف موقت و تار کردن صفحه بازی">⏸ توقف</button>
+          </div>
+          <div id="opto-live-cam" class="opto-live-cam opto-broadcast" role="group" aria-label="اپراتور نمادین و همراه موش آزمایشگاهی">
+            <div id="opto-live-img-wrap" class="opto-live-img-wrap">
+              <picture>
+                <source type="image/webp" srcset="/assets/img/opto_operator.webp">
+                <img src="/assets/img/game_operator_stylized.png" alt="اپراتور نمادین آزمایشگاه" class="opto-live-img" width="380" height="380">
+              </picture>
+              <span class="opto-eye-lid left" aria-hidden="true"></span>
+              <span class="opto-eye-lid right" aria-hidden="true"></span>
+              <span class="opto-lens-glint left" aria-hidden="true"><span class="opto-eye-pupil"></span></span>
+              <span class="opto-lens-glint right" aria-hidden="true"><span class="opto-eye-pupil"></span></span>
+              <span class="opto-crt-glow" aria-hidden="true"></span>
+            </div>
+            <svg class="opto-signal" viewBox="0 0 96 36" aria-hidden="true" focusable="false">
+              <path d="M0 19H21L27 13 33 25 42 3 49 33 56 10 63 23 70 19H96"/>
+            </svg>
+            <span class="opto-live-badge" aria-hidden="true"><span class="opto-live-dot"></span> اپراتور</span>
+            <div id="opto-mouse-card" class="opto-mouse-card" aria-hidden="true">
+              <img src="/assets/img/game_mous.png" alt="" class="opto-mouse-mascot" width="512" height="512">
+            </div>
+            <div id="opto-live-caption" class="opto-live-caption">آمادهٔ شروع</div>
           </div>
           <div class="opto-stats" aria-label="وضعیت بازی">
             <span class="opto-pill">مرحله <strong id="hud-level">1 / 10</strong></span>
