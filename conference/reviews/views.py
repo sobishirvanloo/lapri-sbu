@@ -10,7 +10,7 @@ from accounts.models import User
 from audit.models import AuditLog
 from audit.utils import log_event
 from reviews.forms import build_review_form
-from reviews.models import Assignment, Review
+from reviews.models import Assignment, Review, SharedReviewAccess
 from reviews.services import (criteria_limits, export_reviewer_assignments,
                               reviewer_assignments, search_reviewer_assignments,
                               visible_reviewer_assignments)
@@ -73,10 +73,15 @@ class ReviewDetailView(ReviewerAreaMixin, View):
         return render(
             request,
             self.template_name,
-            self._context(assignment, review, form),
+            {
+                **self._context(assignment, review, form),
+                'legacy_submission_closed': SharedReviewAccess.objects.filter(pk=1).exists(),
+            },
         )
 
     def post(self, request, pk):
+        if SharedReviewAccess.objects.filter(pk=1).exists():
+            raise PermissionDenied("ثبت داوری فقط از ورودی‌های جدید انجام می‌شود.")
         assignment = _assignment_for(request, pk, self.kind)
         review = getattr(assignment, "review", None) or Review(assignment=assignment)
 

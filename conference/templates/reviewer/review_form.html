@@ -2,6 +2,14 @@
 {% block title %}{% if kind == 'oral' %}فرم داوری شفاهی{% else %}فرم داوری پوستر{% endif %}{% endblock %}
 
 {% block nav %}
+    {% if shared %}
+    {% if shared_admin %}
+    <a class="nav-link" href="{% url 'reviewer_admin:shared_review_dashboard' %}">مدیریت داوری</a>
+    {% else %}
+    <a class="nav-link" href="{% url 'reviews:shared_index' kind %}">جست‌وجوی شماره</a>
+    <form method="post" action="{% url 'reviews:shared_logout' kind %}" class="inline-form">{% csrf_token %}<button class="link-button">خروج</button></form>
+    {% endif %}
+    {% else %}
     <a class="nav-link" href="{% url 'reviewer:dashboard' %}">داشبورد</a>
     <a class="nav-link" href="{% url 'reviews:oral_list' %}">ارائه‌های شفاهی</a>
     <a class="nav-link" href="{% url 'reviews:poster_list' %}">پوسترها</a>
@@ -10,6 +18,7 @@
         {% csrf_token %}
         <button type="submit" class="link-button">خروج</button>
     </form>
+    {% endif %}
 {% endblock %}
 
 {% block content %}
@@ -20,7 +29,9 @@
     </h1>
 </div>
 
-{% if readonly %}
+{% if legacy_submission_closed %}
+    <div class="notice notice-info" role="status">این مسیر فقط برای مشاهده سوابق است. برای ثبت داوری از مدیر داوری نشانی ورود جدید را بگیرید.</div>
+{% elif readonly %}
     <div class="notice notice-info" role="status">
         این داوری <strong>ثبت نهایی</strong> شده است و برای داور قابل ویرایش نیست.
         برای ویرایش، با مدیر داوری تماس بگیرید.
@@ -37,6 +48,9 @@
     {% csrf_token %}
 
     <section class="panel">
+        {% if shared %}
+        <h2 class="panel-title">بخش ۱ ـ شماره {% if kind == 'oral' %}ارائه{% else %}پوستر{% endif %}: <bdi>{{ paper.code }}</bdi></h2>
+        {% else %}
         <h2 class="panel-title">بخش ۱ ـ اطلاعات مقاله و داور</h2>
         {% if paper.document %}
             <p style="margin-bottom: 12px;">
@@ -54,6 +68,7 @@
                 <div><span class="label">سالن/نشست:</span> {{ paper.session_hall|default:"—" }}</div>
             {% endif %}
         </div>
+        {% endif %}
     </section>
 
     <section class="panel">
@@ -226,23 +241,23 @@
             {% endif %}
         {% endif %}
 
-        <div class="signature">
+        {% if not shared %}<div class="signature">
             <div><span class="label">نام داور:</span> {{ assignment.reviewer.display_name }}</div>
             <div><span class="label">تاریخ:</span> {{ today_jalali }}</div>
-        </div>
+        </div>{% endif %}
     </section>
 
-    {% if not readonly %}
+    {% if not readonly and not legacy_submission_closed %}
         <div class="form-actions">
-            <button type="submit" name="action" value="draft" class="btn btn-secondary">ذخیره پیش‌نویس</button>
+            {% if not shared %}<button type="submit" name="action" value="draft" class="btn btn-secondary">ذخیره پیش‌نویس</button>{% endif %}
             <button type="submit" name="action" value="final" class="btn btn-primary"
-                    onclick="return confirm('پس از ثبت نهایی، امکان ویرایش توسط شما وجود ندارد. ادامه می‌دهید؟');">
-                ثبت نهایی
+                    {% if not shared_admin %}onclick="return confirm('پس از ثبت نهایی، امکان ویرایش توسط شما وجود ندارد. ادامه می‌دهید؟');"{% endif %}>
+                {% if shared_admin %}ذخیره تغییرات{% else %}ثبت نهایی{% endif %}
             </button>
         </div>
-        <p class="muted small">
+        {% if not shared %}<p class="muted small">
             ذخیره پیش‌نویس نیازی به تکمیل همه‌ی معیارها ندارد؛ «ثبت نهایی» نیازمند تکمیل تمام امتیازها و بخش نظر نهایی است.
-        </p>
+        </p>{% endif %}
     {% endif %}
 </form>
 {% endblock %}

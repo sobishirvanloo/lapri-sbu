@@ -91,10 +91,12 @@ class ReviewSubmissionForm(forms.Form):
     def save(self):
         from django.db import transaction
 
-        from reviews.models import Assignment, Criterion, Score
+        from reviews.models import Assignment, Criterion, Score, SharedReviewAccess
         from reviews.services import finalize_review, lock_reviewer_access
 
         with transaction.atomic():
+            if SharedReviewAccess.objects.select_for_update().filter(pk=1).exists():
+                raise PermissionDenied("ثبت داوری فقط از ورودی‌های جدید انجام می‌شود.")
             # The assignment exists even on the first save, before a Review can be locked.
             original = self.review.assignment
             lock_reviewer_access(original.reviewer_id, paper_field=original.paper.field,
@@ -134,10 +136,11 @@ class ReviewSubmissionForm(forms.Form):
         return review
 
 
-def build_review_form(review, data=None):
+def build_review_form(review, data=None, *, criteria=None, initial_answers=None):
     """Create the concrete form for a review (one page per form)."""
     kind = review.assignment.paper.kind
-    criteria = criteria_for(kind, review)
+    if criteria is None:
+        criteria = criteria_for(kind, review)
     is_final_action = bool((data or {}).get("action") == "final")
 
     fields = {}
@@ -198,8 +201,8 @@ def build_review_form(review, data=None):
             widget=forms.Textarea(attrs={"rows": 3}),
         )
 
-    initial = {}
-    if data is None and review.pk and not review.is_final:
+    initial = initial_answers or {}
+    if initial_answers is None and data is None and review.pk and not review.is_final:
         initial = {name: getattr(review, name) for name in fields if not name.startswith("score_")}
         for criterion_id, value in review.scores.values_list("criterion_id", "value"):
             initial[f"score_{criterion_id}"] = value

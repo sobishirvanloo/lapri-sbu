@@ -131,6 +131,16 @@ class ReviewerAdminSite(RoleAdminSite):
     index_title = "مدیریت داوری"
     index_template = "admin/reviewer_index.html"
 
+    def get_urls(self):
+        from reviews import shared_admin
+
+        return [
+            path('shared-reviews/', self.admin_view(shared_admin.dashboard), name='shared_review_dashboard'),
+            path('shared-reviews/access/', self.admin_view(shared_admin.access), name='shared_review_access'),
+            path('shared-reviews/<int:pk>/edit/', self.admin_view(shared_admin.edit), name='shared_review_edit'),
+            path('shared-reviews/<int:pk>/delete/', self.admin_view(shared_admin.delete), name='shared_review_delete'),
+        ] + super().get_urls()
+
     def index(self, request, extra_context=None):
         from accounts.admin_stats import reviewer_hub_stats
 

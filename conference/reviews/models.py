@@ -297,3 +297,41 @@ class Score(models.Model):
     def save(self, *args, **kwargs):
         self.full_clean()
         return super().save(*args, **kwargs)
+
+
+class SharedReviewAccess(models.Model):
+    # A separate credential, never a Django user or an admin login.
+    username = models.CharField(max_length=150)
+    password = models.CharField(max_length=128)
+    revision = models.UUIDField(default=uuid4, editable=False)
+
+
+class SharedEntry(models.Model):
+    kind = models.CharField(max_length=10, choices=Paper.Kind.choices)
+    code = models.CharField(max_length=30)
+
+    class Meta:
+        ordering = ('kind', 'code')
+        constraints = (models.UniqueConstraint(fields=('kind', 'code'), name='shared_review_entry_code'),)
+
+    @property
+    def capacity(self):
+        return 2 if self.kind == Paper.Kind.ORAL else 1
+
+
+class SharedReview(models.Model):
+    entry = models.ForeignKey(SharedEntry, on_delete=models.PROTECT, related_name='forms')
+    slot = models.PositiveSmallIntegerField()
+    submission_session = models.UUIDField(editable=False)
+    rubric = models.JSONField()
+    answers = models.JSONField()
+    total = models.PositiveIntegerField()
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = (
+            models.UniqueConstraint(fields=('entry', 'slot'), name='shared_review_slot'),
+            models.UniqueConstraint(fields=('entry', 'submission_session'), name='shared_review_session'),
+            models.CheckConstraint(condition=models.Q(slot__in=(1, 2)), name='shared_review_slot_range'),
+        )

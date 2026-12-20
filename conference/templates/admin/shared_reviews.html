@@ -1,0 +1,53 @@
+{% extends 'admin/base_site.html' %}
+{% block content %}
+<div id="content-main" class="adm-hub" dir="rtl">
+  {% url 'reviewer_admin:shared_review_dashboard' as dashboard %}
+  {% if configuring %}
+  <h2>تنظیم ورود مشترک</h2>
+  <p>این نام و رمز برای هر دو ورودی است و مجوز مدیریت ندارد. ذخیره، نشست‌های مشترک قبلی را باطل می‌کند و ثبت داوری از مسیر قدیمی متوقف می‌شود. سوابق قبلی حذف نمی‌شوند.</p>
+  <form method="post" autocomplete="off">{% csrf_token %}{{ access_form.as_p }}<button class="adm-btn adm-btn-primary">ذخیره و فعال‌سازی</button> <a href="{{ dashboard }}">بازگشت</a></form>
+  {% elif deleting %}
+  <h2>حذف فرم داوری</h2>
+  <p>فرم {{ deleting.slot }} برای <bdi>{{ deleting.entry.code }}</bdi> ({{ deleting.entry.get_kind_display }}) حذف می‌شود و جای آن برای ثبت دوباره باز می‌شود.</p>
+  <form method="post">{% csrf_token %}<button class="adm-btn">تأیید حذف</button> <a href="{{ dashboard }}">انصراف</a></form>
+  {% else %}
+  <section class="adm-page-card">
+    <h2>ورود مشترک داوران</h2>
+    <p><a href="{% url 'reviewer_admin:shared_review_access' %}">{% if configured %}تغییر نام کاربری و رمز{% else %}تنظیم نام کاربری و رمز{% endif %}</a></p>
+    <p>این دو نشانی در منوی عمومی منتشر نمی‌شوند. فقط با داوران به اشتراک بگذارید:</p>
+    <ul><li><a href="{% url 'reviews:shared_login' 'oral' %}">ورود داوری شفاهی</a></li><li><a href="{% url 'reviews:shared_login' 'poster' %}">ورود داوری پوستر</a></li></ul>
+    <p>سقف هر شمارهٔ شفاهی دو فرم و هر شمارهٔ پوستر یک فرم است. حساب مشترک هویت داوران را از یکدیگر جدا نمی‌کند.</p>
+  </section>
+  <section class="adm-page-card">
+    <h2>بارگذاری شماره‌ها ({{ entries }})</h2>
+    <p>برای هر نوع یک CSV با کدگذاری UTF-8 بسازید؛ هر سطر فقط یک شماره. سربرگ «شماره مقاله»، «شماره پوستر» یا <bdi>code</bdi> اختیاری است.</p>
+    <form method="post" enctype="multipart/form-data">{% csrf_token %}{{ import_form.as_p }}<button class="adm-btn adm-btn-primary">وارد کردن شماره‌ها</button></form>
+  </section>
+  <section class="adm-page-card">
+    <h2>فرم‌های ثبت‌شده</h2>
+    <form method="get">
+      <label for="filter-review-kind">نوع ارائه</label>
+      <select name="kind" id="filter-review-kind"><option value="">همه</option>{% for key,label in kinds %}<option value="{{ key }}"{% if filter_kind == key %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+      <label for="filter-review-code">شماره</label> <input name="code" id="filter-review-code" value="{{ filter_code }}" dir="ltr" maxlength="30">
+      <button class="adm-btn">جست‌وجو</button>
+      <button class="adm-btn" name="export" value="csv">دانلود CSV</button>
+      <button class="adm-btn" name="export" value="pdf">دانلود PDF</button>
+      <p>اگر هیچ فرمی را انتخاب نکنید، خروجی شامل تمام نتایج مطابق فیلتر است.</p>
+      <div class="adm-table-wrap"><table>
+        <thead><tr><th>انتخاب</th><th>نوع ارائه</th><th>شماره</th><th>فرم</th><th>امتیاز</th><th>مدیریت و دانلود تکی</th></tr></thead>
+        <tbody>{% for record in page_obj %}<tr>
+          <td><input type="checkbox" name="selected" value="{{ record.pk }}" aria-label="انتخاب فرم {{ record.slot }} شماره {{ record.entry.code }}"></td>
+          <td>{{ record.entry.get_kind_display }}</td><td><bdi>{{ record.entry.code }}</bdi></td><td>{{ record.slot }}</td><td>{{ record.total }}</td>
+          <td><a href="{% url 'reviewer_admin:shared_review_edit' record.pk %}">ویرایش</a> · <a href="{% url 'reviewer_admin:shared_review_delete' record.pk %}">حذف</a> · <a href="{{ dashboard }}?export=csv&amp;selected={{ record.pk }}">CSV</a> · <a href="{{ dashboard }}?export=pdf&amp;selected={{ record.pk }}">PDF</a></td>
+        </tr>{% empty %}<tr><td colspan="6">فرمی یافت نشد.</td></tr>{% endfor %}</tbody>
+      </table></div>
+    </form>
+    {% if page_obj.has_other_pages %}<p>
+      {% if page_obj.has_previous %}<a href="?kind={{ filter_kind|urlencode }}&amp;code={{ filter_code|urlencode }}&amp;page={{ page_obj.previous_page_number }}">قبلی</a>{% endif %}
+      صفحه {{ page_obj.number }} از {{ page_obj.paginator.num_pages }}
+      {% if page_obj.has_next %}<a href="?kind={{ filter_kind|urlencode }}&amp;code={{ filter_code|urlencode }}&amp;page={{ page_obj.next_page_number }}">بعدی</a>{% endif %}
+    </p>{% endif %}
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

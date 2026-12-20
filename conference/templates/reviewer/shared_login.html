@@ -1,0 +1,15 @@
+{% extends 'base.html' %}
+{% block title %}ورود داوری {{ kind_label }}{% endblock %}
+{% block nav %}{% endblock %}
+{% block content %}
+<section class="panel" dir="rtl">
+  <h1>ورود داوری {{ kind_label }}</h1>
+  {% if error %}<p class="form-errors" role="alert">{{ error }}</p>{% endif %}
+  <form method="post" class="review-form">
+    {% csrf_token %}
+    <p><label for="shared-username">نام کاربری مشترک</label><input id="shared-username" name="username" type="text" autocomplete="username" maxlength="150" required dir="ltr"></p>
+    <p><label for="shared-password">رمز عبور مشترک</label><input id="shared-password" name="password" type="password" autocomplete="current-password" maxlength="128" required dir="ltr"></p>
+    <button class="btn btn-primary">ورود</button>
+  </form>
+</section>
+{% endblock %}
