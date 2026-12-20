@@ -63,6 +63,7 @@ CHESS_INPUT_IDS = {
     'level': 'chess-player-level',
 }
 MAX_LENGTHS = {
+    'author': YaldaEntry._meta.get_field('author_name').max_length,
     'organization': 150,
     'title': 160,
     'description': 500,
@@ -153,7 +154,7 @@ def _input_version(fields):
     return hashlib.sha256(json.dumps(payload, ensure_ascii=False).encode()).hexdigest()[:16]
 
 
-def _render_field(section_key, field):
+def _render_field(section_key, field, *, can_set_author=False):
     if section_key == 'chess' and field.key in CHESS_INPUT_IDS:
         input_id = CHESS_INPUT_IDS[field.key]
     elif field.key in PHOTO_INPUT_IDS:
@@ -166,17 +167,19 @@ def _render_field(section_key, field):
         choice_list = [(opt, opt) for opt in field.options]
     else:
         choice_list = ()
+    manual_author = field.key == 'author' and can_set_author
     return SimpleNamespace(
         key=field.key,
         kind=field.kind,
         label=field.label,
-        placeholder=field.placeholder,
-        help_text=field.help_text,
+        placeholder='مثال: سارا نوری' if manual_author else field.placeholder,
+        help_text=('نام عکاس را برای همین عکس وارد کنید. اگر خالی بگذارید، نام حساب شما نمایش داده می‌شود.'
+                   if manual_author else field.help_text),
         required=field.required,
         custom=field.custom,
-        is_author=field.key == 'author',
+        readonly_author=field.key == 'author' and not manual_author,
         input_id=input_id,
-        input_name='' if field.key == 'author' else field.key,
+        input_name=field.key,
         maxlength=MAX_LENGTHS.get(field.key, 2000 if field.kind == 'multiline' else 500),
         choice_list=choice_list,
     )
@@ -188,7 +191,8 @@ def _decorate(section, user, copy):
     if fields is None:
         fields = list(section.form_fields.filter(enabled=True))
     section.input_version = _input_version(fields)
-    section.rendered_fields = [_render_field(section.key, f) for f in fields]
+    can_set_author = section.key in PHOTO_KEYS and _is_active_superuser(user)
+    section.rendered_fields = [_render_field(section.key, f, can_set_author=can_set_author) for f in fields]
     section.has_custom_fields = any(f.custom for f in fields)
     section.mine = None
     section.my_entries = []
@@ -204,7 +208,7 @@ def _decorate(section, user, copy):
         section.total_votes = sum(work.score for work in works)
         if section.can_upload_photo:
             section.my_entries = list(
-                _published_entries().filter(section=section, user=user).order_by('-created_at', 'pk')
+                _published_entries().filter(section=section, user=user).select_related('user').order_by('-created_at', 'pk')
             )
             if not section.can_upload_multiple and section.my_entries:
                 section.mine = section.my_entries[0]
@@ -216,7 +220,8 @@ def _decorate(section, user, copy):
             for rank, work in enumerate([w for w in works if w.score > 0][:3], 1):
                 leaders[rank] = SimpleNamespace(rank=rank, name=work.display_name,
                                                detail=f'{work.title} — {work.score} رأی',
-                                               background='', avatar_url=_leader_avatar_url(work.user))
+                                               background='',
+                                               avatar_url='' if work.author_name else _leader_avatar_url(work.user))
     elif section.key == 'chess' and not leaders:
         for rank, rec in enumerate(OptoMazeScore.objects.select_related('user').filter(total_score__gt=0)[:3], 1):
             full_name = rec.user.get_full_name().strip() or rec.user.username
@@ -275,8 +280,9 @@ def gallery(request, key=None, pk=None):
         works = works.order_by('-created_at', 'pk')
     q = '' if pk else request.GET.get('q', '').strip().replace(chr(0), '')[:100]
     if q:
-        works = works.filter(Q(title__icontains=q) | Q(user__first_name__icontains=q)
-                             | Q(user__last_name__icontains=q) | Q(organization__icontains=q))
+        account_name = Q(user__first_name__icontains=q) | Q(user__last_name__icontains=q)
+        works = works.filter(Q(title__icontains=q) | Q(organization__icontains=q)
+                             | Q(author_name__icontains=q) | (Q(author_name='') & account_name))
     number = request.GET.get('page')
     if pk:
         # Locate the page in the current ordering, not an old shared page number.
@@ -384,10 +390,10 @@ def _clean_photo(upload):
     return ContentFile(output.getvalue(), name='photo.webp')
 
 
-def _build_form(section_key, fields, data=None, files=None):
+def _build_form(section_key, fields, data=None, files=None, *, can_set_author=False):
     form_fields = {}
     for field in fields:
-        if field.key == 'author':
+        if field.key == 'author' and not (section_key in PHOTO_KEYS and can_set_author):
             continue
         if field.key == 'image':
             form_fields['image'] = forms.FileField(label=field.label, required=field.required)
@@ -538,7 +544,8 @@ def upload(request, key):
     if posted_version and posted_version != expected_version:
         messages.error(request, 'فیلدهای فرم تغییر کرده‌اند. لطفاً صفحه را تازه کنید.')
         return redirect('content:yalda')
-    form = _build_form(section.key, fields, request.POST, request.FILES)
+    form = _build_form(section.key, fields, request.POST, request.FILES,
+                       can_set_author=_is_active_superuser(request.user))
     if not form.is_valid():
         messages.error(request, _form_error_message(form))
         return redirect('content:yalda')
@@ -557,6 +564,8 @@ def upload(request, key):
                 messages.error(request, 'ابتدا اثر قبلی را حذف کنید.')
             else:
                 if actor.is_superuser:
+                    # Recheck the locked actor: privileges may have changed during validation.
+                    entry.author_name = form.cleaned_data.get('author', '')
                     entry.moderation_status = YaldaEntry.Moderation.APPROVED
                 entry.save(force_insert=True)
                 if actor.is_superuser:
@@ -637,7 +646,8 @@ def _top3_winner_user_ids():
     for sec in sections:
         if sec.key in PHOTO_KEYS:
             for work in _works([sec]).filter(score__gt=0)[:3]:
-                pks.add(work.user_id)
+                if not work.author_name:
+                    pks.add(work.user_id)
         elif sec.key == 'chess':
             for uid in OptoMazeScore.objects.filter(total_score__gt=0).values_list('user_id', flat=True)[:3]:
                 pks.add(uid)
@@ -736,11 +746,11 @@ def _sanitize_replay(raw):
     if not isinstance(raw_frames, list) or not raw_frames:
         return {}
     frames = []
-    for item in raw_frames[:650]:
+    for item in raw_frames[:2400]:
         if not isinstance(item, dict):
             continue
         try:
-            t_val = round(max(0.0, min(3600.0, float(item.get('t', 0)))), 2)
+            t_val = round(max(0.0, min(7200.0, float(item.get('t', 0)))), 2)
             x_val = round(max(0.0, min(16.0, float(item.get('x', 1.5)))), 2)
             y_val = round(max(0.0, min(10.0, float(item.get('y', 1.5)))), 2)
             a_val = round(max(-6.3, min(6.3, float(item.get('a', 0.0)))), 2)
@@ -1174,7 +1184,7 @@ def chess_score(request):
         server_active_ms = max(0, int((time.time() - float(run_session.started_at)) * 1000) - int(run_session.paused_ms))
         if server_active_ms < spec['min_time_ms']:
             return JsonResponse({'ok': False, 'error': 'too_fast'}, status=400)
-        if client_time_ms < server_active_ms - 3500:
+        if client_time_ms < server_active_ms - 4500:
             return JsonResponse({'ok': False, 'error': 'time_tampered'}, status=400)
         time_ms = max(server_active_ms, client_time_ms if client_time_ms <= server_active_ms + 3000 else server_active_ms)
 

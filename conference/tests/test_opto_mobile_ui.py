@@ -50,7 +50,7 @@ class OptoMobileUiTests(SimpleTestCase):
         self.assertEqual(html.count('id="opto-live-cam"'), 1)
         self.assertEqual(html.count('id="opto-mouse-card"'), 1)
         self.assertEqual(html.count('id="opto-mouse-state"'), 1)
-        self.assertIn('/assets/img/game_operator_stylized.png', html)
+        self.assertIn('/assets/img/game_operator.png', html)
         self.assertIn('/assets/img/game_mous.png', html)
         self.assertIn('id="opto-live-caption"', html)
         self.assertLess(html.index('id="opto-live-cam"'), html.index('id="opto-maze-canvas"'))
@@ -58,8 +58,8 @@ class OptoMobileUiTests(SimpleTestCase):
         css = CSS.read_text(encoding='utf-8')
         self.assertNotIn('.opto-stage.is-fullframe .opto-mouse-card {', css)
         self.assertNotIn('.opto-stage.is-fullframe .opto-live-cam {', css)
-        portrait = BASE / 'conference-root/assets/img/opto_operator.webp'
-        self.assertIn('/assets/img/opto_operator.webp', html)
+        portrait = BASE / 'conference-root/assets/img/game_operator.png'
+        self.assertIn('/assets/img/game_operator.png', html)
         self.assertTrue(portrait.is_file())
         self.assertIn('opto-signal', html)
         js = JS.read_text(encoding='utf-8')

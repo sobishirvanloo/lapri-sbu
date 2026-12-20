@@ -118,11 +118,13 @@ class VoteAmountActionForm(ActionForm):
 @admin.register(YaldaEntry, site=creator_admin_site)
 class YaldaEntryAdmin(AuditAdminMixin, CsvExportMixin, admin.ModelAdmin):
     action_form = VoteAmountActionForm
-    list_display = ('photo_thumbnail', 'title', 'uploader_contact', 'section', 'created_at', 'moderation_status', 'is_visible', 'current_votes')
+    list_display = ('photo_thumbnail', 'title', 'photographer', 'uploader_contact', 'section', 'created_at',
+                    'moderation_status', 'is_visible', 'current_votes')
     list_filter = ('moderation_status', 'section', 'is_visible')
-    readonly_fields = ('title', 'section', 'organization', 'description', 'uploader_contact', 'preview', 'current_votes')
+    readonly_fields = ('title', 'section', 'photographer', 'organization', 'description', 'uploader_contact',
+                       'preview', 'current_votes')
     fields = (*readonly_fields, 'moderation_status', 'is_visible')
-    search_fields = ('title', 'user__username', 'user__email', 'user__phone')
+    search_fields = ('title', 'author_name', 'user__username', 'user__email', 'user__phone')
 
     def changelist_view(self, request, extra_context=None):
         response = super().changelist_view(request, extra_context=extra_context)
@@ -152,6 +154,10 @@ class YaldaEntryAdmin(AuditAdminMixin, CsvExportMixin, admin.ModelAdmin):
     def current_votes(self, obj):
         return max(0, obj.votes.count() + obj.vote_adjustment)
 
+    @admin.display(description='نام عکاس')
+    def photographer(self, obj):
+        return obj.display_name
+
     @admin.display(description='اطلاعات ارسال‌کننده')
     def uploader_contact(self, obj):
         user = obj.user
@@ -171,7 +177,7 @@ class YaldaEntryAdmin(AuditAdminMixin, CsvExportMixin, admin.ModelAdmin):
         base = [
             ('بخش', 'section'),
             ('عنوان اثر', 'title'),
-            ('نام نمایشی', 'display_name'),
+            ('نام عکاس', 'display_name'),
             ('سازمان یا رشته', 'organization'),
             ('توضیح', 'description'),
             ('نمایش در گالری', lambda o: 'بله' if o.is_visible and o.moderation_status == YaldaEntry.Moderation.APPROVED else 'خیر'),

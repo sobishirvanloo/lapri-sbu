@@ -5,6 +5,7 @@ from pathlib import Path
 
 from django.core.files.base import ContentFile
 from django.test import TestCase, override_settings
+from django.urls import reverse
 from PIL import Image
 
 from accounts.models import User
@@ -312,6 +313,43 @@ class CompetitionParticipantsPanelTests(TestCase):
         s_rows = searched.context["page"].object_list
         self.assertEqual(len(s_rows), 1)
         self.assertEqual(s_rows[0]["username"], "stu-maze-high")
+
+    def test_photographer_is_searchable_and_separate_from_the_uploader(self):
+        from accounts.competitions_report import build_competition_export
+
+        name = "مهسا سپهری"
+        YaldaEntry.objects.filter(pk=self.entry_gold_top.pk).update(user=self.superadmin, author_name=name)
+        self.client.force_login(self.student_admin)
+        for competition in ("golden", "all"):
+            with self.subTest(competition=competition):
+                response = self.client.get("/student/admin/competitions/", {"competition": competition, "q": name})
+                self.assertContains(response, f"عکاس: <bdi>{name}</bdi>")
+                self.assertContains(response, self.superadmin.username)
+                report = response.context["report"]
+                self.assertEqual(len(report["rows"]), 1)
+                self.assertEqual(report["rows"][0]["email"], self.superadmin.email)
+                for fmt in ("csv", "pdf"):
+                    _, headers, rows, _, _ = build_competition_export(report, fmt)
+                    self.assertEqual(len(headers), len(rows[0]))
+                    self.assertIn(name, " ".join(map(str, rows[0])))
+                    self.assertIn(self.superadmin.username, rows[0])
+
+    def test_photographer_is_read_only_in_moderation(self):
+        entry = self.entry_gold_top
+        name = "سهیل نیلی"
+        YaldaEntry.objects.filter(pk=entry.pk).update(user=self.superadmin, author_name=name)
+        self.client.force_login(self.creator_admin)
+        listing = self.client.get(reverse("creator_admin:content_yaldaentry_changelist"), {"q": name})
+        self.assertContains(listing, entry.title)
+        detail = reverse("creator_admin:content_yaldaentry_change", args=[entry.pk])
+        page = self.client.get(detail)
+        self.assertContains(page, name)
+        self.assertNotContains(page, 'name="author_name"')
+        response = self.client.post(detail, {"author_name": "نام دیگر", "author": "نام دیگر",
+                                             "moderation_status": "approved", "is_visible": "on", "_save": "1"})
+        self.assertEqual(response.status_code, 302)
+        entry.refresh_from_db()
+        self.assertEqual(entry.display_name, name)
 
     def test_separate_csv_and_pdf_exports_for_all_and_each_competition(self):
         self.client.force_login(self.student_admin)

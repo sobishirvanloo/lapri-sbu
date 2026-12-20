@@ -22,7 +22,7 @@
       {% if field.help_text %}<p class="text-[11px] text-slate-400 mt-1">{{ field.help_text }}</p>{% endif %}
     {% else %}
       <label for="{{ field.input_id }}" class="block text-xs font-bold text-slate-200 mb-1.5">{{ field.label }}{% if field.required %} *{% endif %}</label>
-      {% if field.is_author %}
+      {% if field.readonly_author %}
         <input id="{{ field.input_id }}" readonly value="{% if can_participate %}{{ request.user.get_full_name|default:'شرکت‌کننده' }}{% endif %}"{% if field.placeholder %} placeholder="{{ field.placeholder }}"{% endif %} class="w-full h-11 px-4 rounded-xl bg-[#003566] text-xs sm:text-sm text-white placeholder-slate-400" />
       {% elif field.kind == 'multiline' %}
         <textarea id="{{ field.input_id }}" name="{{ field.input_name }}" rows="3" maxlength="{{ field.maxlength }}"{% if field.placeholder %} placeholder="{{ field.placeholder }}"{% endif %}{% if field.required %} required{% endif %} class="w-full p-3.5 rounded-xl bg-[#003566] border border-[#003566] text-xs sm:text-sm text-white placeholder-slate-400"></textarea>
@@ -36,7 +36,7 @@
       {% elif field.kind == 'number' %}
         <input id="{{ field.input_id }}" name="{{ field.input_name }}" type="number" step="any"{% if field.placeholder %} placeholder="{{ field.placeholder }}"{% endif %}{% if field.required %} required{% endif %} class="w-full h-11 px-4 rounded-xl bg-[#003566] border border-[#003566] text-xs sm:text-sm text-white placeholder-slate-400" />
       {% else %}
-        <input id="{{ field.input_id }}" name="{{ field.input_name }}" type="text" maxlength="{{ field.maxlength }}"{% if field.key == 'contact' %} dir="ltr"{% endif %}{% if field.placeholder %} placeholder="{{ field.placeholder }}"{% endif %}{% if field.required %} required{% endif %} class="w-full h-11 px-4 rounded-xl bg-[#003566] border border-[#003566] text-xs sm:text-sm text-white placeholder-slate-400" />
+        <input id="{{ field.input_id }}" name="{{ field.input_name }}" type="text" maxlength="{{ field.maxlength }}"{% if field.key == 'author' %} autocomplete="off"{% endif %}{% if field.key == 'contact' %} dir="ltr"{% endif %}{% if field.placeholder %} placeholder="{{ field.placeholder }}"{% endif %}{% if field.required %} required{% endif %} class="w-full h-11 px-4 rounded-xl bg-[#003566] border border-[#003566] text-xs sm:text-sm text-white placeholder-slate-400" />
       {% endif %}
       {% if field.help_text %}<p class="text-[11px] text-slate-400 mt-1">{{ field.help_text }}</p>{% endif %}
     {% endif %}

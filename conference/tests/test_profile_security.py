@@ -669,6 +669,185 @@ class HeaderProfileAvatarSecurityTests(TestCase):
         ):
             async_to_sync(run_ws_clean)()
 
+    def _expand_safe_path(self, waypoints, total_s):
+        pts = [(waypoints[0][0] + 0.5, waypoints[0][1] + 0.5)]
+        for x2, y2 in waypoints[1:]:
+            cx, cy = int(pts[-1][0] - 0.5), int(pts[-1][1] - 0.5)
+            while cx != x2 or cy != y2:
+                if cx != x2:
+                    cx += 1 if x2 > cx else -1
+                elif cy != y2:
+                    cy += 1 if y2 > cy else -1
+                pts.append((cx + 0.5, cy + 0.5))
+        n = len(pts)
+        return [
+            {"t": round(total_s * i / max(1, n - 1), 2), "x": p[0], "y": p[1], "a": 0.0}
+            for i, p in enumerate(pts)
+        ]
+
+    def _solution_optics_for_variant(self, level_id, variant):
+        from content.opto_solutions import STAGE_SOLUTIONS
+        placed = [dict(o) for o in STAGE_SOLUTIONS[level_id]["optics"]]
+        v = variant or {}
+        if level_id == 7:
+            placed = [o for o in placed if not str(o["kind"]).startswith("nd_")]
+            pwr = v.get("power", 100)
+            nd_map = {
+                100: ["nd_03", "nd_05"],
+                120: ["nd_03", "nd_05"],
+                200: ["nd_03", "nd_10"],
+                250: ["nd_05", "nd_10"],
+                500: ["nd_03", "nd_05", "nd_10"],
+            }
+            for idx_k, kind in enumerate(nd_map.get(pwr, ["nd_03", "nd_05"])):
+                placed.append({"cx": 4 + idx_k, "cy": 3, "kind": kind, "angle": 0})
+        elif level_id == 8:
+            # Find polarizer angle satisfying cos^2(theta - pol0) ~= d1_target / (power * 0.5)
+            p_half = v.get("power", 80) * 0.5
+            pol0 = v.get("pol", 0)
+            tgt = v.get("d1_target", 30)
+            for ang in range(0, 180, 15):
+                import math
+                if abs(p_half * (math.cos(math.radians(ang - pol0)) ** 2) - tgt) <= v.get("d1_tol", 2):
+                    for o in placed:
+                        if o["kind"] == "polarizer":
+                            o["angle"] = ang
+                    break
+        elif level_id == 10:
+            placed = [o for o in placed if not str(o["kind"]).startswith("nd_") and o["kind"] != "splitter"]
+            p_g = v.get("p_green", 100)
+            t_g = v.get("d_green_target", 16)
+            g_map = {
+                (100, 16): ["nd_03", "nd_05"],
+                (100, 32): ["nd_05"],
+                (120, 19): ["nd_03", "nd_05"],
+                (60, 30): ["nd_03"],
+            }
+            for idx_k, kind in enumerate(g_map.get((p_g, t_g), ["nd_03", "nd_05"])):
+                placed.append({"cx": 8 + idx_k, "cy": 2, "kind": kind, "angle": 0})
+            p_r = v.get("p_red", 80)
+            t_r = v.get("d_red_target", 30)
+            pol0 = v.get("pol", 0)
+            need_split = (p_r, t_r) in ((80, 30), (120, 15))
+            if need_split:
+                placed.append({"cx": 8, "cy": 5, "kind": "splitter", "angle": 45})
+                p_in = p_r * 0.5
+            else:
+                p_in = p_r
+            import math
+            for ang in range(0, 180, 15):
+                if abs(p_in * (math.cos(math.radians(ang - pol0)) ** 2) - t_r) <= v.get("d_red_tol", 2):
+                    for o in placed:
+                        if o["kind"] == "polarizer":
+                            o["angle"] = ang
+                    break
+        return placed
+
+    def test_all_ten_levels_sequential_unlock_stage3_gate_and_long_runs(self):
+        from content.opto_solutions import STAGE_SOLUTIONS
+
+        runner = make_user("seq_runner", User.Roles.STUDENT, first_name="مهدی", last_name="رضایی")
+        self.client.force_login(runner)
+
+        for lvl in range(1, 11):
+            elapsed_s = 180.0 if lvl == 10 else (15.0 if lvl == 3 else 18.0)
+            with patch("content.yalda.time.time", return_value=2000.0):
+                start = self.client.post(
+                    "/quantum-yalda/opto-mouse-maze/start/",
+                    data=json.dumps({"level": lvl}),
+                    content_type="application/json",
+                )
+                self.assertEqual(start.status_code, 200, f"Stage {lvl} start failed: {start.content}")
+                s_json = start.json()
+                token = s_json["run_token"]
+                variant = s_json.get("variant")
+
+            if lvl == 3:
+                # 1. Bypassing plate P must still be rejected
+                no_plate_frames = self._expand_safe_path([(1, 1), (5, 1), (5, 5), (14, 5), (14, 8)], elapsed_s)
+                with patch("content.yalda.time.time", return_value=2000.0 + elapsed_s):
+                    bad3 = self.client.post(
+                        "/quantum-yalda/opto-mouse-maze/score/",
+                        data=json.dumps({
+                            "level": 3, "run_token": token, "time_ms": int(elapsed_s * 1000),
+                            "pulses": 10, "replay_data": {"frames": no_plate_frames, "optics": [{"t": 0.0, "placed": []}]},
+                        }),
+                        content_type="application/json",
+                    )
+                self.assertEqual(bad3.status_code, 400)
+                self.assertIn(bad3.json()["error"], ("gate_not_unlocked", "laser_beam_violation"))
+
+                # Start fresh Stage 3 token & try crossing g3 BEFORE stepping on P -> must fail
+                with patch("content.yalda.time.time", return_value=2100.0):
+                    token = self.client.post(
+                        "/quantum-yalda/opto-mouse-maze/start/",
+                        data=json.dumps({"level": 3}),
+                        content_type="application/json",
+                    ).json()["run_token"]
+                early_g3 = self._expand_safe_path(
+                    [(1, 1), (5, 1), (5, 5), (14, 5), (14, 8), (14, 1), (14, 8)],
+                    elapsed_s,
+                )
+                with patch("content.yalda.time.time", return_value=2100.0 + elapsed_s):
+                    bad3_early = self.client.post(
+                        "/quantum-yalda/opto-mouse-maze/score/",
+                        data=json.dumps({
+                            "level": 3, "run_token": token, "time_ms": int(elapsed_s * 1000),
+                            "pulses": 12, "replay_data": {"frames": early_g3, "optics": [{"t": 0.0, "placed": []}]},
+                        }),
+                        content_type="application/json",
+                    )
+                self.assertEqual(bad3_early.status_code, 400)
+                self.assertEqual(bad3_early.json()["error"], "laser_beam_violation")
+
+                # Re-acquire valid Stage 3 token for the genuine run
+                with patch("content.yalda.time.time", return_value=2200.0):
+                    token = self.client.post(
+                        "/quantum-yalda/opto-mouse-maze/start/",
+                        data=json.dumps({"level": 3}),
+                        content_type="application/json",
+                    ).json()["run_token"]
+                base_t = 2200.0
+            else:
+                base_t = 2000.0
+
+            placed = self._solution_optics_for_variant(lvl, variant)
+            frames = self._expand_safe_path(STAGE_SOLUTIONS[lvl]["safe_path"], elapsed_s)
+            if lvl == 10:
+                # Expand to >1200 frames (180s at 0.15s) verifying >620-frame long runs reach E intact
+                densified = []
+                for idx in range(len(frames) - 1):
+                    f0, f1 = frames[idx], frames[idx + 1]
+                    for sub in range(50):
+                        frac = sub / 50.0
+                        densified.append({
+                            "t": round(f0["t"] + (f1["t"] - f0["t"]) * frac, 2),
+                            "x": round(f0["x"] + (f1["x"] - f0["x"]) * frac, 2),
+                            "y": round(f0["y"] + (f1["y"] - f0["y"]) * frac, 2),
+                            "a": 0.0,
+                        })
+                densified.append(frames[-1])
+                frames = densified
+                self.assertGreater(len(frames), 900)
+
+            with patch("content.yalda.time.time", return_value=base_t + elapsed_s):
+                res = self.client.post(
+                    "/quantum-yalda/opto-mouse-maze/score/",
+                    data=json.dumps({
+                        "level": lvl,
+                        "run_token": token,
+                        "time_ms": int(elapsed_s * 1000),
+                        "pulses": max(6, len(frames) // 2),
+                        "elements_used": len(placed),
+                        "replay_data": {"frames": frames, "optics": [{"t": 0.0, "placed": placed}]},
+                    }),
+                    content_type="application/json",
+                )
+            self.assertEqual(res.status_code, 200, f"Stage {lvl} score failed: {res.content}")
+            data = res.json()
+            self.assertTrue(data["ok"])
+            self.assertEqual(data["max_unlocked"], min(10, lvl + 1))
+
     def test_profile_shows_all_competitions_scorecards_without_idor(self):
         player = make_user("comp_hero", User.Roles.STUDENT, first_name="نگار", last_name="مرادی")
         other = make_user("other_user", User.Roles.STUDENT, first_name="سهراب", last_name="کاظمی")

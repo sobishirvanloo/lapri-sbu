@@ -131,7 +131,7 @@
                             </td>
                             <td class="comp-col-person">
                                 <div class="comp-person-name">
-                                    <strong><bdi>{{ row.full_name }}</bdi></strong>
+                                    <strong>{% if row.author_name %}ارسال‌کننده: {% endif %}<bdi>{{ row.full_name }}</bdi></strong>
                                     <span class="comp-badge">{{ row.role_label }}</span>
                                     {% if not row.is_active %}<span class="comp-badge comp-badge-warn">مسدود / غیرفعال</span>{% endif %}
                                 </div>
@@ -177,6 +177,7 @@
                                             {{ row.work_title }}
                                         {% endif %}
                                     </div>
+                                    {% if row.author_name %}<div>عکاس: <bdi>{{ row.author_name }}</bdi></div>{% endif %}
                                     {% if row.work_organization %}<div class="comp-muted">تیم / دانشگاه اثر: {{ row.work_organization }}</div>{% endif %}
                                     {% if row.work_description %}<div class="comp-note">{{ row.work_description }}</div>{% endif %}
                                 {% else %}

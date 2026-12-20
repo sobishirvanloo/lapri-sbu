@@ -265,7 +265,7 @@ class YaldaCmsTests(TestCase):
         page = self.client.get('/quantum-yalda/opto-mouse-maze/')
         self.assertContains(page, 'opto-maze-root')
         self.assertContains(page, '/assets/img/game_mous.png')
-        self.assertContains(page, '/assets/img/game_operator_stylized.png')
+        self.assertContains(page, '/assets/img/game_operator.png')
         self.assertContains(page, 'id="opto-live-cam"')
         self.assertContains(page, '/assets/js/vendor/three.min.js')
         self.assertContains(page, 'id="opto-mouse-state"')

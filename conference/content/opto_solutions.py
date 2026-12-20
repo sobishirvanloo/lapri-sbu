@@ -77,12 +77,12 @@ STAGE_SOLUTIONS = {
         'summary': 'دروازه خروجی (۱۴، ۸) توسط لیزر ثابت g3 از (۱۲.۵، ۸.۵) بسته است؛ ابتدا باید کلید (۱۴، ۱) را لمس کنید تا g3 به مدت ۶.۵ ثانیه خاموش شود.',
         'optics': [],
         'safe_path': [
-            (1, 1), (5, 1), (5, 5), (14, 5), (14, 3), (9, 3), (9, 1), (14, 1),
-            (9, 1), (9, 3), (14, 3), (14, 5), (14, 8),
+            (1, 1), (5, 1), (5, 5), (14, 5), (14, 3), (8, 3), (8, 1), (14, 1),
+            (8, 1), (8, 3), (14, 3), (14, 5), (14, 8),
         ],
         'risk_path': [],
         'steps': [
-            'از (۱، ۱) ← (۵، ۱) ← (۵، ۵) به سمت راست (۱۴، ۵) رفته و به شاخه بالایی (۱۴، ۳) ← (۹، ۳) ← (۹، ۱) وارد شوید.',
+            'از (۱، ۱) ← (۵، ۱) ← (۵، ۵) به سمت راست (۱۴، ۵) رفته و به شاخه بالایی (۱۴، ۳) ← (۸، ۳) ← (۸، ۱) وارد شوید.',
             'دو لیزر پالسی ناهم‌فاز در ستون‌های ۹ و ۱۲ شاخه بالا قرار دارند؛ در تایمینگ خاموشی به (۱۴، ۱) برسید تا کلید g3 فعال شود.',
             'بلافاصله با ۶.۵ ثانیه فرصت طلایی همان شاخه بالا را برگردید و تا (۱۴، ۵) ← خروجی (۱۴، ۸) پایین بروید.',
         ],
@@ -399,7 +399,7 @@ def simulate_level_beams(lvl, placed, include_pulsing=False):
     detectors = lvl.get('detectors') or []
     det_hits = [[] for _ in detectors]
 
-    def add_seg(x1, y1, x2, y2, wl, power, style='solid'):
+    def add_seg(x1, y1, x2, y2, wl, power, style='solid', gate_id=None):
         segments.append({
             'gx1': x1, 'gy1': y1, 'gx2': x2, 'gy2': y2,
             'x1': round(x1 * CELL_PX, 1),
@@ -409,9 +409,10 @@ def simulate_level_beams(lvl, placed, include_pulsing=False):
             'wl': wl,
             'power': power,
             'style': style,
+            'gate_id': gate_id,
         })
 
-    def trace_packet(ox, oy, dx, dy, power, wl, pol=0, focus_rem=None, depth=0, ignore_cell=None, style='solid'):
+    def trace_packet(ox, oy, dx, dy, power, wl, pol=0, focus_rem=None, depth=0, ignore_cell=None, style='solid', gate_id=None):
         if depth > 14 or power < 0.08:
             return
         step = 0.05
@@ -425,19 +426,19 @@ def simulate_level_beams(lvl, placed, include_pulsing=False):
                 rem_f -= step
             cx, cy = math.floor(x), math.floor(y)
             if cy < 0 or cy >= ROWS or cx < 0 or cx >= COLS:
-                add_seg(ox, oy, x, y, wl, power, style)
+                add_seg(ox, oy, x, y, wl, power, style, gate_id)
                 return
             if lvl_map[cy][cx] == '#':
                 if depth == 0 and cx == sx and cy == sy:
                     continue
-                add_seg(ox, oy, x, y, wl, power, style)
+                add_seg(ox, oy, x, y, wl, power, style, gate_id)
                 return
             for d_idx, det in enumerate(detectors):
                 if math.hypot(x - det['x'], y - det['y']) < 0.28:
                     focused = (not det.get('needsFocus')) or (rem_f is not None and abs(rem_f) <= 0.62)
                     if style == 'solid':
                         det_hits[d_idx].append({'wl': wl, 'power': round(power, 4), 'focused': focused})
-                    add_seg(ox, oy, det['x'], det['y'], wl, power, style)
+                    add_seg(ox, oy, det['x'], det['y'], wl, power, style, gate_id)
                     return
             key = (cx, cy)
             if key != ignore_cell and key in placed_map:
@@ -448,14 +449,14 @@ def simulate_level_beams(lvl, placed, include_pulsing=False):
                     if k == 'prism':
                         pr = _trace_prism(x - dx * 0.32, y - dy * 0.32, dx, dy, cx, cy, opt['angle'], 1.5)
                         if pr and len(pr['pts']) >= 2:
-                            add_seg(ox, oy, pr['pts'][0][0], pr['pts'][0][1], wl, power, style)
+                            add_seg(ox, oy, pr['pts'][0][0], pr['pts'][0][1], wl, power, style, gate_id)
                             for ps in range(len(pr['pts']) - 1):
-                                add_seg(pr['pts'][ps][0], pr['pts'][ps][1], pr['pts'][ps + 1][0], pr['pts'][ps + 1][1], wl, power, style)
-                            trace_packet(pr['ex'], pr['ey'], pr['odx'], pr['ody'], power, wl, pol, rem_f, depth + 1, key, style)
+                                add_seg(pr['pts'][ps][0], pr['pts'][ps][1], pr['pts'][ps + 1][0], pr['pts'][ps + 1][1], wl, power, style, gate_id)
+                            trace_packet(pr['ex'], pr['ey'], pr['odx'], pr['ody'], power, wl, pol, rem_f, depth + 1, key, style, gate_id)
                             return
-                        add_seg(ox, oy, px, py, wl, power, style)
+                        add_seg(ox, oy, px, py, wl, power, style, gate_id)
                         return
-                    add_seg(ox, oy, px, py, wl, power, style)
+                    add_seg(ox, oy, px, py, wl, power, style, gate_id)
                     if k == 'mirror' or (k == 'dichroic' and wl == 635):
                         rad = opt['angle'] * math.pi / 180.0
                         nx, ny = -math.sin(rad), math.cos(rad)
@@ -487,12 +488,12 @@ def simulate_level_beams(lvl, placed, include_pulsing=False):
                         return
                     trace_packet(px, py, dx, dy, power, wl, pol, rem_f, depth + 1, key, style)
                     return
-        add_seg(ox, oy, x, y, wl, power, style)
+        add_seg(ox, oy, x, y, wl, power, style, gate_id)
 
     for lsr in lvl.get('lasers') or []:
         ltype = lsr.get('type')
         if ltype == 'static':
-            trace_packet(lsr['x'], lsr['y'], lsr['dx'], lsr['dy'], lsr['power'], lsr['wl'], lsr.get('pol', 0))
+            trace_packet(lsr['x'], lsr['y'], lsr['dx'], lsr['dy'], lsr['power'], lsr['wl'], lsr.get('pol', 0), gate_id=lsr.get('gateId'))
         elif ltype == 'dual':
             trace_packet(lsr['x'], lsr['y'], lsr['dx'], lsr['dy'], lsr['power'], lsr['wl'], lsr.get('pol', 0))
             trace_packet(lsr['x'], lsr['y'], lsr['dx'], lsr['dy'], lsr['power2'], lsr['wl2'], lsr.get('pol', 0))

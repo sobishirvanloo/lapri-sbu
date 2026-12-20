@@ -134,6 +134,7 @@
                   <img class="w-full h-full object-cover" src="{% url 'content:yalda_image' entry.pk %}" alt="{{ entry.title }}">
                 </button>
                 <div class="text-xs font-bold text-slate-100 truncate">{{ entry.title }}</div>
+                <div class="text-xs text-award truncate">عکاس: <bdi>{{ entry.display_name }}</bdi></div>
                 {% if entry.moderation_status == 'pending' %}
                 <span class="text-[10px] text-amber-300 font-bold">در انتظار تأیید</span>
                 {% elif entry.moderation_status == 'rejected' %}

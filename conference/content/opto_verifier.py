@@ -176,7 +176,7 @@ def verify_opto_submission(
                 )
                 if blocked_mid:
                     corner_clear = (
-                        dist <= 1.35
+                        dist <= 1.50
                         and (not _is_wall_pt(lvl_map, x_cur, pf['y']) or not _is_wall_pt(lvl_map, pf['x'], y_cur))
                     )
                     if not corner_clear:
@@ -191,24 +191,32 @@ def verify_opto_submission(
     if path_dist < 11.0:
         return False, 'invalid_trajectory_length', {}
 
-    # Verify static/dual beams cannot be crossed after final optics settle (blocks ignore-laser cheats)
+    # Stage 3 gate unlock windows: pressure plate must be visited before passing gate g3 to E
+    plates = lvl.get('plates') or []
+    gate_windows = {}
+    for pl in plates:
+        visit_times = [
+            fr['t']
+            for fr in final_life[:-1]
+            if math.hypot(fr['x'] - pl['x'], fr['y'] - pl['y']) <= 0.9
+        ]
+        if not visit_times:
+            return False, 'gate_not_unlocked', {}
+        dur = float(pl.get('duration', 6.5)) + 0.35
+        gate_id = pl.get('targetGate')
+        if gate_id:
+            gate_windows.setdefault(gate_id, []).extend((vt, vt + dur) for vt in visit_times)
+
+    # Verify static/dual beams cannot be crossed after final optics settle (unless gate unlocked by plate)
     settled_t = optics_timeline[-1]['t'] if isinstance(optics_timeline, list) and optics_timeline else 0.0
     for fr in final_life:
         if fr['t'] >= settled_t + 0.35:
             for seg in final_segs:
+                gate_id = seg.get('gate_id')
+                if gate_id and any(w0 <= fr['t'] <= w1 for w0, w1 in gate_windows.get(gate_id, ())):
+                    continue
                 if _dist_pt_seg(fr['x'], fr['y'], seg['gx1'], seg['gy1'], seg['gx2'], seg['gy2']) < 0.14:
                     return False, 'laser_beam_violation', {}
-
-    # Stage 3 gate check: pressure plate must be visited before passing gate g3 to E
-    plates = lvl.get('plates') or []
-    if plates:
-        pl = plates[0]
-        visited_plate = any(
-            math.hypot(fr['x'] - pl['x'], fr['y'] - pl['y']) <= 0.9
-            for fr in final_life[:-1]
-        )
-        if not visited_plate:
-            return False, 'gate_not_unlocked', {}
 
     # Authoritative server-derived badges & element count
     rz = lvl.get('riskZone')

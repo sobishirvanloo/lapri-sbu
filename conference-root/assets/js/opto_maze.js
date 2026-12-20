@@ -994,6 +994,7 @@
         replayFrames: [],
         replayOptics: [],
         replaySampleAcc: 0,
+        lastCellKey: "",
         replayMode: false,
         replayData: null,
         replayCursor: 0,
@@ -1001,6 +1002,9 @@
         replayDuration: 0,
         replayChampName: "",
         elapsedMs: 0,
+        runWallStartMs: 0,
+        runPausedAtMs: 0,
+        runPausedTotalMs: 0,
         timeAcc: 0,
         running: false,
         completed: false,
@@ -2273,6 +2277,7 @@
         if (!overlayEl) return;
         overlayTitle.textContent = title;
         overlayDesc.textContent = desc;
+        overlayBtn.disabled = false;
         overlayBtn.textContent = btnText;
         overlayBtn.onclick = onBtn;
         overlayEl.removeAttribute("hidden");
@@ -2439,13 +2444,48 @@
         }).catch(function () {});
     }
 
+    function pushReplayFrame(force) {
+        var maxFrames = 2200;
+        var tNow = Number((state.elapsedMs / 1000).toFixed(2));
+        var frame = {
+            t: tNow,
+            x: Number(state.mouse.x.toFixed(2)),
+            y: Number(state.mouse.y.toFixed(2)),
+            a: Number(state.mouse.angle.toFixed(2))
+        };
+        if (state.replayFrames.length >= maxFrames) {
+            if (!force) {
+                // Thin early trajectory slightly so long runs (>5 min) still capture up to Exit E
+                if (state.replayFrames.length >= maxFrames) {
+                    var rmIdx = Math.floor(state.replayFrames.length * 0.25);
+                    if (rmIdx > 1 && rmIdx < state.replayFrames.length - 10) {
+                        var prevF = state.replayFrames[rmIdx - 1];
+                        var nextF = state.replayFrames[rmIdx + 1];
+                        if ((nextF.t - prevF.t) <= 0.60 && Math.hypot(nextF.x - prevF.x, nextF.y - prevF.y) <= 2.2) {
+                            state.replayFrames.splice(rmIdx, 1);
+                        }
+                    }
+                }
+                if (state.replayFrames.length >= maxFrames) return;
+            } else {
+                state.replayFrames[state.replayFrames.length - 1] = frame;
+                return;
+            }
+        }
+        state.replayFrames.push(frame);
+    }
+
     function setPaused(on, skipApi) {
+        var wasPaused = !!state.paused;
         var next = !!on;
         if (next && (!state.running || state.completed || state.replayMode)) next = false;
         state.paused = next;
         if (next) root.classList.remove("is-playing");
         resetOperator(next ? "توقف آزمایش" : "در حال رصد");
         if (next) {
+            if (!wasPaused && state.running) {
+                state.runPausedAtMs = performance.now();
+            }
             state.keys = {};
             state.mouse.vx = 0;
             state.mouse.vy = 0;
@@ -2458,6 +2498,10 @@
             setMouseTelemetry("بازی متوقف شد", false, null);
             if (!skipApi) sendPauseAction("pause");
         } else {
+            if (wasPaused && state.runPausedAtMs > 0) {
+                state.runPausedTotalMs += Math.max(0, performance.now() - state.runPausedAtMs);
+                state.runPausedAtMs = 0;
+            }
             canvas.classList.remove("is-paused");
             if (pauseBtn) {
                 pauseBtn.classList.remove("is-paused");
@@ -2486,11 +2530,18 @@
     if (exitBtn) exitBtn.addEventListener("click", exitGame);
     if (pauseExitBtn) pauseExitBtn.addEventListener("click", exitGame);
 
-    function beginRun(lvl) {
+    function beginRun(lvl, retryLeft) {
+        var retries = typeof retryLeft === "number" ? retryLeft : 1;
         hideBriefing();
         hideOverlay();
         setPaused(false, true);
         state.runToken = "";
+        state.elapsedMs = 0;
+        state.timeAcc = 0;
+        state.runWallStartMs = performance.now();
+        state.runPausedAtMs = 0;
+        state.runPausedTotalMs = 0;
+        state.lastCellKey = Math.floor(state.mouse.x) + "," + Math.floor(state.mouse.y);
         state.running = true;
         state.replayFrames = [{
             t: 0,
@@ -2507,9 +2558,15 @@
             headers: { "Content-Type": "application/json", "X-CSRFToken": getCsrfToken() },
             body: JSON.stringify({ level: lvl.id })
         })
-            .then(function (r) { return r.ok ? r.json() : null; })
-            .then(function (data) {
-                if (data && data.ok && data.run_token && LEVELS[state.levelIdx].id === lvl.id) {
+            .then(function (r) {
+                return r.json().catch(function () { return null; }).then(function (data) {
+                    return { ok: r.ok, status: r.status, data: data };
+                });
+            })
+            .then(function (res) {
+                if (LEVELS[state.levelIdx].id !== lvl.id) return;
+                var data = res.data;
+                if (res.ok && data && data.ok && data.run_token) {
                     state.runToken = data.run_token;
                     state.attemptsByLevel[String(lvl.id)] = data.official_used;
                     if (data.max_unlocked) state.maxUnlocked = Math.max(state.maxUnlocked, Number(data.max_unlocked));
@@ -2520,12 +2577,45 @@
                     if (levelHintEl) {
                         levelHintEl.textContent = "🔬 مرحله " + state.activeLvl.id + " (" + state.activeLvl.name + ") — " + state.activeLvl.hint + " | ضریب سختی ×" + state.activeLvl.mult.toFixed(1);
                     }
+                    renderLevelButtons();
                     updateHud();
-                } else {
-                    loadLevel(Math.max(0, Math.min(LEVELS.length - 1, state.maxUnlocked - 1)), false);
+                    return;
                 }
+                if (res.status === 403 && data && data.error === "level_locked") {
+                    if (data.max_unlocked) state.maxUnlocked = Math.max(1, Math.min(LEVELS.length, Number(data.max_unlocked)));
+                    var fallbackIdx = Math.max(0, Math.min(LEVELS.length - 1, state.maxUnlocked - 1));
+                    setMouseTelemetry("مرحله " + lvl.id + " هنوز قفل است؛ ابتدا مرحله " + state.maxUnlocked + " را تکمیل کنید.", false, "alert");
+                    loadLevel(fallbackIdx, false);
+                    return;
+                }
+                if (retries > 0 && res.status >= 500) {
+                    beginRun(lvl, retries - 1);
+                    return;
+                }
+                state.running = false;
+                showOverlay(
+                    "خطا در اتصال به سرور آزمایشگاه",
+                    (data && data.error === "unauthorized")
+                        ? "نشست کاربری شما منقضی شده است. لطفاً دوباره وارد حساب خود شوید."
+                        : "شروع نشست این مرحله در سرور ثبت نشد (" + (data && data.error ? data.error : ("کد " + res.status)) + ").",
+                    "↻ تلاش مجدد همین مرحله",
+                    function () { loadLevel(state.levelIdx, false); }
+                );
             })
-            .catch(function () {});
+            .catch(function () {
+                if (LEVELS[state.levelIdx].id !== lvl.id) return;
+                if (retries > 0) {
+                    setTimeout(function () { beginRun(lvl, retries - 1); }, 350);
+                    return;
+                }
+                state.running = false;
+                showOverlay(
+                    "خطای شبکه هنگام شروع مرحله",
+                    "ارتباط با سرور برای دریافت نشست مرحله برقرار نشد.",
+                    "↻ تلاش مجدد همین مرحله",
+                    function () { loadLevel(state.levelIdx, false); }
+                );
+            });
     }
 
     if (briefStartBtn) {
@@ -2560,11 +2650,15 @@
         state.replayFrames = [];
         state.replayOptics = [];
         state.replaySampleAcc = 0;
+        state.lastCellKey = "";
         state.replayMode = false;
         state.replayData = null;
         state.replayCursor = 0;
         state.replayOpticIdx = 0;
         state.elapsedMs = 0;
+        state.runWallStartMs = 0;
+        state.runPausedAtMs = 0;
+        state.runPausedTotalMs = 0;
         state.timeAcc = 0;
         state.completed = false;
         state.running = false;
@@ -3718,13 +3812,20 @@
             first_shot_sniper: (lvl.detectors && lvl.detectors.length > 0 && state.detectorBurns === 0 && !state.anyOverloadWarned),
             took_risk_path: !!state.tookRiskPath,
             replay_data: {
-                frames: state.replayFrames.slice(0, 620),
-                optics: state.replayOptics.slice(0, 115)
+                frames: state.replayFrames.slice(0, 2200),
+                optics: state.replayOptics.slice(0, 150)
             }
         };
         var estScore = computeLevelScorePreview(lvl, payload);
         if (!canSave || !scoreUrl || !payload.run_token) {
-            if (typeof onResult === "function") onResult({ ok: false, level_score: estScore, total_score: state.totalScore });
+            if (typeof onResult === "function") {
+                onResult({
+                    ok: false,
+                    error: payload.run_token ? "cannot_save" : "missing_run_token",
+                    level_score: estScore,
+                    total_score: state.totalScore
+                });
+            }
             return;
         }
         fetch(scoreUrl, {
@@ -3954,13 +4055,9 @@
         state.platesState = {};
         state.keys = {};
         state.detBadTimer = {};
-        if (state.running && !state.replayMode && state.replayFrames.length < 620) {
-            state.replayFrames.push({
-                t: Number((state.elapsedMs / 1000).toFixed(2)),
-                x: Number(state.start.x.toFixed(2)),
-                y: Number(state.start.y.toFixed(2)),
-                a: 0
-            });
+        if (state.running && !state.replayMode) {
+            pushReplayFrame(true);
+            state.lastCellKey = Math.floor(state.start.x) + "," + Math.floor(state.start.y);
         }
         if (canvas.parentElement) {
             canvas.parentElement.classList.remove("is-hit");
@@ -4123,8 +4220,11 @@
         }
         if (!state.running || state.completed || state.paused) return;
 
-        // Live ascending timer — NO timeout loss!
-        state.elapsedMs += dt * 1000;
+        // Live ascending timer — synced with active wall clock so lag/tab switches don't trigger time_tampered
+        var wallElapsedMs = state.runWallStartMs > 0
+            ? Math.max(0, performance.now() - state.runWallStartMs - state.runPausedTotalMs)
+            : state.elapsedMs;
+        state.elapsedMs = Math.max(state.elapsedMs + dt * 1000, wallElapsedMs);
         state.timeAcc += dt;
         if (state.warnCooldown > 0) state.warnCooldown = Math.max(0, state.warnCooldown - dt);
 
@@ -4155,18 +4255,14 @@
             }
         }
 
-        // Compact Replay Frame Sampling (every 0.15s)
+        // Compact Replay Frame Sampling (every 0.15s or on grid-cell transition so corners stay exact)
         state.replaySampleAcc += dt;
-        if (state.replayFrames.length === 0 || state.replaySampleAcc >= 0.15) {
+        var curCellKey = Math.floor(state.mouse.x) + "," + Math.floor(state.mouse.y);
+        var cellChanged = curCellKey !== state.lastCellKey;
+        if (state.replayFrames.length === 0 || state.replaySampleAcc >= 0.15 || (cellChanged && state.replaySampleAcc >= 0.04)) {
             state.replaySampleAcc = 0;
-            if (state.replayFrames.length < 620) {
-                state.replayFrames.push({
-                    t: Number((state.elapsedMs / 1000).toFixed(2)),
-                    x: Number(state.mouse.x.toFixed(2)),
-                    y: Number(state.mouse.y.toFixed(2)),
-                    a: Number(state.mouse.angle.toFixed(2))
-                });
-            }
+            state.lastCellKey = curCellKey;
+            pushReplayFrame(false);
         }
 
         // Pulse photons travel linearly along the 473nm optogenetic laser beam
@@ -4230,14 +4326,7 @@
             state.running = false;
             state.completed = true;
             state.keys = {};
-            if (state.replayFrames.length < 620) {
-                state.replayFrames.push({
-                    t: Number((state.elapsedMs / 1000).toFixed(2)),
-                    x: Number(state.mouse.x.toFixed(2)),
-                    y: Number(state.mouse.y.toFixed(2)),
-                    a: Number(state.mouse.angle.toFixed(2))
-                });
-            }
+            pushReplayFrame(true);
             triggerOperatorReaction("win");
             setMouseTelemetry("رسیدن به اتاقک خروجی!", false, "pulse");
             sfx.win();
@@ -4246,10 +4335,13 @@
             showOverlay(
                 "مرحله " + lvl.id + " با موفقیت تکمیل شد!",
                 "زمان: " + elapsedSec + " ثانیه · پالس‌ها: " + state.pulses + " · در حال ثبت امتیاز در سرور...",
-                hasNext ? "مرحله بعدی ←" : "تکرار از مرحله ۱",
-                function () { loadLevel(hasNext ? state.levelIdx + 1 : 0, false); }
+                "⏳ در حال ثبت امتیاز در سرور...",
+                function () {}
             );
-            submitScore(lvl, function (res) {
+            if (overlayBtn) overlayBtn.disabled = true;
+
+            function handleScoreResponse(res) {
+                if (overlayBtn) overlayBtn.disabled = false;
                 if (!overlayDesc) return;
                 if (res && res.ok) {
                     var b = res.breakdown || {};
@@ -4274,17 +4366,38 @@
                     }
                     var rankPart = res.my_rank ? (" · رتبه: #" + res.my_rank) : "";
                     overlayDesc.textContent = modeTag + " | امتیاز مرحله: " + res.level_score + " (" + detailParts.join(" · ") + ") | مجموع رسمی: " + res.total_score + rankPart;
+                    if (overlayBtn) {
+                        var nextUnlocked = typeof res.max_unlocked === "number" ? res.max_unlocked >= Math.min(LEVELS.length, lvl.id + 1) : true;
+                        if (hasNext && nextUnlocked) {
+                            overlayBtn.textContent = "مرحله بعدی ←";
+                            overlayBtn.onclick = function () { loadLevel(state.levelIdx + 1, false); };
+                        } else if (!hasNext) {
+                            overlayBtn.textContent = "تکرار از مرحله ۱";
+                            overlayBtn.onclick = function () { loadLevel(0, false); };
+                        } else {
+                            overlayBtn.textContent = "↻ تکرار همین مرحله";
+                            overlayBtn.onclick = function () { loadLevel(state.levelIdx, false); };
+                        }
+                    }
                 } else {
-                    overlayDesc.textContent = "خطا در ثبت سرور (" + (res && res.error ? res.error : "شبکه") + ") · امتیاز تخمینی: " + computeLevelScorePreview(lvl, {
-                        time_ms: state.elapsedMs,
-                        pulses: Math.max(1, state.pulses),
-                        elements_used: state.placed.length,
-                        laser_hits: state.laserHits,
-                        detector_burns: state.detectorBurns,
-                        overheats: state.overheats
-                    });
+                    var errCode = (res && res.error) ? res.error : "شبکه";
+                    overlayDesc.textContent = "خطا در ثبت سرور (" + errCode + ") · برای باز شدن مرحله بعدی باید امتیاز در سرور ثبت شود.";
+                    if (overlayBtn) {
+                        if (state.runToken && errCode !== "missing_run_token" && errCode !== "invalid_run_token" && errCode !== "unauthorized") {
+                            overlayBtn.textContent = "↻ تلاش مجدد برای ثبت امتیاز";
+                            overlayBtn.onclick = function () {
+                                overlayBtn.disabled = true;
+                                overlayBtn.textContent = "⏳ در حال ارسال مجدد به سرور...";
+                                submitScore(lvl, handleScoreResponse);
+                            };
+                        } else {
+                            overlayBtn.textContent = "↻ تکرار همین مرحله";
+                            overlayBtn.onclick = function () { loadLevel(state.levelIdx, false); };
+                        }
+                    }
                 }
-            });
+            }
+            submitScore(lvl, handleScoreResponse);
         }
         updateHud();
     }

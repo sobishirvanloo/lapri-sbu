@@ -171,6 +171,101 @@ class YaldaActions(TestCase):
         self.assertEqual(self.client.get(url('chess')).status_code, 404)
         self.assertEqual(self.client.get(reverse('content:yalda')).context['sections'], [])
 
+    def test_superuser_can_credit_a_different_photographer_per_photo(self):
+        admin = User.objects.create_superuser('photo_admin', password=None, first_name='نام مدیر', last_name='مدیری')
+        self.client.force_login(admin)
+        landing = self.client.get(reverse('content:yalda'))
+        for key in ('golden', 'yalda'):
+            self.assertRegex(landing.content.decode(), f'id="{key}-author-input" name="author" type="text"')
+        for key, name in [('golden', 'پریا نوری'), ('golden', 'علی نیک‌پی'), ('yalda', 'سحر نیلی')]:
+            with self.subTest(key=key, name=name):
+                response = self.client.post(url('upload', key), {
+                    'title': f'اثر {name[0]}', 'image': self.photo(), 'author': f'  {name}  ', 'user': self.user.pk,
+                })
+                self.assertEqual(response.status_code, 302)
+                entry = YaldaEntry.objects.get(section__key=key, title=f'اثر {name[0]}')
+                self.assertEqual((entry.user, entry.display_name, entry.answers), (admin, name, {}))
+                self.assertEqual(entry.moderation_status, YaldaEntry.Moderation.APPROVED)
+                gallery = Client().get(url('work', key, entry.pk))
+                self.assertContains(gallery, f'data-author>{name}</span>')
+                self.assertNotContains(gallery, 'نام مدیر')
+        admin.refresh_from_db()
+        self.assertEqual(admin.get_full_name(), 'نام مدیر مدیری')
+        entries_page = self.client.get(reverse('content:yalda'))
+        for name in ('پریا نوری', 'علی نیک‌پی', 'سحر نیلی'):
+            self.assertContains(entries_page, name)
+
+    def test_photo_credit_is_optional_and_respects_field_settings(self):
+        admin = User.objects.create_superuser('optional_credit', password=None, first_name='رضا', last_name='نوری')
+        self.client.force_login(admin)
+        self.client.post(url('upload', 'golden'), {'title': 'بلند', 'image': self.photo(), 'author': 'ن' * 151})
+        self.assertFalse(self.section.entries.exists())
+        self.client.post(url('upload', 'golden'), {'title': 'خالی', 'image': self.photo(), 'author': '   '})
+        self.assertEqual(self.section.entries.get().display_name, admin.get_full_name())
+        self.section.form_fields.filter(key='author').update(enabled=False)
+        self.assertNotContains(self.client.get(reverse('content:yalda')), 'id="golden-author-input"')
+        self.client.post(url('upload', 'golden'), {'title': 'پنهان', 'image': self.photo(), 'author': 'نام دیگر'})
+        self.assertEqual(self.section.entries.get(title='پنهان').author_name, '')
+
+    def test_photo_credit_rechecks_privileges_before_saving(self):
+        from content.yalda import _lock_with_actor
+
+        admin = User.objects.create_superuser('former_admin', password=None, first_name='رضا')
+        self.client.force_login(admin)
+
+        def demote_then_lock(user, section, **kwargs):
+            User.objects.filter(pk=user.pk).update(is_superuser=False, is_staff=False, role=User.Roles.STUDENT)
+            return _lock_with_actor(user, section, **kwargs)
+
+        with patch('content.yalda._lock_with_actor', side_effect=demote_then_lock):
+            self.client.post(url('upload', 'golden'), {'title': 'نور', 'image': self.photo(), 'author': 'نام دیگر'})
+        entry = self.section.entries.get()
+        self.assertEqual((entry.author_name, entry.display_name), ('', 'رضا'))
+        self.assertEqual(entry.moderation_status, YaldaEntry.Moderation.PENDING)
+
+    def test_gallery_search_and_leaders_use_the_photographer_not_the_admin(self):
+        from content.yalda import _leader_avatar_url
+
+        admin = User.objects.create_superuser('credit_owner', password=None, first_name='مدیرخصوصی')
+        admin.avatar.save('profile.webp', self.photo('WEBP'))
+        self.client.force_login(admin)
+        self.client.post(url('upload', 'golden'), {
+            'title': 'نور سفید', 'image': self.photo(), 'author': 'فرزانه نوری',
+        })
+        entry = self.section.entries.get()
+        YaldaVote.objects.create(user=self.user, section=self.section, entry=entry, slot=1)
+        public = Client()
+        for query, expected in [('فرزانه نوری', [entry]), ('نوری', [entry]), ('مدیرخصوصی', [])]:
+            with self.subTest(query=query):
+                page = public.get(url('gallery', 'golden'), {'q': query})
+                self.assertEqual(list(page.context['entries']), expected)
+        leaders = public.get(reverse('content:yalda'))
+        self.assertContains(leaders, 'فرزانه نوری')
+        self.assertNotContains(leaders, 'مدیرخصوصی')
+        self.assertNotContains(leaders, '/quantum-yalda/leader-avatar/')
+        self.assertEqual(public.get(_leader_avatar_url(admin)).status_code, 404)
+
+    def test_only_active_superusers_can_override_the_photographer(self):
+        self.assertNotContains(Client().get(reverse('content:yalda')), 'name="author"')
+        for role in (User.Roles.STUDENT, User.Roles.PROFESSOR, User.Roles.CREATOR_ADMIN,
+                     User.Roles.PHOTO_MODERATOR, User.Roles.STUDENT_ADMIN, User.Roles.SUPERADMIN):
+            with self.subTest(role=role):
+                staff = role not in (User.Roles.STUDENT, User.Roles.PROFESSOR)
+                actor = User.objects.create_user(f'credit_{role}', role=role, is_staff=staff,
+                                                 participant_role=User.Roles.STUDENT if staff else '',
+                                                 first_name='نام', last_name='واقعی')
+                self.client.force_login(actor)
+                landing = self.client.get(reverse('content:yalda'))
+                self.assertNotContains(landing, 'name="author"')
+                self.assertContains(landing, 'readonly value="نام واقعی"')
+                self.client.post(url('upload', 'golden'), {
+                    'title': 'پرتو', 'image': self.photo(), 'author': 'نام دیگر', 'author_name': 'نام دیگر',
+                    'is_superuser': '1', 'can_set_author': '1',
+                })
+                entry = self.section.entries.get(user=actor)
+                self.assertEqual((entry.author_name, entry.display_name), ('', 'نام واقعی'))
+                self.assertEqual(entry.moderation_status, YaldaEntry.Moderation.PENDING)
+
     def test_superuser_can_upload_multiple_photos_while_others_limited_to_one(self):
         from accounts.models import PhotoReviewNotification
 

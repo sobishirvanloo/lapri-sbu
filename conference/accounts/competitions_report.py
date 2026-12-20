@@ -91,6 +91,7 @@ def _photo_rows(sections_by_key):
             user_info["bio"],
             user_info["role_label"],
             entry.title,
+            entry.author_name,
             entry.organization,
             entry.description,
             entry.answer_summary,
@@ -115,6 +116,7 @@ def _photo_rows(sections_by_key):
                 "badges_text": "",
                 "level_scores_text": "",
                 "work_title": entry.title,
+                "author_name": entry.author_name,
                 "work_organization": entry.organization,
                 "work_description": entry.description,
                 "signup_name": "",
@@ -350,8 +352,14 @@ def build_competitions_report(competition="all", query="", sort_mode="votes_firs
     }
 
 
+def _photo_title_with_credit(row):
+    if row["author_name"]:
+        return f"عکاس: {row['author_name']} · {row['work_title']}"
+    return row["work_title"]
+
+
 def _photo_detail_line(row):
-    parts = [row["work_title"]]
+    parts = [_photo_title_with_credit(row)]
     if row["work_organization"]:
         parts.append(row["work_organization"])
     parts.append(row["status_label"])
@@ -409,6 +417,7 @@ def build_competition_export(report, export_fmt):
                 "پاسخ‌های فرم مسابقه",
                 "وضعیت در گالری",
                 "زمان ثبت اثر",
+                "نام عکاس",
             ]
             rows = [
                 [
@@ -430,6 +439,7 @@ def build_competition_export(report, export_fmt):
                     r["answers_text"],
                     r["status_label"],
                     r["submitted_at_fa"],
+                    r["author_name"] or r["full_name"],
                 ]
                 for r in data_rows
             ]
@@ -515,6 +525,7 @@ def build_competition_export(report, export_fmt):
             "تماس ثبت‌نام / پاسخ‌ها",
             "وضعیت",
             "زمان ثبت",
+            "نام عکاس",
         ]
         rows = [
             [
@@ -537,6 +548,7 @@ def build_competition_export(report, export_fmt):
                 " | ".join(p for p in (r["signup_contact"], r["badges_text"], r["answers_text"]) if p),
                 r["status_label"],
                 r["submitted_at_fa"],
+                (r["author_name"] or r["full_name"]) if r["kind"] == "photo" else "",
             ]
             for idx, r in enumerate(data_rows, 1)
         ]
@@ -553,7 +565,7 @@ def build_competition_export(report, export_fmt):
             "دانشگاه / مؤسسه",
             "نقش",
             "آرا",
-            "عنوان اثر",
+            "اثر / عکاس",
             "وضعیت و تاریخ",
         ]
         col_weights = [0.55, 1.5, 1.15, 1.65, 1.05, 1.45, 0.85, 0.6, 1.55, 1.15]
@@ -567,7 +579,7 @@ def build_competition_export(report, export_fmt):
                 r["institution"] or r["work_organization"],
                 r["role_label"],
                 fa_digits(r["votes"]),
-                r["work_title"],
+                _photo_title_with_credit(r),
                 f"{r['status_label']} · {fa_digits(r['submitted_at_fa'])}",
             ]
             for r in data_rows

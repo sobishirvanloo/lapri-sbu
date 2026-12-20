@@ -70,7 +70,7 @@ class YaldaField(models.Model):
         if self.key in ESSENTIAL and not (self.enabled and self.required):
             raise ValidationError('عنوان و تصویر همیشه فعال و اجباری هستند.')
         if self.key == 'author' and self.required:
-            raise ValidationError('نام عکاس از حساب کاربری خوانده می‌شود.')
+            raise ValidationError('نام عکاس نمی‌تواند اجباری باشد. فقط مدیر کل می‌تواند آن را هنگام ارسال وارد کند.')
         if self.custom and self.kind == 'file':
             raise ValidationError('نوع فیلد مجاز نیست.')
         if self.custom and self.kind == 'select':
@@ -146,6 +146,7 @@ class YaldaEntry(ParticipantAnswers):
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
     section = models.ForeignKey('content.YaldaSection', on_delete=models.PROTECT, related_name='entries')
     title = models.CharField('عنوان اثر', max_length=160)
+    author_name = models.CharField('نام و نام خانوادگی عکاس', max_length=150, blank=True, editable=False)
     organization = models.CharField('دانشگاه یا تیم پژوهشی', max_length=150, blank=True)
     description = models.CharField('توضیح عکس', max_length=500, blank=True)
     image = WorkImage('تصویر', upload_to=yalda_path, editable=False, storage=FileSystemStorage(
@@ -173,7 +174,7 @@ class YaldaEntry(ParticipantAnswers):
     @property
     def display_name(self):
         # Usernames can be mobile numbers. Never display the login as a fallback.
-        return self.user.get_full_name().strip() or 'شرکت‌کننده'
+        return self.author_name or self.user.get_full_name().strip() or 'شرکت‌کننده'
 
     def __str__(self):
         return self.title
