@@ -11,6 +11,7 @@
         <div>
             <h2>مرکز مدیریت داوری و مقالات</h2>
             <p><a class="adm-btn adm-btn-primary" href="{% url 'reviewer_admin:shared_review_dashboard' %}">داوری با ورود مشترک</a></p>
+            {% include 'admin/_shared_review_links.html' %}
             <p>تمام ابزارهای بارگذاری مقاله، تخصیص داور، باز و بسته‌کردن بخش‌ها و خروجی نتایج به‌صورت دسته‌بندی‌شده در اختیار شماست.</p>
         </div>
         <div class="adm-hub-actions">

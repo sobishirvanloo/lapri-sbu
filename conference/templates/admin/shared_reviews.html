@@ -14,8 +14,7 @@
   <section class="adm-page-card">
     <h2>ورود مشترک داوران</h2>
     <p><a href="{% url 'reviewer_admin:shared_review_access' %}">{% if configured %}تغییر نام کاربری و رمز{% else %}تنظیم نام کاربری و رمز{% endif %}</a></p>
-    <p>این دو نشانی در منوی عمومی منتشر نمی‌شوند. فقط با داوران به اشتراک بگذارید:</p>
-    <ul><li><a href="{% url 'reviews:shared_login' 'oral' %}">ورود داوری شفاهی</a></li><li><a href="{% url 'reviews:shared_login' 'poster' %}">ورود داوری پوستر</a></li></ul>
+    {% include 'admin/_shared_review_links.html' %}
     <p>سقف هر شمارهٔ شفاهی دو فرم و هر شمارهٔ پوستر یک فرم است. حساب مشترک هویت داوران را از یکدیگر جدا نمی‌کند.</p>
   </section>
   <section class="adm-page-card">

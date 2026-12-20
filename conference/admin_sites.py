@@ -131,6 +131,15 @@ class ReviewerAdminSite(RoleAdminSite):
     index_title = "مدیریت داوری"
     index_template = "admin/reviewer_index.html"
 
+    def each_context(self, request):
+        context = super().each_context(request)
+        user = request.user
+        context['show_shared_review_links'] = (
+            user.is_active and user.is_staff and user.role in self.required_roles
+            and user.groups.filter(name=self.required_group).exists()
+        )
+        return context
+
     def get_urls(self):
         from reviews import shared_admin
 

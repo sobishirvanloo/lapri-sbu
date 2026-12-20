@@ -1,14 +1,19 @@
 import csv
+from concurrent.futures import ThreadPoolExecutor
 from io import StringIO
+from threading import Barrier
 
-from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.cache import cache
-from django.test import Client, TestCase, override_settings
+from django.contrib.auth.hashers import make_password
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db import connections
+from django.test import Client, TestCase, TransactionTestCase, override_settings, skipUnlessDBFeature
 from django.urls import reverse
 
-from reviews.models import Criterion, SharedEntry, SharedReview, SharedReviewAccess
-from tests.helpers import assign, make_paper, make_reviewer, make_staff_admin, seed
 from accounts.models import User
+from reviews.models import Criterion, SharedEntry, SharedReview, SharedReviewAccess
+from reviews.shared_admin import wrapped_pdf_rows
+from tests.helpers import assign, make_paper, make_reviewer, make_staff_admin, seed
 
 
 @override_settings(PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])
@@ -42,6 +47,35 @@ class SharedReviewsTests(TestCase):
             'standing': 'honorable', 'publishability': 'A', 'strengths': 'ارائه دقیق',
             'weaknesses': 'شرح نتایج', 'notes': 'متن تکمیلی',
         }
+
+    def test_only_reviewer_admin_sees_both_login_links(self):
+        self.configure()
+        paths = [reverse('reviewer_admin:index'), reverse('reviewer_admin:shared_review_dashboard')]
+        links = [self.url('login', kind) for kind in ('oral', 'poster')]
+        root = User.objects.create_superuser(username='qa-root', password=None)
+        other_admin = make_staff_admin('qa-participants', User.Roles.STUDENT_ADMIN, 'student_admins')
+        wrong_role = make_staff_admin('qa-wrong-role', User.Roles.STUDENT_ADMIN, 'reviewer_admins')
+        for path in paths:
+            response = self.client.get(path)
+            self.assertIn('no-cache', response['Cache-Control'])
+            for link in links:
+                self.assertContains(response, f'href="{link}"')
+            for user in (None, make_reviewer(f'qa-reviewer-{len(path)}'), other_admin, wrong_role, root):
+                with self.subTest(path=path, role=getattr(user, 'role', None)):
+                    client = Client()
+                    if user:
+                        client.force_login(user)
+                    response = client.get(path)
+                    self.assertEqual(response.status_code, 200 if user == root else 302)
+                    for link in links:
+                        self.assertNotIn(link.encode(), response.content)
+        desk = Client()
+        self.enter('oral', desk)
+        self.assertEqual(desk.get(paths[-1]).status_code, 302)
+        for path in ('/', self.url('index', 'oral'), links[0], links[1]):
+            response = desk.get(path)
+            for link in links:
+                self.assertNotContains(response, f'href="{link}"')
 
     def test_shared_access_and_submission_capacity(self):
         self.configure()
@@ -88,6 +122,22 @@ class SharedReviewsTests(TestCase):
         self.assertTrue(SharedReview.objects.exists())
         self.assertEqual(self.client.post(delete, {}).status_code, 302)
         self.assertFalse(SharedReview.objects.exists())
+
+    def test_long_pdf_answer_keeps_its_tail(self):
+        self.configure()
+        judge = Client()
+        self.enter('oral', judge)
+        entry = SharedEntry.objects.create(kind='oral', code='LONG-001')
+        notes = ('این خط برای بررسی ادامه متن در گزارش چندصفحه‌ای است.\n' * 35) + 'پایان پاسخ'
+        self.assertEqual(judge.post(self.url('form', 'oral', entry.pk), {
+            **self.data('oral'), 'notes': notes,
+        }).status_code, 302)
+        rows = list(wrapped_pdf_rows(entry.forms.select_related('entry')))
+        self.assertGreater(len(rows), 25)
+        self.assertIn((f'{entry.get_kind_display()} · {entry.code} · فرم 1', 'پایان پاسخ'), rows)
+        pdf = self.client.get(reverse('reviewer_admin:shared_review_dashboard'), {'export': 'pdf', 'code': entry.code})
+        self.assertEqual(pdf['Content-Type'], 'application/pdf')
+        self.assertGreater(pdf.content.count(b'/Type /Page\n'), 1)
 
     def test_password_rotation_and_direct_route_protection(self):
         self.configure()
@@ -145,3 +195,37 @@ class SharedReviewsTests(TestCase):
             self.assertTrue(row['ارزیابی نهایی'])
             one = self.client.get(dashboard, {'export': 'csv', 'selected': review.pk})
             self.assertEqual(len(list(csv.DictReader(StringIO(one.content.decode('utf-8-sig'))))), 1)
+
+
+@skipUnlessDBFeature('has_select_for_update')
+@override_settings(PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])
+class ConcurrentSharedReviewsTests(TransactionTestCase):
+    def test_simultaneous_requests_cannot_exceed_capacity(self):
+        seed()
+        cache.clear()
+        password = 'local-test-passphrase-56'
+        SharedReviewAccess.objects.create(pk=1, username='desk', password=make_password(password))
+        for kind, cap in (('oral', 2), ('poster', 1)):
+            with self.subTest(kind=kind):
+                entry = SharedEntry.objects.create(kind=kind, code='001')
+                login_url = reverse('reviews:shared_login', args=[kind])
+                form_url = reverse('reviews:shared_form', args=[kind, entry.pk])
+                data = {f'score_{pk}': '1' for pk in Criterion.objects.filter(
+                    form_kind=kind, is_active=True,
+                ).values_list('pk', flat=True)}
+                data.update(standing='honorable', publishability='A', strengths='نمونه', weaknesses='نمونه')
+                judges = [Client() for _ in range(cap + 1)]
+                for judge in judges:
+                    self.assertEqual(judge.post(login_url, {'username': 'desk', 'password': password}).status_code, 302)
+                barrier = Barrier(len(judges), timeout=10)
+
+                def submit(judge):
+                    try:
+                        barrier.wait()
+                        return judge.post(form_url, data).status_code
+                    finally:
+                        connections.close_all()
+
+                with ThreadPoolExecutor(max_workers=len(judges)) as pool:
+                    self.assertCountEqual(list(pool.map(submit, judges)), [302] * cap + [409])
+                self.assertCountEqual(entry.forms.values_list('slot', flat=True), range(1, cap + 1))

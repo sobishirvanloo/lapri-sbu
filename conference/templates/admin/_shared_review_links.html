@@ -1,0 +1,7 @@
+{% if show_shared_review_links %}
+<p>نشانی‌ها در سایت عمومی نمایش داده نمی‌شوند؛ فقط با داوران به اشتراک بگذارید.</p>
+<div class="adm-hub-actions" aria-label="ورودی‌های داوران">
+    <a class="adm-btn" href="{% url 'reviews:shared_login' 'oral' %}">ورود داوری شفاهی</a>
+    <a class="adm-btn" href="{% url 'reviews:shared_login' 'poster' %}">ورود داوری پوستر</a>
+</div>
+{% endif %}
