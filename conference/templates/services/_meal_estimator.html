@@ -1,25 +1,22 @@
-{% load static %}
+{% load static fa l10n %}
 <link rel="stylesheet" href="{% static 'css/meal_estimator.css' %}">
 <section class="meal-panel panel" id="meal-estimator" dir="rtl">
   <div class="meal-heading">
     <div><p class="meal-eyebrow">خدمات رفاهی · تغذیه</p><h1 class="page-title">محاسبه هزینه وعده‌های غذایی</h1></div>
     <span class="meal-tag">۳۰ آذر و ۱ دی</span>
   </div>
+  {% if meal_options %}
   <p class="muted">وعده‌های موردنیاز را در ستون دانشجو یا غیر دانشجو تیک بزنید. می‌توانید برای هر وعده هر دو گزینه را انتخاب کنید.</p>
   <form id="meal-options" autocomplete="off" aria-label="انتخاب وعده‌های غذایی">
   <div class="meal-table-wrap">
     <table class="meal-table">
       <thead><tr><th scope="col">وعده غذایی</th><th scope="col">دانشجو</th><th scope="col">غیر دانشجو</th></tr></thead>
       <tbody>
-      <tr><th scope="row">ناهار ۳۰ آذر</th>
-        <td><label for="lunch_30_student"><input type="checkbox" id="lunch_30_student" data-meal-price="100000"> <span>۱۰۰٬۰۰۰ تومان</span></label></td>
-        <td><label for="lunch_30_guest"><input type="checkbox" id="lunch_30_guest" data-meal-price="300000"> <span>۳۰۰٬۰۰۰ تومان</span></label></td></tr>
-      <tr><th scope="row">شام ۳۰ آذر (یلدا)</th>
-        <td><label for="dinner_30_student"><input type="checkbox" id="dinner_30_student" data-meal-price="50000"> <span>۵۰٬۰۰۰ تومان</span></label></td>
-        <td><label for="dinner_30_guest"><input type="checkbox" id="dinner_30_guest" data-meal-price="200000"> <span>۲۰۰٬۰۰۰ تومان</span></label></td></tr>
-      <tr><th scope="row">ناهار ۱ دی</th>
-        <td><label for="lunch_1_student"><input type="checkbox" id="lunch_1_student" data-meal-price="100000"> <span>۱۰۰٬۰۰۰ تومان</span></label></td>
-        <td><label for="lunch_1_guest"><input type="checkbox" id="lunch_1_guest" data-meal-price="300000"> <span>۳۰۰٬۰۰۰ تومان</span></label></td></tr>
+      {% for meal in meal_options %}
+      <tr><th scope="row">{{ meal.title }}</th>
+        <td><label for="{{ meal.input_prefix }}_student"><input type="checkbox" id="{{ meal.input_prefix }}_student" data-meal-price="{{ meal.student_price|unlocalize }}" aria-label="{{ meal.title }}، دانشجو، {{ meal.student_price|fa_grouped_integer }} تومان"> <span>{{ meal.student_price|fa_grouped_integer }} تومان</span></label></td>
+        <td><label for="{{ meal.input_prefix }}_guest"><input type="checkbox" id="{{ meal.input_prefix }}_guest" data-meal-price="{{ meal.guest_price|unlocalize }}" aria-label="{{ meal.title }}، غیر دانشجو، {{ meal.guest_price|fa_grouped_integer }} تومان"> <span>{{ meal.guest_price|fa_grouped_integer }} تومان</span></label></td></tr>
+      {% endfor %}
       </tbody>
     </table>
   </div>
@@ -29,5 +26,8 @@
   <div class="meal-instruction meal-important"><strong>هنگام پرداخت حتماً «واحد دریافت‌کننده وجه» را «پژوهشکده لیزر و پلاسما» و «موضوع واریز وجه» را «ثبت نام تغذیه» انتخاب کنید.</strong></div>
   <p class="meal-payment">به لینک <a href="https://payment.sbu.ac.ir/" target="_blank" rel="noopener noreferrer">payment.sbu.ac.ir</a> مراجعه کرده و هزینه محاسبه‌شده را در فرم پرداخت وارد کنید.</p>
   <p class="muted meal-disclaimer">این صفحه فقط مبلغ را محاسبه می‌کند؛ تیک‌زدن گزینه‌ها رزرو یا پرداخت را ثبت نمی‌کند.</p>
+  {% else %}
+  <p class="notice" role="status">در حال حاضر هیچ وعدهٔ غذایی برای انتخاب فعال نیست.</p>
+  {% endif %}
 </section>
-<script defer src="{% static 'js/meal_estimator.js' %}"></script>
+{% if meal_options %}<script defer src="{% static 'js/meal_estimator.js' %}"></script>{% endif %}

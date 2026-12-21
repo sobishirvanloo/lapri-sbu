@@ -444,7 +444,18 @@ class CreatorDashboardView(RoleRequiredMixin, TemplateView):
         return context
 
 
-class StudentMealView(RoleRequiredMixin, TemplateView):
+class MealMenuMixin:
+    def get_context_data(self, **kwargs):
+        from content.models import MealOption
+
+        return super().get_context_data(**kwargs) | {'meal_options': MealOption.objects.filter(is_active=True)}
+
+
+class ProfessorMealView(MealMenuMixin, ProfessorPageView):
+    template_name = 'professor/meal.html'
+
+
+class StudentMealView(MealMenuMixin, RoleRequiredMixin, TemplateView):
     template_name = "student/meal.html"
     allowed_roles = (User.Roles.STUDENT, User.Roles.STUDENT_ADMIN)
     allow_superuser = True

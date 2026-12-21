@@ -18,6 +18,7 @@ from content.models import (
     ChatWidgetSettings,
     DayProgramItem,
     ImportantDate,
+    MealOption,
     Page,
     ProgramBlock,
     ReviewerBankEntry,
@@ -36,6 +37,13 @@ from content.models import (
 )
 from content.yalda_copy import ALL_COPY, AREA_CHOICES, REQUIRED_COPY
 from content.yalda_models import FORM_SECTIONS
+
+
+@admin.register(MealOption, site=creator_admin_site)
+class MealOptionAdmin(AuditAdminMixin, admin.ModelAdmin):
+    list_display = ('title', 'student_price', 'guest_price', 'sort_order', 'is_active')
+    list_filter = ('is_active',)
+    search_fields = ('title',)
 
 
 @admin.register(SitePopup, site=creator_admin_site)

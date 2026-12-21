@@ -15,6 +15,7 @@
         <div class="adm-hub-actions">
             <a class="adm-btn adm-btn-primary" href="{% url 'creator_admin:photo_review' %}">صف بررسی تصاویر{% if creator_stats.moderation_total %} ({{ creator_stats.moderation_total|fa_digits }}){% endif %}</a>
             <a class="adm-btn" href="{% url 'creator_admin:content_sitesettings_changelist' %}">تنظیمات اصلی سایت</a>
+            {% if perms.content.view_mealoption %}<a class="adm-btn" href="{% url 'creator_admin:content_mealoption_changelist' %}">منو و قیمت غذا</a>{% endif %}
             <a class="adm-btn" href="{% url 'creator:dashboard' %}">نمای داشبورد</a>
         </div>
     </div>

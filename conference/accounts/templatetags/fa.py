@@ -20,6 +20,11 @@ def fa_digits(value):
 
 
 @register.filter
+def fa_grouped_integer(value):
+    return fa_digits(format(value, ',d').replace(',', '٬'))
+
+
+@register.filter
 def jdate(value, fmt="%Y/%m/%d %H:%M"):
     """Render a (timezone-aware) datetime in the Jalali calendar, Tehran time."""
     if not value:

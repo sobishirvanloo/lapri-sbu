@@ -20,6 +20,11 @@ assert.equal(total.textContent, '۴۵۰٬۰۰۰');
 inputs[5].checked = false;
 form.listeners.change();
 assert.equal(total.textContent, '۱۵۰٬۰۰۰');
+inputs[0].dataset.mealPrice = '125000';
+inputs[1].checked = true; // Both price categories for the same meal.
+inputs.push({ dataset: { mealPrice: '45000' }, checked: true });
+form.listeners.change();
+assert.equal(total.textContent, '۵۲۰٬۰۰۰');
 let blocked = false;
 form.listeners.submit({ preventDefault() { blocked = true; } });
 assert.equal(blocked, true);

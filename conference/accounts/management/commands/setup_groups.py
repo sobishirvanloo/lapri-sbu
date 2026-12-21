@@ -25,6 +25,7 @@ STUDENT_ADMIN_PERMISSIONS = [
 ]
 
 CREATOR_ADMIN_PERMISSIONS = [
+    ("content", "mealoption", ("add", "change", "delete", "view")),
     ('content', 'yaldasection', ('change', 'view')),
     ('content', 'yaldawinner', ('add', 'change', 'delete', 'view')),
     ('content', 'yaldaentry', ('change', 'view')),

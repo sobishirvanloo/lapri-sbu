@@ -65,6 +65,90 @@ class MealEstimatorTests(TestCase):
         self.assertContains(page, 'مشخصات درست')
         self.assertContains(page, 'meal_estimator.js')
 
+    def test_content_manager_can_change_add_and_remove_meals_in_both_portals(self):
+        from accounts.models import User
+        from content.models import MealOption
+        from tests.helpers import make_staff_admin
+
+        manager = make_staff_admin('meal_menu_manager', User.Roles.CREATOR_ADMIN, 'creator_admins')
+        self.client.force_login(manager)
+        menu = reverse('creator_admin:content_mealoption_changelist')
+        self.assertContains(self.client.get(reverse('creator_admin:index')), menu)
+        self.assertContains(self.client.get(menu), 'ناهار ۳۰ آذر')
+        meal = MealOption.objects.get(title='ناهار ۳۰ آذر')
+        change = reverse('creator_admin:content_mealoption_change', args=[meal.pk])
+        add = reverse('creator_admin:content_mealoption_add')
+        option = {'title': meal.title, 'student_price': 125000, 'guest_price': 320000,
+                  'sort_order': meal.sort_order, 'is_active': 'on'}
+        self.assertRedirects(self.client.post(change, option), menu)
+        self.assertRedirects(self.client.post(add, {**option, 'title': 'صبحانهٔ نمونه',
+                                                   'student_price': 45000, 'guest_price': 75000,
+                                                   'sort_order': 5}), menu)
+        added = MealOption.objects.get(title='صبحانهٔ نمونه')
+        removed = MealOption.objects.get(title='ناهار ۱ دی')
+        delete = reverse('creator_admin:content_mealoption_delete', args=[removed.pk])
+        self.assertRedirects(self.client.post(delete, {'post': 'yes'}), menu)
+        hidden = MealOption.objects.get(title='شام ۳۰ آذر (یلدا)')
+        self.assertRedirects(self.client.post(reverse('creator_admin:content_mealoption_change', args=[hidden.pk]), {
+            **option, 'title': hidden.title, 'is_active': '',
+        }), menu)
+        for user, route in ((self.student, 'services:lunch'), (self.professor, 'professor:lunch')):
+            self.client.force_login(user)
+            page = self.client.get(reverse(route))
+            self.assertContains(page, 'data-meal-price="125000"')
+            self.assertContains(page, 'data-meal-price="320000"')
+            self.assertContains(page, '۱۲۵٬۰۰۰ تومان')
+            self.assertContains(page, 'data-meal-price="45000"')
+            self.assertContains(page, 'data-meal-price="75000"')
+            self.assertLess(page.content.index(added.title.encode()), page.content.index(meal.title.encode()))
+            self.assertNotContains(page, removed.title)
+            self.assertNotContains(page, hidden.title)
+            self.assertContains(page, 'https://payment.sbu.ac.ir/')
+
+    def test_meal_menu_mutations_reject_unauthorized_roles(self):
+        from accounts.models import User
+        from content.models import MealOption
+        from tests.helpers import make_staff_admin
+
+        meal = MealOption.objects.first()
+        panel = 'creator_admin:content_mealoption_'
+        participants_admin = make_staff_admin('meal_participants_admin', User.Roles.STUDENT_ADMIN, 'student_admins')
+        moderator = make_staff_admin('meal_photo_moderator', User.Roles.PHOTO_MODERATOR, 'photo_moderators')
+        for user in (self.student, self.professor, participants_admin, moderator):
+            self.client.force_login(user)
+            for name, args, payload in (('add', [], {}), ('change', [meal.pk], {}),
+                                        ('delete', [meal.pk], {'post': 'yes'})):
+                with self.subTest(role=user.role, action=name):
+                    response = self.client.post(reverse(panel + name, args=args), payload)
+                    self.assertIn(response.status_code, (302, 403))
+        self.assertTrue(MealOption.objects.filter(pk=meal.pk, student_price=meal.student_price).exists())
+        self.assertEqual(MealOption.objects.count(), 3)
+
+    def test_invalid_price_is_not_saved(self):
+        from accounts.models import User
+        from content.models import MealOption
+        from tests.helpers import make_staff_admin
+
+        manager = make_staff_admin('meal_price_manager', User.Roles.CREATOR_ADMIN, 'creator_admins')
+        self.client.force_login(manager)
+        response = self.client.post(reverse('creator_admin:content_mealoption_add'), {
+            'title': 'وعدهٔ آزمایشی', 'student_price': '-1', 'guest_price': '1000.5',
+            'sort_order': '100', 'is_active': 'on',
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertCountEqual(response.context['adminform'].form.errors, ['student_price', 'guest_price'])
+        self.assertFalse(MealOption.objects.filter(title='وعدهٔ آزمایشی').exists())
+
+    def test_empty_menu_does_not_offer_payment(self):
+        from content.models import MealOption
+
+        MealOption.objects.update(is_active=False)
+        self.client.force_login(self.student)
+        page = self.client.get(reverse('services:lunch'))
+        self.assertContains(page, 'هیچ وعدهٔ غذایی')
+        self.assertNotContains(page, 'data-meal-price')
+        self.assertNotContains(page, 'https://payment.sbu.ac.ir/')
+
     def test_professor_and_reviewer_use_same_calculator(self):
         for user in (self.professor, self.reviewer):
             self.client.force_login(user)

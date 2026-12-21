@@ -797,6 +797,27 @@ class ReviewerBankField(models.Model):
         super().save(*args, **kwargs)
 
 
+class MealOption(models.Model):
+    title = models.CharField('نام وعده غذایی', max_length=160)
+    student_price = models.PositiveIntegerField('قیمت دانشجو (تومان)')
+    guest_price = models.PositiveIntegerField('قیمت غیر دانشجو (تومان)')
+    sort_order = models.PositiveSmallIntegerField('ترتیب نمایش', default=100)
+    is_active = models.BooleanField('نمایش در پنل‌ها', default=True)
+    legacy_code = models.SlugField(max_length=24, null=True, unique=True, editable=False)
+
+    class Meta:
+        verbose_name = 'وعده غذایی'
+        verbose_name_plural = 'منو و قیمت غذا'
+        ordering = ('sort_order', 'pk')
+
+    def __str__(self):
+        return self.title
+
+    @property
+    def input_prefix(self):
+        return self.legacy_code or f'meal_{self.pk}'
+
+
 class ReviewerBankEntry(models.Model):
     full_name = models.CharField('نام و نام خانوادگی (فارسی / لاتین)', max_length=200, blank=True)
     academic_rank = models.CharField('مرتبه علمی', max_length=120, blank=True)
